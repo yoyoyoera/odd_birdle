@@ -75,6 +75,7 @@ A quick match against the CPU (levels 1–5 or random) with random effects turne
 Node 24 or newer. Run these in `reddit/odd-birdle/`:
 ```bash
 npm ci
+node ../../scripts/prep-reddit.mjs   # copy the game into the app first (again after game changes)
 npm run dev        # playtest on your test subreddit
 npm test           # type check, lint, server tests and build
 npx devvit upload  # upload a new version
