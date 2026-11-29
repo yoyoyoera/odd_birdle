@@ -32,8 +32,8 @@ Odd Birdle is a fast 1v1 badminton game played right inside a Reddit post. Ralli
 - Clear it and you can **post your result card as a comment**. The app account replies with a **✓ Verified** line built from the server record, so real clears can't be faked with an edited image.
 - A **streak** counter tracks how many days in a row you've cleared, and the menu shows the first five players to clear today.
 
-### Stages (21)
-A short campaign that teaches every trick in the game:
+### Stages (20 + 1 secret)
+A short campaign that teaches every trick in the game: 20 stages, plus a Secret Stage that unlocks after you clear all 20.
 
 | # | Stage | | # | Stage |
 |---|---|---|---|---|
