@@ -48,5 +48,6 @@ export function dailyFor(date) {
   return { date, number: index + 1, key, cpuLevel, attempts: maxAttempts(key), points };
 }
 
-// Shortest time a real win of this challenge can take: the 3-2-1 and a serve, then a few seconds for every point.
-export const minimumSeconds = points => 3 + points * 3;
+// Shortest time a real win of this challenge can take: the 3-2-1, then a few seconds for every point after the first (the
+// first can be won straight off the serve, about half a second after the countdown, as in Sudden Death).
+export const minimumSeconds = points => 3 + (points - 1) * 3;

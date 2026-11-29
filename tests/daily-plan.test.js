@@ -43,6 +43,7 @@ test('levels are 3 to 5, targets 5 to 10 (5 to 7 at level 5), Sudden Death one p
 test('dates are checked and the shortest possible win grows with the target', () => {
   assert.ok(isDate('2026-12-09') && !isDate('2026-13-40') && !isDate('yesterday') && !isDate(20261209));
   assert.ok(minimumSeconds(1) < minimumSeconds(5) && minimumSeconds(5) < minimumSeconds(11));
+  assert.ok(minimumSeconds(1) <= 3.5, 'a one point win straight off the serve counts');
   assert.equal(utcDate(Date.parse('2026-11-19T23:59:59Z')), '2026-11-19');
   assert.equal(utcDate(Date.parse('2026-11-20T00:00:00Z')), '2026-11-20');
 });
