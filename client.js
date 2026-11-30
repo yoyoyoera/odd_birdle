@@ -26,7 +26,7 @@ import {
 } from './juice.js';
 import {
   initPortal, isInstantMultiplayer, loadingStart, loadingStop, matchBreak, matchEnded, onJoinRoom, onPortalMute, onPortalPause,
-  canPostCard, closedPortal, coordinatedBreak, expandRedditView, exitRedditExpanded, redditIntent, onRedditViewMode, portal, redditName, redditViewMode, redditIdentity, portalInviteLink, portalInviteRoom, portalMuted, roomFull, roomLeft, roomOpen, serverBase, setPlaying, siteUrl
+  canPostCard, closedPortal, coordinatedBreak, expandRedditView, exitRedditExpanded, redditIntent, askRunAsUser, onRedditViewMode, portal, redditName, redditViewMode, redditIdentity, portalInviteLink, portalInviteRoom, portalMuted, roomFull, roomLeft, roomOpen, serverBase, setPlaying, siteUrl
 } from './portal.js';
 
 const court = document.querySelector('#court');
@@ -1484,18 +1484,30 @@ cpuLevelButton.addEventListener('click', () => {
 function joinText(label) {
   document.querySelector('#join-sub-label').textContent = label;
 }
-joinButton.addEventListener('click', async () => {
+let joinFailures = 0;
+// There is no way to ask Reddit whether the player already subscribed, so the button stays until it has been used once;
+// subscribing again does nothing on Reddit's side, and it never comes back after that.
+joinButton.addEventListener('click', async event => {
   if (joinState !== 'ask') return;
   joinState = 'joining';
+  // First thing in the tap: Reddit only asks for consent from a real one.
+  const consent = askRunAsUser(event);
   joinButton.disabled = true;
   joinText('JOINING…');
   try {
+    if (!(await consent)) {
+      joinState = 'ask';
+      joinButton.disabled = false;
+      joinText('SUBSCRIBE');
+      return;
+    }
     const response = await fetch('/api/prefs/join', { method: 'POST' });
     if (!response.ok) throw new Error('not joined');
     joinState = 'done';
     joinText('SUBSCRIBED ✓');
   } catch {
-    joinState = 'ask';
+    // A second failure: stop offering something that does not work.
+    joinState = ++joinFailures > 1 ? 'hidden' : 'ask';
     joinButton.disabled = false;
     joinText('TRY AGAIN');
   }
