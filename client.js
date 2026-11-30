@@ -471,8 +471,8 @@ function updateHud(view) {
   gameControl.hidden = mode !== 'solo' || finished || stageIntroRemaining > 0;
   resultStagesButton.hidden = portal !== 'reddit' || !finished;
   resultActions.hidden = !finished;
-  // After a daily: join the subreddit to see tomorrow's challenge.
-  const offerJoin = portal === 'reddit' && mode === 'solo' && finished && !!selectedStage?.daily && joinState !== 'hidden';
+  // After any match against the CPU, won or lost: join the subreddit to see tomorrow's challenge.
+  const offerJoin = portal === 'reddit' && mode === 'solo' && finished && joinState !== 'hidden';
   if (joinButton.hidden === offerJoin) joinButton.hidden = !offerJoin;
   if (!finished && joinState === 'done') joinState = 'hidden';
   playAgainButton.hidden = (mode === 'online' && rematchReady) || (mode === 'solo' && finished && !!selectedStage?.daily && !dailyCanRetry());

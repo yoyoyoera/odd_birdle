@@ -505,6 +505,22 @@
     html[data-pad][data-pad-view="menu"] #stage #game-version { right: 12px; left: auto; }
     html[data-pad][data-pad-view="menu"] #studio-links { position: fixed; left: 50%; right: auto; top: auto; bottom: 0; transform: translateX(-50%); margin: 0; }
     html[data-pad] #pad-tune #sound-toggle { flex: none; width: 36px; height: 32px; margin: -6px -6px -6px 0; color: var(--ink); opacity: .75; background: transparent; }
+    /* A phone's stage list: the back arrow, the title and the count on one line, and the bar as wide as the cards. */
+    html[data-pad] #stage-panel header { display: flex; align-items: center; justify-content: space-between; box-sizing: border-box; min-height: 44px; padding: 0 4px 0 40px; }
+    html[data-pad] #stage-panel h2 { line-height: 44px; }
+    html[data-pad] #stage-bar { margin: 4px 4px 8px; }
+    html[data-pad][data-pad-view="stages"] #back { display: flex; align-items: center; justify-content: center; top: 12px; left: 2px; width: 40px; min-width: 0; height: 44px;
+      min-height: 0; padding: 0; background: transparent; }
+    /* The thumb of the sensitivity bar is flat: no shadow, also while it is held. */
+    #pad-tune input, #pad-tune input::-webkit-slider-thumb, #pad-tune input:active::-webkit-slider-thumb { box-shadow: none !important; filter: none; }
+    #pad-tune input::-moz-range-thumb { box-shadow: none; }
+    /* Under the court only the floor's colour: no pale seam where the picture ends. */
+    html[data-pad] #court, html[data-feed] #court { background: var(--floor, var(--court)); }
+    html[data-pad] #stage, html[data-pad] main { background: var(--floor, var(--court)); border: 0; box-shadow: none; outline: 0; }
+    @media (max-width: 360px) {
+      [data-portal="reddit"] #result-actions { gap: 5px; }
+      [data-portal="reddit"] #result-actions #join-sub { padding: 0 7px; gap: 4px; letter-spacing: .04em; }
+    }
   </style>
 </head>
 <body>
