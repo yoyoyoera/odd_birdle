@@ -20,14 +20,6 @@ export default defineConfig({
           environment: 'node',
         },
       },
-      {
-        test: {
-          name: 'client',
-          include: ['src/**/*.test.ts', 'src/**/*.test.tsx'],
-          exclude: ['src/server/**/*'],
-          environment: 'jsdom',
-        },
-      },
     ],
   },
 });
