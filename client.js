@@ -633,7 +633,7 @@ const touchGainKey = 'oddbirdle-pad-gain';
 let touchGain = 1.5;
 try {
   const saved = Number(localStorage.getItem(touchGainKey));
-  if (saved >= 0.8 && saved <= 3) touchGain = saved;
+  if (saved >= 0.8 && saved <= 3) touchGain = Math.min(saved, 2.2); // the bar used to reach 3
 } catch {
   // The default.
 }
