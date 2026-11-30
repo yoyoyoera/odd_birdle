@@ -8,7 +8,7 @@ Odd Birdle is a fast 1v1 badminton game played right inside a Reddit post. Ralli
 
 ## How to play
 
-1. Open the post. On phones, tap **TAP TO PLAY** to go full screen.
+1. Open the post. On phones the menu (with today’s challenge) shows right in the feed; pressing **CHALLENGE**, **FREE PLAY** or **STAGES** opens full screen and goes straight there.
 2. **Move your racket** with your mouse, or slide your thumb on the touch pad (phones).
 3. **Touch the shuttle to hit it.** The faster your racket is moving, the harder you hit, so swipe through it to smash.
 4. Land the shuttle on the CPU's side to score. First to the target score wins (it is shown before the match).

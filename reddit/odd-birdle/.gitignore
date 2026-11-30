@@ -15,3 +15,6 @@ src/client/fonts/
 src/client/index.html
 src/client/splash.html
 src/client/game.html
+src/client/daily.html
+src/client/free.html
+src/client/stages.html

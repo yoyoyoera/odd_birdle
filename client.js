@@ -26,7 +26,7 @@ import {
 } from './juice.js';
 import {
   initPortal, isInstantMultiplayer, loadingStart, loadingStop, matchBreak, matchEnded, onJoinRoom, onPortalMute, onPortalPause,
-  canPostCard, closedPortal, coordinatedBreak, expandRedditView, exitRedditExpanded, onRedditViewMode, portal, redditName, redditViewMode, redditIdentity, portalInviteLink, portalInviteRoom, portalMuted, roomFull, roomLeft, roomOpen, serverBase, setPlaying, siteUrl
+  canPostCard, closedPortal, coordinatedBreak, expandRedditView, exitRedditExpanded, redditIntent, onRedditViewMode, portal, redditName, redditViewMode, redditIdentity, portalInviteLink, portalInviteRoom, portalMuted, roomFull, roomLeft, roomOpen, serverBase, setPlaying, siteUrl
 } from './portal.js';
 
 const court = document.querySelector('#court');
@@ -64,6 +64,7 @@ const eventBanner = document.querySelector('#event-banner');
 const shuttleCallsLabel = document.querySelector('#shuttle-calls');
 const gameControl = document.querySelector('#game-control');
 const resultActions = document.querySelector('#result-actions');
+const joinButton = document.querySelector('#join-sub');
 const playAgainButton = document.querySelector('#play-again');
 const playAgainLabel = playAgainButton.querySelector('.label');
 const nextStageButton = document.querySelector('#next-stage');
@@ -223,6 +224,7 @@ let dust = [];
 const hint = { shown: !hintSeen(storage), fading: undefined };
 const beatenThisVisit = new Set();
 let recordText = '';
+let joinState = 'ask'; // the result screen's offer to join the subreddit: ask, joining, done (just now) or hidden
 let recordNoted = false;
 
 function resize() {
@@ -468,6 +470,10 @@ function updateHud(view) {
   gameControl.hidden = mode !== 'solo' || finished || stageIntroRemaining > 0;
   resultStagesButton.hidden = portal !== 'reddit' || !finished;
   resultActions.hidden = !finished;
+  // After a daily: join the subreddit to see tomorrow's challenge.
+  const offerJoin = portal === 'reddit' && mode === 'solo' && finished && !!selectedStage?.daily && joinState !== 'hidden';
+  if (joinButton.hidden === offerJoin) joinButton.hidden = !offerJoin;
+  if (!finished && joinState === 'done') joinState = 'hidden';
   playAgainButton.hidden = (mode === 'online' && rematchReady) || (mode === 'solo' && finished && !!selectedStage?.daily && !dailyCanRetry());
   setText(playAgainLabel, mode === 'online' ? 'REMATCH' : 'PLAY AGAIN');
   const againName = mode === 'online' ? 'Rematch' : 'Play again';
@@ -670,7 +676,7 @@ const menuParts = [document.querySelector('#menu-modes'), document.querySelector
 
 function layoutPad() {
   const html = document.documentElement;
-  const wants = portal === 'reddit' && padQuery.matches && window.innerHeight > window.innerWidth * 1.05;
+  const wants = portal === 'reddit' && padQuery.matches && window.innerHeight > window.innerWidth * 1.05 && !inFeed();
   let space = 0;
   if (wants) {
     // Measure with the phone layout on and the tall parts out of the way: the pad gets what is left under the court.
@@ -723,6 +729,7 @@ padGainInput.addEventListener('input', () => {
 showPadGain();
 if (portal === 'reddit') {
   fetch('/api/prefs').then(response => response.ok ? response.json() : {}).then(prefs => {
+    if (prefs?.joined) joinState = 'hidden';
     if (Number.isFinite(prefs?.padGain) && prefs.padGain >= 0.8 && prefs.padGain <= 3) {
       padGain = Math.min(prefs.padGain, 2.2);
       showPadGain();
@@ -773,8 +780,9 @@ for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
   });
 }
 
-// ---- Phone in Reddit's feed: open the full-screen view first (the feed would scroll under a thumb in an inline post). ----
-const expandGate = document.querySelector('#expand-gate');
+// ---- Phone in Reddit's feed: the menu is shown there; a button that starts a game opens the full-screen view (the feed
+// would scroll under a thumb in an inline post) at the place the button leads to. ----
+function inFeed() { return portal === 'reddit' && padQuery.matches && redditViewMode() === 'inline'; }
 // PC, in Reddit, main menu only (opening the bigger window starts the page afresh, so never in the middle of a match).
 function updateViewToggle() {
   const viewToggle = document.querySelector('#view-toggle');
@@ -789,10 +797,30 @@ function updateViewToggle() {
 document.querySelector('#view-toggle').addEventListener('click', event => (redditViewMode() === 'expanded' ? exitRedditExpanded(event) : expandRedditView(event)));
 function updateGate() {
   updateViewToggle();
-  expandGate.hidden = !(portal === 'reddit' && padQuery.matches && redditViewMode() === 'inline');
+  const feed = inFeed();
+  document.documentElement.toggleAttribute?.('data-feed', feed);
   layoutPad();
+  if (feed) refreshFeed();
 }
-expandGate.querySelector('button').addEventListener('click', event => expandRedditView(event));
+const feedEntries = { 'stages-button': 'stages', cpu: 'free', 'daily-button': 'daily' };
+// Capture phase, so this runs before the buttons' own handlers. The full-screen view has to be asked for inside the tap.
+document.addEventListener?.('click', event => {
+  if (!inFeed()) return;
+  const button = event.target?.closest?.('#stages-button, #cpu, #daily-button');
+  if (!button || (button.id === 'daily-button' && dailyState?.cleared)) return; // posting the card needs no full screen
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  expandRedditView(event, feedEntries[button.id]);
+}, true);
+// Back from the full-screen view, the feed's menu shows the tries, places and streak as they are now.
+function refreshFeed() {
+  if (inFeed() && !document.hidden && typeof refreshDaily === 'function' && dailyReady) refreshDaily();
+}
+if (portal === 'reddit') {
+  document.addEventListener?.('visibilitychange', refreshFeed);
+  window.addEventListener?.('focus', refreshFeed);
+  setInterval(refreshFeed, 15000);
+}
 onRedditViewMode?.(updateGate);
 updateViewToggle();
 
@@ -1442,6 +1470,22 @@ cpuLevelButton.addEventListener('click', () => {
   }
   showCpuLevel();
 });
+joinButton.addEventListener('click', async () => {
+  if (joinState !== 'ask') return;
+  joinState = 'joining';
+  joinButton.disabled = true;
+  joinButton.textContent = 'JOINING…';
+  try {
+    const response = await fetch('/api/prefs/join', { method: 'POST' });
+    if (!response.ok) throw new Error('not joined');
+    joinState = 'done';
+    joinButton.textContent = 'JOINED r/oddbirdle ✓';
+  } catch {
+    joinState = 'ask';
+    joinButton.disabled = false;
+    joinButton.textContent = 'COULD NOT JOIN, TAP TO TRY AGAIN';
+  }
+});
 const cardStageIds = new Set([10, 16, 20, 21]);
 const cardNames = { ready: 'Post card', posting: 'Posting…', posted: 'Posted', failed: 'Could not post, try again' };
 function setCardState(state) {
@@ -1798,6 +1842,23 @@ if (portal === 'reddit') {
   renderStages([], false);
   stagesButton.addEventListener('click', openStages);
   resultStagesButton.addEventListener('click', () => { if (selectedStage?.daily) leave(); else openStages(); });
+  if (redditIntent) openAtIntent();
+}
+
+// The full-screen view opened from a button in the feed: go there at once. Not again on a reload of the same view, which
+// would spend another daily try.
+async function openAtIntent() {
+  const reloaded = globalThis.performance?.getEntriesByType?.('navigation')?.[0]?.type === 'reload';
+  if (reloaded) return;
+  document.documentElement.toggleAttribute?.('data-intent', true);
+  try {
+    await redditIdentity();
+    if (redditIntent === 'stages') openStages();
+    else if (redditIntent === 'free') document.querySelector('#cpu').click();
+    else if (redditIntent === 'daily') await startDaily();
+  } finally {
+    document.documentElement.toggleAttribute?.('data-intent', false);
+  }
 }
 
 

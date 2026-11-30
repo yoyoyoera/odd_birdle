@@ -10,6 +10,15 @@
       },
       "game": {
         "entry": "game.html"
+      },
+      "daily": {
+        "entry": "daily.html"
+      },
+      "free": {
+        "entry": "free.html"
+      },
+      "stages": {
+        "entry": "stages.html"
       }
     }
   },
@@ -43,7 +52,8 @@
       "enable": true,
       "asUser": [
         "SUBMIT_POST",
-        "SUBMIT_COMMENT"
+        "SUBMIT_COMMENT",
+        "SUBSCRIBE_TO_SUBREDDIT"
       ]
     }
   },

@@ -23,7 +23,9 @@ const redditIdentityReady = portal === 'reddit'
   : Promise.resolve('');
 export const redditViewMode = () => redditClient?.getWebViewMode?.() ?? 'expanded';
 export const onRedditViewMode = listener => { viewListeners.push(listener); };
-export const expandRedditView = event => redditClient?.requestExpandedMode?.(event, 'game');
+// `entry` is one of the pages in devvit.json: 'game' opens at the menu, the others go straight to where the button led.
+export const expandRedditView = (event, entry = 'game') => redditClient?.requestExpandedMode?.(event, entry);
+export const redditIntent = globalThis.document?.querySelector?.('meta[name="ob-intent"]')?.content ?? '';
 export const exitRedditExpanded = event => redditClient?.exitExpandedMode?.(event);
 export const redditIdentity = () => redditIdentityReady;
 export const redditName = () => redditUser;

@@ -8,12 +8,13 @@ export const padGainRange = { min: 0.8, max: 2.2 };
 const oldMax = 3;
 const userKey = (userId: string) => `prefs:v1:user:${userId}`;
 
-export interface Prefs { padGain?: number }
+export interface Prefs { padGain?: number; joined?: boolean }
 
 export async function getPrefs(userId: string): Promise<Prefs> {
   const record = await redis.hGetAll(userKey(userId));
   const padGain = Number(record.padGain);
-  return Number.isFinite(padGain) && padGain >= padGainRange.min && padGain <= oldMax ? { padGain: Math.min(padGain, padGainRange.max) } : {};
+  const gain = Number.isFinite(padGain) && padGain >= padGainRange.min && padGain <= oldMax ? { padGain: Math.min(padGain, padGainRange.max) } : {};
+  return record.joined === '1' ? { ...gain, joined: true } : gain;
 }
 
 export async function setPadGain(userId: string, value: unknown): Promise<Prefs | undefined> {
@@ -23,6 +24,12 @@ export async function setPadGain(userId: string, value: unknown): Promise<Prefs 
   await redis.hSet(userKey(userId), { padGain: String(rounded) });
   await redis.expire(userKey(userId), prefsRetentionSeconds);
   return { padGain: rounded };
+}
+
+// The player joined the subreddit from the game, so it does not ask again.
+export async function setJoined(userId: string): Promise<void> {
+  await redis.hSet(userKey(userId), { joined: '1' });
+  await redis.expire(userKey(userId), prefsRetentionSeconds);
 }
 
 export async function deletePrefs(userId: string): Promise<void> {

@@ -54,13 +54,6 @@
     #sound-toggle .muted, #sound-toggle[aria-pressed="true"] .on { display: none; }
     #sound-toggle[aria-pressed="true"] .muted { display: inline; }
     #studio-links a:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
-    /* On a phone, in the feed: the game itself opens full screen (the feed would scroll under a thumb). */
-    #expand-gate { display: none; }
-    [data-portal="reddit"] #expand-gate:not([hidden]) { position: fixed; inset: 0; z-index: 20; display: grid; place-content: center; justify-items: center; gap: 10px;
-      background: var(--court); color: var(--ink); text-align: center; }
-    [data-portal="reddit"] #expand-gate p { margin: 0; font-size: clamp(26px, 9vw, 52px); font-weight: 650; letter-spacing: -.03em; }
-    [data-portal="reddit"] #expand-gate button { min-height: 44px; padding: 0 22px; border: 0; background: var(--ink); color: var(--court); font: inherit; font-weight: 650; letter-spacing: .14em; cursor: pointer; }
-    [data-portal="reddit"] #expand-gate span { font-size: 12px; opacity: .7; }
     [data-portal="reddit"] html, [data-portal="reddit"] body, html[data-portal="reddit"] body { overscroll-behavior: none; }
     /* Phone held upright: the court is always at the top. On the menu, the two ways to play and the daily card (with the
        leaderboard) fill the space under it; in a match it holds the sensitivity bar and the thumb pad; the stage list
@@ -393,12 +386,65 @@
     #game-version { position: absolute; right: 10px; bottom: 6px; z-index: 1; font-size: 11px; font-weight: 650; letter-spacing: .08em;
       color: var(--ink); opacity: .55; pointer-events: none; }
     main:has(#menu[hidden]) #game-version { display: none; }
+    /* Reddit: what the game is, and who made it (quiet, on the menu only). */
+    #tagline, #byline, #join-sub { display: none; }
+    [data-portal="reddit"] #tagline { display: block; position: absolute; left: 0; right: 0; top: 27%; z-index: 1; margin: 0; text-align: center; color: var(--ink);
+      font-size: max(10px, 1.7cqw); font-weight: 650; letter-spacing: .04em; opacity: .75; pointer-events: none; }
+    [data-portal="reddit"] #byline { display: block; position: absolute; right: 52px; bottom: 6px; z-index: 1; color: var(--ink); font-size: 11px; font-weight: 650;
+      letter-spacing: .08em; opacity: .45; pointer-events: none; }
+    [data-portal="reddit"] main:has(#menu[hidden]) :is(#tagline, #byline) { display: none; }
+    [data-portal="reddit"] #join-sub:not([hidden]) { display: block; position: absolute; left: 50%; transform: translateX(-50%); top: calc(50% + clamp(1rem, 4vw, 2rem) + 60px);
+      z-index: 2; border: 0; padding: 7px 12px; max-width: 92%; background: transparent; color: var(--ink); font: inherit; font-size: 11px; font-weight: 650;
+      letter-spacing: .08em; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; white-space: nowrap; }
+    [data-portal="reddit"] #join-sub:disabled { text-decoration: none; cursor: default; opacity: .7; }
+    html[data-pad] #tagline { top: 36%; font-size: 12px; }
+    [data-portal="reddit"] html[data-pad] #join-sub, html[data-pad] #join-sub:not([hidden]) { background: var(--court); font-size: 10px; padding: 5px 8px; }
+    /* Opened from a button in the feed: no menu flashes by on the way to where the button leads. */
+    html[data-intent] :is(#menu, #tagline, #byline) { visibility: hidden; }
+    /* A phone, in Reddit's feed: the real menu, filling the post, with nothing to drag (the feed scrolls under a thumb).
+       Any button that starts a game opens the full-screen view. */
+    html[data-feed], html[data-feed] body { height: 100%; min-height: 0; margin: 0; overflow: hidden; background: var(--court); touch-action: auto; }
+    html[data-feed] main { position: fixed; inset: 0; width: auto; max-width: none; margin: 0; padding: 0; }
+    html[data-feed] main #stage { position: absolute; inset: 0; width: 100%; max-width: none; height: auto; box-sizing: border-box; display: flex; flex-direction: column;
+      gap: 6px; padding: 8px 12px 18px; background: var(--court); touch-action: auto; }
+    html[data-feed] #stage > :not(h1, #tagline, #menu, #game-version, #byline) { display: none !important; }
+    html[data-feed] #stage h1 { display: block; position: static; transform: none; margin: 0; text-align: center; font-size: clamp(30px, 10vw, 50px); line-height: 1; }
+    html[data-feed] #stage #tagline { position: static; font-size: 12px; }
+    html[data-feed] #stage #menu { position: static; transform: none; display: flex; flex-direction: column; align-items: stretch; gap: 8px; flex: 1; min-height: 0; width: 100%; }
+    html[data-feed] #stage :is(#quick, #create, #join) { display: none; }
+    html[data-feed] #stage #menu-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-items: start; }
+    html[data-feed] #stage #menu-modes :is(#stages-button, #cpu) { display: block; width: 100%; height: 40px; min-height: 0; padding: 0; border: 0; background: var(--court-hover);
+      color: var(--ink); font-size: 14px; font-weight: 650; letter-spacing: .1em; }
+    /* FREE PLAY and its level sit side by side, each its own target. */
+    html[data-feed] #stage #cpu-group { display: flex; gap: 2px; min-width: 0; }
+    html[data-feed] #stage #menu-modes #cpu { flex: 1; width: auto; min-width: 0; font-size: 13px; letter-spacing: .06em; white-space: nowrap; }
+    html[data-feed] #stage #menu-modes #cpu-level { position: static; transform: none; flex: none; display: block; width: 46px; height: 40px; min-height: 0; margin: 0; padding: 0 2px;
+      border: 0; background: var(--court-hover); color: var(--ink); font-size: 10px; line-height: 1.15; white-space: normal; opacity: .75; }
+    html[data-feed] #studio-links { display: none; }
+    html[data-feed] #stage #daily-teaser { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden; padding: 8px 12px 10px; background: var(--court-hover); }
+    html[data-feed] #stage #daily-teaser[hidden] { display: none; }
+    html[data-feed] #stage #teaser-head { font-size: 11px; gap: 8px; }
+    html[data-feed] #stage #teaser-name { margin: 2px 0 0; font-size: 22px; }
+    html[data-feed] #stage #teaser-streak { font-size: 11px; }
+    html[data-feed] #stage #teaser-rule { margin: 0 0 4px; font-size: 11px; }
+    html[data-feed] #stage #teaser-board { flex: 0 1 auto; min-height: 0; overflow: hidden; gap: 1px; }
+    html[data-feed] #stage #teaser-board li { font-size: 13px; gap: 8px; line-height: 1.3; }
+    html[data-feed] #stage #teaser-board .place { width: 24px; }
+    html[data-feed] #stage #daily-button { flex: none; width: 100%; height: 40px; margin-top: auto; font-size: 14px; gap: 8px; }
+    html[data-feed] #stage #daily-icon:not([hidden]) { width: 16px; height: 16px; }
+    html[data-feed] #stage #byline { right: auto; left: 12px; bottom: 3px; font-size: 10px; }
+    html[data-feed] #stage #game-version { bottom: 3px; right: 12px; font-size: 10px; }
+    @media (max-height: 440px) { html[data-feed] #stage #teaser-board li:nth-child(n+4) { display: none; } }
+    @media (min-height: 441px) { html[data-feed] #stage #teaser-board li:nth-child(n+4) { display: flex; } }
+    @media (max-height: 360px) { html[data-feed] #stage #tagline { font-size: 11px; } html[data-feed] #stage h1 { font-size: 30px; }
+      html[data-feed] #stage #teaser-name { font-size: 18px; } html[data-feed] #stage #teaser-board li { font-size: 12px; line-height: 1.2; } }
   </style>
 </head>
 <body>
 <main>
   <section id="stage" data-phase="ready" aria-label="Game">
     <h1>ODD BIRDLE</h1>
+    <p id="tagline">Badminton, but the bird is odd.</p>
     <canvas id="court" aria-label="Badminton court. Use your pointer to hit the shuttle."></canvas>
     <output id="score" aria-label="Left and right scores" hidden>0:0</output>
     <p id="goal" hidden></p>
@@ -417,6 +463,7 @@
     <p id="queue-status" role="status" hidden></p>
     <!-- The game version, the same number on the web, in the app and on Reddit. See CHANGELOG.md. -->
     <span id="game-version">1.1.0</span>
+    <span id="byline">by studiyo</span>
     <nav id="menu" aria-label="Game mode">
       <button id="quick" type="button">QUICK MATCH</button>
       <button id="create" type="button">CREATE</button>
@@ -445,11 +492,6 @@
       <div id="stage-list" aria-label="Available stages"></div>
       <button id="stage-prev" type="button" aria-label="Earlier stages" title="Earlier stages"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button id="stage-next" type="button" aria-label="Later stages" title="Later stages"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     </section>
-    <div id="expand-gate" hidden>
-      <p>ODD BIRDLE</p>
-      <button type="button">TAP TO PLAY</button>
-      <span>Opens full screen, so your thumb can slide</span>
-    </div>
     <section id="stage-intro" role="status" aria-live="polite" hidden>
       <p id="stage-intro-number"></p><h2 id="stage-intro-name"></h2><p id="stage-intro-description"></p><p id="stage-intro-goal"></p>
     </section>
@@ -480,6 +522,7 @@
       <button id="to-menu" type="button" aria-label="Menu" title="Menu"><svg class="icon" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7M6 10v10h12V10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="label">MENU</span></button>
       <button id="card-button" type="button" aria-label="Post card" title="Post card" hidden><svg class="icon" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M5 14v5.5h14V14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><svg class="icon" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" data-posted><path d="M5 12.5l4.5 4.5L19 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="card-label" class="label">POST CARD</span></button>
     </div>
+    <button id="join-sub" type="button" hidden>JOIN r/oddbirdle FOR TOMORROW’S CHALLENGE</button>
     <div id="pause-overlay" role="status" aria-live="polite" hidden>
       <div><h2 id="pause-title">PAUSED</h2><p id="pause-detail">Resume to continue.</p></div>
     </div>

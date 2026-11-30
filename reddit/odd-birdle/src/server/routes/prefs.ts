@@ -1,6 +1,6 @@
-import { context } from '@devvit/web/server';
+import { context, reddit } from '@devvit/web/server';
 import { Hono } from 'hono';
-import { deletePrefs, getPrefs, setPadGain } from '../core/prefs';
+import { deletePrefs, getPrefs, setJoined, setPadGain } from '../core/prefs';
 
 export const prefs = new Hono();
 
@@ -21,6 +21,18 @@ prefs.post('/', async (c) => {
     const saved = await setPadGain(context.userId as string, input.padGain);
     return saved ? c.json(saved) : c.json({ error: 'Invalid sensitivity.' }, 400);
   } catch { return c.json({ error: 'Settings could not be saved.' }, 503); }
+});
+
+// Only ever on the player's own tap of the JOIN button.
+prefs.post('/join', async (c) => {
+  try {
+    await reddit.subscribeToCurrentSubreddit();
+    await setJoined(context.userId as string);
+    return c.json({ ok: true });
+  } catch (error) {
+    console.error('join failed:', String(error));
+    return c.json({ error: 'Could not join.' }, 503);
+  }
 });
 
 prefs.delete('/', async (c) => {

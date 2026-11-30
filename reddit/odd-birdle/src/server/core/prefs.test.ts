@@ -20,7 +20,7 @@ const fixture = vi.hoisted(() => {
 });
 vi.mock('@devvit/web/server', () => ({ redis: fixture.redis }));
 
-import { deletePrefs, getPrefs, prefsRetentionSeconds, setPadGain } from './prefs';
+import { deletePrefs, getPrefs, prefsRetentionSeconds, setJoined, setPadGain } from './prefs';
 
 beforeEach(() => { fixture.hashes.clear(); fixture.ttl.clear(); vi.clearAllMocks(); });
 
@@ -42,6 +42,13 @@ describe('player settings on the server', () => {
     expect(await setPadGain('t2_a', 2.8)).toEqual({ padGain: 2.2 });
     fixture.hashes.set('prefs:v1:user:t2_c', new Map([['padGain', '3']]));
     expect(await getPrefs('t2_c')).toEqual({ padGain: 2.2 });
+  });
+
+  it('remembers that the player joined from the game', async () => {
+    await setJoined('t2_j');
+    expect(await getPrefs('t2_j')).toEqual({ joined: true });
+    await deletePrefs('t2_j');
+    expect(await getPrefs('t2_j')).toEqual({});
   });
 
   it('is removed with the player', async () => {
