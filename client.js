@@ -671,6 +671,7 @@ let padThumb;   // { id, x, y } of the finger on the pad
 let padRacket;  // where the racket is, in court coordinates (kept between touches)
 const padQuery = window.matchMedia('(pointer: coarse)');
 
+var soundHome; // var: layoutPad can run before this line
 const padMenu = document.querySelector('#pad-menu');
 const padTune = document.querySelector('#pad-tune');
 const menuParts = [document.querySelector('#menu-modes'), document.querySelector('#daily-teaser')];
@@ -703,6 +704,12 @@ function layoutPad() {
   // On the menu the space under the court is used too: the buttons and the daily card move down into it.
   (padActive ? padMenu : menu).append?.(...menuParts);
   padMenu.hidden = !(padActive && mode === 'menu');
+  // In a match the sound button sits in the SENSITIVITY row; otherwise where the page has it.
+  const sound = document.querySelector('#sound-toggle');
+  if (sound && portal === 'reddit') {
+    soundHome ??= sound.parentNode;
+    (padActive && mode === 'solo' ? padTune : soundHome)?.append?.(sound);
+  }
   try { if (localStorage.getItem(padHintKey)) pad.dataset.used = ''; } catch { /* the hint shows every time */ }
 }
 window.addEventListener?.('resize', layoutPad);
@@ -1474,24 +1481,23 @@ cpuLevelButton.addEventListener('click', () => {
   }
   showCpuLevel();
 });
-function joinText(label, note) {
+function joinText(label) {
   document.querySelector('#join-sub-label').textContent = label;
-  document.querySelector('#join-sub-note').textContent = note;
 }
 joinButton.addEventListener('click', async () => {
   if (joinState !== 'ask') return;
   joinState = 'joining';
   joinButton.disabled = true;
-  joinText('JOINING…', 'r/oddbirdle');
+  joinText('JOINING…');
   try {
     const response = await fetch('/api/prefs/join', { method: 'POST' });
     if (!response.ok) throw new Error('not joined');
     joinState = 'done';
-    joinText('JOINED ✓', 'See you tomorrow');
+    joinText('SUBSCRIBED ✓');
   } catch {
     joinState = 'ask';
     joinButton.disabled = false;
-    joinText('COULD NOT JOIN', 'Tap to try again');
+    joinText('TRY AGAIN');
   }
 });
 const cardStageIds = new Set([10, 16, 20, 21]);
