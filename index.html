@@ -393,12 +393,7 @@
     [data-portal="reddit"] #byline { display: block; position: absolute; right: 52px; bottom: 6px; z-index: 1; color: var(--ink); font-size: 11px; font-weight: 650;
       letter-spacing: .08em; opacity: .45; pointer-events: none; }
     [data-portal="reddit"] main:has(#menu[hidden]) :is(#tagline, #byline) { display: none; }
-    [data-portal="reddit"] #join-sub:not([hidden]) { display: block; position: absolute; left: 50%; transform: translateX(-50%); top: calc(50% + clamp(1rem, 4vw, 2rem) + 60px);
-      z-index: 2; border: 0; padding: 7px 12px; max-width: 92%; background: transparent; color: var(--ink); font: inherit; font-size: 11px; font-weight: 650;
-      letter-spacing: .08em; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; white-space: nowrap; }
-    [data-portal="reddit"] #join-sub:disabled { text-decoration: none; cursor: default; opacity: .7; }
     html[data-pad] #tagline { top: 36%; font-size: 12px; }
-    [data-portal="reddit"] html[data-pad] #join-sub, html[data-pad] #join-sub:not([hidden]) { background: var(--court); font-size: 10px; padding: 5px 8px; }
     /* Opened from a button in the feed: no menu flashes by on the way to where the button leads. */
     html[data-intent] :is(#menu, #tagline, #byline) { visibility: hidden; }
     /* A phone, in Reddit's feed: the main menu as the game looks (two players rallying under the title), then the ways to
@@ -487,6 +482,31 @@
     html[data-pad] #pad-tune input:focus-visible { outline-color: var(--ink); }
     html[data-pad] #pad { color: var(--ink); border-color: color-mix(in srgb, var(--ink) 32%, transparent); }
     html[data-pad] #pad[data-held] { border-color: color-mix(in srgb, var(--ink) 65%, transparent); }
+    /* After a daily: a flat square button in the game's own style. */
+    [data-portal="reddit"] #join-sub:not([hidden]) { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; position: absolute; left: 50%;
+      transform: translateX(-50%); top: calc(50% + clamp(1rem, 4vw, 2rem) + 58px); z-index: 2; box-sizing: border-box; min-width: 220px; border: 0; padding: 8px 18px;
+      background: var(--ink); color: var(--court); font: inherit; font-weight: 650; white-space: nowrap; cursor: pointer; }
+    #join-sub-label { font-size: 13px; letter-spacing: .12em; }
+    #join-sub-note { font-size: 10px; letter-spacing: .06em; opacity: .75; }
+    [data-portal="reddit"] #join-sub:disabled { background: var(--court-hover); color: var(--ink); cursor: default; }
+    /* On a phone held upright it sits at the foot of the screen, over the resting thumb pad. */
+    html[data-pad] #join-sub:not([hidden]) { position: fixed; left: 24px; right: 24px; top: auto; bottom: 24px; transform: none; height: 56px; }
+    /* The feed menu: buttons start right under the court's line, so the space above them matches the space below (the
+       floor under the line is about 4.9% of the court's width) and the card takes the height that frees. */
+    @media (min-height: 480px) {
+      html[data-feed] #stage #menu { margin-top: -4.9vw; position: relative; inset: auto; z-index: 1; }
+    }
+    @media (max-height: 479px) {
+      html[data-feed] #stage #menu-modes :is(#stages-button, #cpu, #cpu-level) { background: color-mix(in srgb, var(--court) 88%, transparent);
+        box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--ink) 38%, transparent); }
+    }
+    /* Full screen, the menu: the same spacing under the court's line, and the maker, sound and version at the foot. */
+    html[data-pad][data-pad-view="menu"] #pad-menu { position: relative; z-index: 1; margin-top: calc(12px - 4.9vw); margin-bottom: 44px; }
+    [data-portal="reddit"] html[data-pad][data-pad-view="menu"] :is(#byline, #game-version),
+    html[data-pad][data-pad-view="menu"] #stage :is(#byline, #game-version) { position: fixed; top: auto; bottom: 14px; line-height: 16px; opacity: .65; }
+    html[data-pad][data-pad-view="menu"] #stage #byline { left: 12px; right: auto; }
+    html[data-pad][data-pad-view="menu"] #stage #game-version { right: 12px; left: auto; }
+    html[data-pad][data-pad-view="menu"] #studio-links { position: fixed; left: 50%; right: auto; top: auto; bottom: 0; transform: translateX(-50%); margin: 0; }
   </style>
 </head>
 <body>
@@ -571,7 +591,7 @@
       <button id="to-menu" type="button" aria-label="Menu" title="Menu"><svg class="icon" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7M6 10v10h12V10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="label">MENU</span></button>
       <button id="card-button" type="button" aria-label="Post card" title="Post card" hidden><svg class="icon" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M5 14v5.5h14V14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><svg class="icon" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" data-posted><path d="M5 12.5l4.5 4.5L19 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="card-label" class="label">POST CARD</span></button>
     </div>
-    <button id="join-sub" type="button" hidden>JOIN r/oddbirdle FOR TOMORROW’S CHALLENGE</button>
+    <button id="join-sub" type="button" hidden><b id="join-sub-label">JOIN r/oddbirdle</b><span id="join-sub-note">New challenge every day</span></button>
     <div id="pause-overlay" role="status" aria-live="polite" hidden>
       <div><h2 id="pause-title">PAUSED</h2><p id="pause-detail">Resume to continue.</p></div>
     </div>

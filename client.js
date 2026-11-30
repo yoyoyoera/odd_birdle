@@ -1474,20 +1474,24 @@ cpuLevelButton.addEventListener('click', () => {
   }
   showCpuLevel();
 });
+function joinText(label, note) {
+  document.querySelector('#join-sub-label').textContent = label;
+  document.querySelector('#join-sub-note').textContent = note;
+}
 joinButton.addEventListener('click', async () => {
   if (joinState !== 'ask') return;
   joinState = 'joining';
   joinButton.disabled = true;
-  joinButton.textContent = 'JOINING…';
+  joinText('JOINING…', 'r/oddbirdle');
   try {
     const response = await fetch('/api/prefs/join', { method: 'POST' });
     if (!response.ok) throw new Error('not joined');
     joinState = 'done';
-    joinButton.textContent = 'JOINED r/oddbirdle ✓';
+    joinText('JOINED ✓', 'See you tomorrow');
   } catch {
     joinState = 'ask';
     joinButton.disabled = false;
-    joinButton.textContent = 'COULD NOT JOIN, TAP TO TRY AGAIN';
+    joinText('COULD NOT JOIN', 'Tap to try again');
   }
 });
 const cardStageIds = new Set([10, 16, 20, 21]);
