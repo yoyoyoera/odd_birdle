@@ -657,7 +657,7 @@ function moveRacket(event) {
 const pad = document.querySelector('#pad');
 let padGain = 1.5; // how many times further the racket moves than the thumb, on screen (the SENSITIVITY bar sets it)
 const padGainKey = 'oddbirdle-pad-gain';
-try { const saved = Number(localStorage.getItem(padGainKey)); if (saved >= 0.8 && saved <= 3) padGain = saved; } catch { /* the default */ }
+try { const saved = Number(localStorage.getItem(padGainKey)); if (saved >= 0.8 && saved <= 3) padGain = Math.min(saved, 2.2); /* the bar used to reach 3 */ } catch { /* the default */ }
 const padHintKey = 'oddbirdle-pad-hint-done';
 let padActive = false;
 let padThumb;   // { id, x, y } of the finger on the pad
@@ -724,7 +724,7 @@ showPadGain();
 if (portal === 'reddit') {
   fetch('/api/prefs').then(response => response.ok ? response.json() : {}).then(prefs => {
     if (Number.isFinite(prefs?.padGain) && prefs.padGain >= 0.8 && prefs.padGain <= 3) {
-      padGain = prefs.padGain;
+      padGain = Math.min(prefs.padGain, 2.2);
       showPadGain();
       try { localStorage.setItem(padGainKey, String(padGain)); } catch { /* fine */ }
     }

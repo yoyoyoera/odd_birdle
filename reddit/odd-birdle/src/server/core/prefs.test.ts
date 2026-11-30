@@ -27,8 +27,8 @@ beforeEach(() => { fixture.hashes.clear(); fixture.ttl.clear(); vi.clearAllMocks
 describe('player settings on the server', () => {
   it('keeps the thumb pad sensitivity per account and gives it back', async () => {
     expect(await getPrefs('t2_a')).toEqual({});
-    expect(await setPadGain('t2_a', 2.35)).toEqual({ padGain: 2.35 });
-    expect(await getPrefs('t2_a')).toEqual({ padGain: 2.35 });
+    expect(await setPadGain('t2_a', 2.15)).toEqual({ padGain: 2.15 });
+    expect(await getPrefs('t2_a')).toEqual({ padGain: 2.15 });
     expect(await getPrefs('t2_b')).toEqual({});
     expect(fixture.ttl.get('prefs:v1:user:t2_a')).toBe(prefsRetentionSeconds);
   });
@@ -36,6 +36,12 @@ describe('player settings on the server', () => {
   it('refuses values outside the bar, and rounds the rest', async () => {
     for (const bad of [0.5, 3.4, 'fast', null, NaN]) expect(await setPadGain('t2_a', bad)).toBeUndefined();
     expect(await setPadGain('t2_a', 1.23456)).toEqual({ padGain: 1.23 });
+  });
+
+  it('brings a setting from the old, longer bar to the top of the new one', async () => {
+    expect(await setPadGain('t2_a', 2.8)).toEqual({ padGain: 2.2 });
+    fixture.hashes.set('prefs:v1:user:t2_c', new Map([['padGain', '3']]));
+    expect(await getPrefs('t2_c')).toEqual({ padGain: 2.2 });
   });
 
   it('is removed with the player', async () => {
