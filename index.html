@@ -409,7 +409,7 @@
     html[data-feed] main #stage { --gap: 10px; position: absolute; inset: 0; width: 100%; max-width: none; height: auto; box-sizing: border-box; display: flex;
       flex-direction: column; gap: 0; padding: 0; background: var(--court); touch-action: auto; container-type: normal; }
     html[data-feed] #stage > :not(canvas, h1, #tagline, #menu, #game-version, #byline) { display: none !important; }
-    html[data-feed] #stage canvas { display: block; flex: none; align-self: center; width: min(100%, 79vh); height: auto; pointer-events: none; touch-action: auto; }
+    html[data-feed] #stage canvas { display: block; flex: none; width: 100%; height: auto; pointer-events: none; touch-action: auto; }
     html[data-feed] #stage h1 { display: block; position: absolute; left: 0; right: 0; top: min(5vw, 4vh); transform: none; margin: 0; text-align: center;
       font-size: min(13vw, 56px); line-height: 1; }
     html[data-feed] #stage #tagline { position: absolute; left: 0; right: 0; top: calc(min(5vw, 4vh) + min(13vw, 56px) + 4px); font-size: 12px; line-height: 16px; opacity: .85; }
@@ -444,7 +444,7 @@
     html[data-feed] #studio-links { display: none; }
     /* The short feed post: the court fills the whole post (cut at the sides, never squashed), and the buttons and the daily
        card lie over it, see-through as on a wide screen. */
-    @media (max-height: 440px) {
+    @media (max-height: 479px) {
       html[data-feed] main #stage { --gap: 8px; overflow: hidden; }
       html[data-feed] #stage canvas { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); width: auto; max-width: none; height: 100%; aspect-ratio: 9 / 5; }
       html[data-feed] #stage h1 { top: 6px; font-size: min(10vw, 36px); }
@@ -464,6 +464,29 @@
       html[data-feed] #stage :is(#byline, #game-version) { position: relative; inset: auto; z-index: 1; line-height: 18px; }
       html[data-feed] #stage #byline { margin-bottom: -18px; }
     }
+    /* A phone (in the feed and full screen): the floor under the court carries on down the whole screen, with light tiles on it. */
+    html[data-feed], html[data-feed] body, html[data-feed] main #stage, html[data-pad], html[data-pad] body { background: var(--floor, var(--court)); }
+    html[data-feed] #stage #menu-modes :is(#stages-button, #cpu, #cpu-level), html[data-feed] #stage #daily-teaser { background: var(--court); }
+    @media (max-height: 479px) {
+      html[data-feed] #stage #menu-modes :is(#stages-button, #cpu, #cpu-level), html[data-feed] #stage #daily-teaser { background: color-mix(in srgb, var(--court) 66%, transparent); }
+    }
+    html[data-feed] #stage :is(#byline, #game-version) { opacity: .65; }
+    html[data-pad] #pad-menu #menu-modes > button, html[data-pad] #pad-menu #menu-modes > button:hover, html[data-pad] #pad-menu #menu-modes #cpu,
+    html[data-pad] #pad-menu #menu-modes #cpu:hover { background: var(--court); color: var(--ink); }
+    html[data-pad] #pad-menu #menu-modes #cpu-level { color: var(--ink); }
+    html[data-pad] #pad-menu #daily-teaser { background: var(--court); color: var(--ink); }
+    html[data-pad] #pad-menu #teaser-name { color: var(--ink); }
+    html[data-pad] #pad-menu #teaser-streak { color: #8a6a12; }
+    html[data-pad] #pad-menu #daily-button, html[data-pad] #pad-menu #daily-button:hover:not(:disabled), html[data-pad] #pad-menu #daily-button:disabled:hover {
+      background: var(--ink); color: var(--court); box-shadow: none; }
+    html[data-pad][data-pad-view="solo"] #pad-tune { color: var(--ink); }
+    html[data-pad] #pad-tune input::-webkit-slider-runnable-track { background: color-mix(in srgb, var(--ink) 35%, transparent); }
+    html[data-pad] #pad-tune input::-moz-range-track { background: color-mix(in srgb, var(--ink) 35%, transparent); }
+    html[data-pad] #pad-tune input::-webkit-slider-thumb { background: var(--ink); }
+    html[data-pad] #pad-tune input::-moz-range-thumb { background: var(--ink); }
+    html[data-pad] #pad-tune input:focus-visible { outline-color: var(--ink); }
+    html[data-pad] #pad { color: var(--ink); border-color: color-mix(in srgb, var(--ink) 32%, transparent); }
+    html[data-pad] #pad[data-held] { border-color: color-mix(in srgb, var(--ink) 65%, transparent); }
   </style>
 </head>
 <body>

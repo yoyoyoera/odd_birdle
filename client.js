@@ -111,7 +111,7 @@ const palettes = [
 const palette = palettes[Math.floor(Math.random() * palettes.length)];
 for (const [property, value] of Object.entries({
   page: palette.page, court: palette.court, ink: palette.ink,
-  'page-hover': palette.pageHover, 'court-hover': palette.courtHover
+  'page-hover': palette.pageHover, 'court-hover': palette.courtHover, floor: palette.floor
 })) {
   document.documentElement.style.setProperty('--' + property, value);
 }
