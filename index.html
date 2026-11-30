@@ -387,7 +387,7 @@
       color: var(--ink); opacity: .55; pointer-events: none; }
     main:has(#menu[hidden]) #game-version { display: none; }
     /* Reddit: what the game is, and who made it (quiet, on the menu only). */
-    #tagline, #byline, #join-sub { display: none; }
+    #tagline, #byline { display: none; }
     [data-portal="reddit"] #tagline { display: block; position: absolute; left: 0; right: 0; top: 27%; z-index: 1; margin: 0; text-align: center; color: var(--ink);
       font-size: max(10px, 1.7cqw); font-weight: 650; letter-spacing: .04em; opacity: .75; pointer-events: none; }
     [data-portal="reddit"] #byline { display: block; position: absolute; right: 52px; bottom: 6px; z-index: 1; color: var(--ink); font-size: 11px; font-weight: 650;
@@ -482,11 +482,6 @@
     html[data-pad] #pad-tune input:focus-visible { outline-color: var(--ink); }
     html[data-pad] #pad { color: var(--ink); border-color: color-mix(in srgb, var(--ink) 32%, transparent); }
     html[data-pad] #pad[data-held] { border-color: color-mix(in srgb, var(--ink) 65%, transparent); }
-    /* After a daily: SUBSCRIBE sits in the row of result buttons, an icon and the word. */
-    [data-portal="reddit"] #result-actions #join-sub { display: flex; align-items: center; justify-content: center; gap: 6px; width: auto; padding: 0 12px; white-space: nowrap;
-      font-size: 11px; font-weight: 650; letter-spacing: .1em; }
-    [data-portal="reddit"] #result-actions #join-sub[hidden] { display: none; }
-    [data-portal="reddit"] #result-actions #join-sub:disabled { cursor: default; opacity: .7; }
     /* The feed menu: buttons start right under the court's line, so the space above them matches the space below (the
        floor under the line is about 4.9% of the court's width) and the card takes the height that frees. */
     @media (min-height: 480px) {
@@ -519,7 +514,6 @@
     html[data-pad] #stage, html[data-pad] main { background: var(--floor, var(--court)); border: 0; box-shadow: none; outline: 0; }
     @media (max-width: 360px) {
       [data-portal="reddit"] #result-actions { gap: 5px; }
-      [data-portal="reddit"] #result-actions #join-sub { padding: 0 7px; gap: 4px; letter-spacing: .04em; }
     }
   </style>
 </head>
@@ -604,7 +598,6 @@
       <button id="result-stages" type="button" aria-label="Stages" title="Stages" hidden><svg class="icon" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="label">STAGES</span></button>
       <button id="to-menu" type="button" aria-label="Menu" title="Menu"><svg class="icon" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7M6 10v10h12V10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="label">MENU</span></button>
       <button id="card-button" type="button" aria-label="Post card" title="Post card" hidden><svg class="icon" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M5 14v5.5h14V14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><svg class="icon" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" data-posted><path d="M5 12.5l4.5 4.5L19 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="card-label" class="label">POST CARD</span></button>
-      <button id="join-sub" type="button" aria-label="Subscribe to r/oddbirdle" title="Subscribe to r/oddbirdle" hidden><svg class="icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15zM10 21h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="join-sub-label">SUBSCRIBE</span></button>
     </div>
     <div id="pause-overlay" role="status" aria-live="polite" hidden>
       <div><h2 id="pause-title">PAUSED</h2><p id="pause-detail">Resume to continue.</p></div>

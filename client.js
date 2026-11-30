@@ -26,7 +26,7 @@ import {
 } from './juice.js';
 import {
   initPortal, isInstantMultiplayer, loadingStart, loadingStop, matchBreak, matchEnded, onJoinRoom, onPortalMute, onPortalPause,
-  canPostCard, closedPortal, coordinatedBreak, expandRedditView, exitRedditExpanded, redditIntent, askRunAsUser, onRedditViewMode, portal, redditName, redditViewMode, redditIdentity, portalInviteLink, portalInviteRoom, portalMuted, roomFull, roomLeft, roomOpen, serverBase, setPlaying, siteUrl
+  canPostCard, closedPortal, coordinatedBreak, expandRedditView, exitRedditExpanded, redditIntent, onRedditViewMode, portal, redditName, redditViewMode, redditIdentity, portalInviteLink, portalInviteRoom, portalMuted, roomFull, roomLeft, roomOpen, serverBase, setPlaying, siteUrl
 } from './portal.js';
 
 const court = document.querySelector('#court');
@@ -64,7 +64,6 @@ const eventBanner = document.querySelector('#event-banner');
 const shuttleCallsLabel = document.querySelector('#shuttle-calls');
 const gameControl = document.querySelector('#game-control');
 const resultActions = document.querySelector('#result-actions');
-const joinButton = document.querySelector('#join-sub');
 const playAgainButton = document.querySelector('#play-again');
 const playAgainLabel = playAgainButton.querySelector('.label');
 const nextStageButton = document.querySelector('#next-stage');
@@ -225,7 +224,6 @@ let dust = [];
 const hint = { shown: !hintSeen(storage), fading: undefined };
 const beatenThisVisit = new Set();
 let recordText = '';
-let joinState = 'ask'; // the result screen's offer to join the subreddit: ask, joining, done (just now) or hidden
 let recordNoted = false;
 
 function resize() {
@@ -471,10 +469,6 @@ function updateHud(view) {
   gameControl.hidden = mode !== 'solo' || finished || stageIntroRemaining > 0;
   resultStagesButton.hidden = portal !== 'reddit' || !finished;
   resultActions.hidden = !finished;
-  // After any match against the CPU, won or lost: join the subreddit to see tomorrow's challenge.
-  const offerJoin = portal === 'reddit' && mode === 'solo' && finished && joinState !== 'hidden';
-  if (joinButton.hidden === offerJoin) joinButton.hidden = !offerJoin;
-  if (!finished && joinState === 'done') joinState = 'hidden';
   playAgainButton.hidden = (mode === 'online' && rematchReady) || (mode === 'solo' && finished && !!selectedStage?.daily && !dailyCanRetry());
   setText(playAgainLabel, mode === 'online' ? 'REMATCH' : 'PLAY AGAIN');
   const againName = mode === 'online' ? 'Rematch' : 'Play again';
@@ -739,7 +733,6 @@ padGainInput.addEventListener('input', () => {
 showPadGain();
 if (portal === 'reddit') {
   fetch('/api/prefs').then(response => response.ok ? response.json() : {}).then(prefs => {
-    if (prefs?.joined) joinState = 'hidden';
     if (Number.isFinite(prefs?.padGain) && prefs.padGain >= 0.8 && prefs.padGain <= 3) {
       padGain = Math.min(prefs.padGain, 2.2);
       showPadGain();
@@ -1480,37 +1473,6 @@ cpuLevelButton.addEventListener('click', () => {
     // Remembered for this visit only.
   }
   showCpuLevel();
-});
-function joinText(label) {
-  document.querySelector('#join-sub-label').textContent = label;
-}
-let joinFailures = 0;
-// There is no way to ask Reddit whether the player already subscribed, so the button stays until it has been used once;
-// subscribing again does nothing on Reddit's side, and it never comes back after that.
-joinButton.addEventListener('click', async event => {
-  if (joinState !== 'ask') return;
-  joinState = 'joining';
-  // First thing in the tap: Reddit only asks for consent from a real one.
-  const consent = askRunAsUser(event);
-  joinButton.disabled = true;
-  joinText('JOINING…');
-  try {
-    if (!(await consent)) {
-      joinState = 'ask';
-      joinButton.disabled = false;
-      joinText('SUBSCRIBE');
-      return;
-    }
-    const response = await fetch('/api/prefs/join', { method: 'POST' });
-    if (!response.ok) throw new Error('not joined');
-    joinState = 'done';
-    joinText('SUBSCRIBED ✓');
-  } catch {
-    // A second failure: stop offering something that does not work.
-    joinState = ++joinFailures > 1 ? 'hidden' : 'ask';
-    joinButton.disabled = false;
-    joinText('TRY AGAIN');
-  }
 });
 const cardStageIds = new Set([10, 16, 20, 21]);
 const cardNames = { ready: 'Post card', posting: 'Posting…', posted: 'Posted', failed: 'Could not post, try again' };

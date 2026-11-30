@@ -27,10 +27,6 @@ export const onRedditViewMode = listener => { viewListeners.push(listener); };
 export const expandRedditView = (event, entry = 'game') => redditClient?.requestExpandedMode?.(event, entry);
 export const redditIntent = globalThis.document?.querySelector?.('meta[name="ob-intent"]')?.content ?? '';
 export const exitRedditExpanded = event => redditClient?.exitExpandedMode?.(event);
-// Doing something in the player's own name (subscribing) needs their consent first: Reddit asks, from inside the tap.
-export const askRunAsUser = async event => {
-  try { return (await redditClient?.canRunAsUser?.(event)) ?? true; } catch { return false; }
-};
 export const redditIdentity = () => redditIdentityReady;
 export const redditName = () => redditUser;
 // Whether this build can post a card to Reddit.
