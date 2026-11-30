@@ -401,43 +401,61 @@
     [data-portal="reddit"] html[data-pad] #join-sub, html[data-pad] #join-sub:not([hidden]) { background: var(--court); font-size: 10px; padding: 5px 8px; }
     /* Opened from a button in the feed: no menu flashes by on the way to where the button leads. */
     html[data-intent] :is(#menu, #tagline, #byline) { visibility: hidden; }
-    /* A phone, in Reddit's feed: the real menu, filling the post, with nothing to drag (the feed scrolls under a thumb).
-       Any button that starts a game opens the full-screen view. */
+    /* A phone, in Reddit's feed: the main menu as the game looks (two players rallying under the title), then the ways to
+       play and today's card. Nothing to drag (the feed scrolls under a thumb); a button that starts a game opens full screen.
+       One spacing everywhere: 10px between things and from the post's edges, 12px inside the card. */
     html[data-feed], html[data-feed] body { height: 100%; min-height: 0; margin: 0; overflow: hidden; background: var(--court); touch-action: auto; }
     html[data-feed] main { position: fixed; inset: 0; width: auto; max-width: none; margin: 0; padding: 0; }
-    html[data-feed] main #stage { position: absolute; inset: 0; width: 100%; max-width: none; height: auto; box-sizing: border-box; display: flex; flex-direction: column;
-      gap: 6px; padding: 8px 12px 18px; background: var(--court); touch-action: auto; }
-    html[data-feed] #stage > :not(h1, #tagline, #menu, #game-version, #byline) { display: none !important; }
-    html[data-feed] #stage h1 { display: block; position: static; transform: none; margin: 0; text-align: center; font-size: clamp(30px, 10vw, 50px); line-height: 1; }
-    html[data-feed] #stage #tagline { position: static; font-size: 12px; }
-    html[data-feed] #stage #menu { position: static; transform: none; display: flex; flex-direction: column; align-items: stretch; gap: 8px; flex: 1; min-height: 0; width: 100%; }
+    html[data-feed] main #stage { --gap: 10px; position: absolute; inset: 0; width: 100%; max-width: none; height: auto; box-sizing: border-box; display: flex;
+      flex-direction: column; gap: 0; padding: 0; background: var(--court); touch-action: auto; container-type: normal; }
+    html[data-feed] #stage > :not(canvas, h1, #tagline, #menu, #game-version, #byline) { display: none !important; }
+    html[data-feed] #stage canvas { display: block; flex: none; align-self: center; width: min(100%, 79vh); height: auto; pointer-events: none; touch-action: auto; }
+    html[data-feed] #stage h1 { display: block; position: absolute; left: 0; right: 0; top: min(5vw, 4vh); transform: none; margin: 0; text-align: center;
+      font-size: min(13vw, 56px); line-height: 1; }
+    html[data-feed] #stage #tagline { position: absolute; left: 0; right: 0; top: calc(min(5vw, 4vh) + min(13vw, 56px) + 4px); font-size: 12px; line-height: 16px; opacity: .85; }
+    html[data-feed] #stage #menu { position: static; transform: none; display: flex; flex-direction: column; align-items: stretch; gap: var(--gap); flex: 1; min-height: 0;
+      width: auto; padding: var(--gap) var(--gap) 0; box-sizing: border-box; }
     html[data-feed] #stage :is(#quick, #create, #join) { display: none; }
-    html[data-feed] #stage #menu-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-items: start; }
-    html[data-feed] #stage #menu-modes :is(#stages-button, #cpu) { display: block; width: 100%; height: 40px; min-height: 0; padding: 0; border: 0; background: var(--court-hover);
-      color: var(--ink); font-size: 14px; font-weight: 650; letter-spacing: .1em; }
-    /* FREE PLAY and its level sit side by side, each its own target. */
-    html[data-feed] #stage #cpu-group { display: flex; gap: 2px; min-width: 0; }
-    html[data-feed] #stage #menu-modes #cpu { flex: 1; width: auto; min-width: 0; font-size: 13px; letter-spacing: .06em; white-space: nowrap; }
-    html[data-feed] #stage #menu-modes #cpu-level { position: static; transform: none; flex: none; display: block; width: 46px; height: 40px; min-height: 0; margin: 0; padding: 0 2px;
-      border: 0; background: var(--court-hover); color: var(--ink); font-size: 10px; line-height: 1.15; white-space: normal; opacity: .75; }
-    html[data-feed] #studio-links { display: none; }
-    html[data-feed] #stage #daily-teaser { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden; padding: 8px 12px 10px; background: var(--court-hover); }
+    html[data-feed] #stage #menu-modes { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 64px; gap: var(--gap); }
+    html[data-feed] #stage #cpu-group { display: contents; }
+    html[data-feed] #stage #menu-modes :is(#stages-button, #cpu, #cpu-level) { position: static; transform: none; display: flex; align-items: center; justify-content: center;
+      width: 100%; height: 42px; min-height: 0; margin: 0; padding: 0; border: 0; background: var(--court-hover); color: var(--ink); font-weight: 650; text-align: center;
+      white-space: nowrap; opacity: 1; }
+    html[data-feed] #stage #menu-modes :is(#stages-button, #cpu) { font-size: 14px; letter-spacing: .1em; text-indent: .1em; }
+    html[data-feed] #stage #menu-modes #cpu-level { font-size: 10px; line-height: 13px; letter-spacing: .06em; white-space: normal; }
+    html[data-feed] #stage #daily-teaser { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden; box-sizing: border-box; padding: 12px;
+      background: var(--court-hover); }
     html[data-feed] #stage #daily-teaser[hidden] { display: none; }
-    html[data-feed] #stage #teaser-head { font-size: 11px; gap: 8px; }
-    html[data-feed] #stage #teaser-name { margin: 2px 0 0; font-size: 22px; }
+    html[data-feed] #stage #teaser-head { margin: 0; font-size: 11px; line-height: 14px; gap: 8px; }
+    html[data-feed] #stage #teaser-name { align-items: baseline; margin: 4px 0 0; font-size: 22px; line-height: 26px; }
     html[data-feed] #stage #teaser-streak { font-size: 11px; }
-    html[data-feed] #stage #teaser-rule { margin: 0 0 4px; font-size: 11px; }
-    html[data-feed] #stage #teaser-board { flex: 0 1 auto; min-height: 0; overflow: hidden; gap: 1px; }
-    html[data-feed] #stage #teaser-board li { font-size: 13px; gap: 8px; line-height: 1.3; }
+    html[data-feed] #stage #teaser-rule { margin: 0; font-size: 11px; line-height: 16px; }
+    html[data-feed] #stage #teaser-board { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; justify-content: center; gap: 2px; margin: 0; }
+    html[data-feed] #stage #teaser-board li { display: flex; align-items: baseline; gap: 8px; font-size: 13px; line-height: 18px; }
+    html[data-feed] #stage #teaser-board li:nth-child(n+4) { display: none; }
     html[data-feed] #stage #teaser-board .place { width: 24px; }
-    html[data-feed] #stage #daily-button { flex: none; width: 100%; height: 40px; margin-top: auto; font-size: 14px; gap: 8px; }
+    html[data-feed] #stage #daily-button { flex: none; width: 100%; height: 42px; margin: 0; font-size: 14px; letter-spacing: .14em; text-indent: .14em; gap: 8px; }
     html[data-feed] #stage #daily-icon:not([hidden]) { width: 16px; height: 16px; }
-    html[data-feed] #stage #byline { right: auto; left: 12px; bottom: 3px; font-size: 10px; }
-    html[data-feed] #stage #game-version { bottom: 3px; right: 12px; font-size: 10px; }
-    @media (max-height: 440px) { html[data-feed] #stage #teaser-board li:nth-child(n+4) { display: none; } }
-    @media (min-height: 441px) { html[data-feed] #stage #teaser-board li:nth-child(n+4) { display: flex; } }
-    @media (max-height: 360px) { html[data-feed] #stage #tagline { font-size: 11px; } html[data-feed] #stage h1 { font-size: 30px; }
-      html[data-feed] #stage #teaser-name { font-size: 18px; } html[data-feed] #stage #teaser-board li { font-size: 12px; line-height: 1.2; } }
+    html[data-feed] #stage :is(#byline, #game-version) { position: static; display: block; flex: none; font-size: 10px; line-height: 24px; }
+    html[data-feed] #stage #byline { align-self: flex-start; margin: 0 0 -24px var(--gap); order: 8; }
+    html[data-feed] #stage #game-version { align-self: flex-end; margin: 0 var(--gap) 0 0; order: 9; }
+    html[data-feed] #stage #menu { order: 5; }
+    html[data-feed] #studio-links { display: none; }
+    /* The short feed post: a lower court and a tighter card. */
+    @media (max-height: 440px) {
+      html[data-feed] main #stage { --gap: 8px; }
+      html[data-feed] #stage canvas { width: min(100%, 65vh); }
+      html[data-feed] #stage h1 { top: 6px; font-size: min(10vw, 36px); }
+      html[data-feed] #stage #tagline { top: calc(6px + min(10vw, 36px) + 2px); font-size: 11px; }
+      html[data-feed] #stage #menu-modes :is(#stages-button, #cpu, #cpu-level) { height: 32px; }
+      html[data-feed] #stage #daily-teaser { padding: 8px; }
+      html[data-feed] #stage #daily-button { height: 32px; }
+      html[data-feed] #stage #teaser-name { margin: 0; font-size: 17px; line-height: 20px; }
+      html[data-feed] #stage #teaser-rule, html[data-feed] #stage #teaser-board { display: none; }
+      html[data-feed] #stage #daily-button { margin-top: auto; }
+      html[data-feed] #stage :is(#byline, #game-version) { line-height: 18px; }
+      html[data-feed] #stage #byline { margin-bottom: -18px; }
+    }
   </style>
 </head>
 <body>

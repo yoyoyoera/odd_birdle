@@ -156,7 +156,8 @@ const soundToggle = document.querySelector('#sound-toggle');
 // Two CPUs rally quietly behind the menus; the court stays still for reduced motion.
 // A first-time visitor sees the plain main screen: a silent match running behind the menu would
 // look like a game without sound. The demo starts once they have made their first hit.
-const demoShowing = () => mode !== 'solo' && mode !== 'online' && !reduceMotion.matches && !hint.shown;
+// In Reddit's feed the rally is what says what the game is, so it plays there even before that first hit.
+const demoShowing = () => mode !== 'solo' && mode !== 'online' && !reduceMotion.matches && (!hint.shown || inFeed());
 const demoAlpha = { racket: 0.4, bird: 0.75 };
 const ready = { phase: 'ready' };
 let socket;
@@ -693,8 +694,10 @@ function layoutPad() {
   html.toggleAttribute?.('data-pad', padActive);
   html.dataset.padView = mode;
   // On a phone the title demo is the only court in view: let it show a little stronger.
-  demoAlpha.racket = padActive ? 0.6 : 0.4;
-  demoAlpha.bird = padActive ? 0.95 : 0.75;
+  // In the feed the demo rally is what says what the game is: show both players plainly.
+  const feedView = inFeed();
+  demoAlpha.racket = feedView ? 0.95 : padActive ? 0.6 : 0.4;
+  demoAlpha.bird = feedView ? 1 : padActive ? 0.95 : 0.75;
   pad.hidden = !(padActive && mode === 'solo');
   padTune.hidden = !(padActive && mode === 'solo');
   // On the menu the space under the court is used too: the buttons and the daily card move down into it.
@@ -800,6 +803,7 @@ function updateGate() {
   const feed = inFeed();
   document.documentElement.toggleAttribute?.('data-feed', feed);
   layoutPad();
+  resize(); // the court's size changes with the layout
   if (feed) refreshFeed();
 }
 const feedEntries = { 'stages-button': 'stages', cpu: 'free', 'daily-button': 'daily' };
