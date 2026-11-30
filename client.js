@@ -64,6 +64,7 @@ const eventBanner = document.querySelector('#event-banner');
 const shuttleCallsLabel = document.querySelector('#shuttle-calls');
 const gameControl = document.querySelector('#game-control');
 const resultActions = document.querySelector('#result-actions');
+const joinHint = document.querySelector('#join-hint');
 const playAgainButton = document.querySelector('#play-again');
 const playAgainLabel = playAgainButton.querySelector('.label');
 const nextStageButton = document.querySelector('#next-stage');
@@ -469,6 +470,8 @@ function updateHud(view) {
   gameControl.hidden = mode !== 'solo' || finished || stageIntroRemaining > 0;
   resultStagesButton.hidden = portal !== 'reddit' || !finished;
   resultActions.hidden = !finished;
+  const cleared = portal === 'reddit' && mode === 'solo' && finished && !!selectedStage?.daily && !!dailyResult;
+  if (joinHint.hidden === cleared) joinHint.hidden = !cleared;
   playAgainButton.hidden = (mode === 'online' && rematchReady) || (mode === 'solo' && finished && !!selectedStage?.daily && !dailyCanRetry());
   setText(playAgainLabel, mode === 'online' ? 'REMATCH' : 'PLAY AGAIN');
   const againName = mode === 'online' ? 'Rematch' : 'Play again';

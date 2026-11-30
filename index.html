@@ -515,6 +515,11 @@
     @media (max-width: 360px) {
       [data-portal="reddit"] #result-actions { gap: 5px; }
     }
+    /* After a daily clear: a quiet line under the score (Reddit's own Join button does the joining). */
+    #join-hint { position: absolute; left: 0; right: 0; top: calc(50% + clamp(1rem, 4vw, 2rem) - 2px); margin: 0; z-index: 2; padding: 0 12px; text-align: center;
+      color: var(--ink); font-size: 11px; line-height: 16px; font-weight: 650; letter-spacing: .06em; opacity: .7; pointer-events: none; }
+    #join-hint[hidden] { display: none; }
+    #stage:has(#join-hint:not([hidden])) #result-actions { margin-top: 22px; }
   </style>
 </head>
 <body>
@@ -592,6 +597,7 @@
           stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
       </svg>
     </button>
+    <p id="join-hint" hidden>Join r/oddbirdle for tomorrow’s daily</p>
     <div id="result-actions" hidden>
       <button id="play-again" type="button" aria-label="Play again" title="Play again"><svg class="icon" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5v5h5M4.7 10a7.5 7.5 0 1 1 .7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="label">PLAY AGAIN</span></button>
       <button id="next-stage" type="button" aria-label="Next stage" title="Next stage" hidden><svg class="icon" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6l7 6-7 6M13 6l7 6-7 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="label">NEXT</span></button>
