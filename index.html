@@ -422,7 +422,8 @@
       width: 100%; height: 42px; min-height: 0; margin: 0; padding: 0; border: 0; background: var(--court-hover); color: var(--ink); font-weight: 650; text-align: center;
       white-space: nowrap; opacity: 1; }
     html[data-feed] #stage #menu-modes :is(#stages-button, #cpu) { font-size: 14px; letter-spacing: .1em; text-indent: .1em; }
-    html[data-feed] #stage #menu-modes #cpu-level { font-size: 10px; line-height: 13px; letter-spacing: .06em; white-space: normal; }
+    /* Two lines, "LV" over the level: the wide word spacing breaks at the space. */
+    html[data-feed] #stage #menu-modes #cpu-level { font-size: 11px; line-height: 15px; letter-spacing: .08em; text-indent: 0; white-space: normal; word-spacing: 64px; }
     html[data-feed] #stage #daily-teaser { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden; box-sizing: border-box; padding: 12px;
       background: var(--court-hover); }
     html[data-feed] #stage #daily-teaser[hidden] { display: none; }
@@ -441,19 +442,26 @@
     html[data-feed] #stage #game-version { align-self: flex-end; margin: 0 var(--gap) 0 0; order: 9; }
     html[data-feed] #stage #menu { order: 5; }
     html[data-feed] #studio-links { display: none; }
-    /* The short feed post: a lower court and a tighter card. */
+    /* The short feed post: the court fills the whole post (cut at the sides, never squashed), and the buttons and the daily
+       card lie over it, see-through as on a wide screen. */
     @media (max-height: 440px) {
-      html[data-feed] main #stage { --gap: 8px; }
-      html[data-feed] #stage canvas { width: min(100%, 65vh); }
+      html[data-feed] main #stage { --gap: 8px; overflow: hidden; }
+      html[data-feed] #stage canvas { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); width: auto; max-width: none; height: 100%; aspect-ratio: 9 / 5; }
       html[data-feed] #stage h1 { top: 6px; font-size: min(10vw, 36px); }
       html[data-feed] #stage #tagline { top: calc(6px + min(10vw, 36px) + 2px); font-size: 11px; }
-      html[data-feed] #stage #menu-modes :is(#stages-button, #cpu, #cpu-level) { height: 32px; }
-      html[data-feed] #stage #daily-teaser { padding: 8px; }
-      html[data-feed] #stage #daily-button { height: 32px; }
+      html[data-feed] #stage :is(h1, #tagline) { z-index: 1; }
+      html[data-feed] #stage #menu { position: relative; inset: auto; z-index: 1; justify-content: flex-end; padding-top: 0; }
+      html[data-feed] #stage #menu-modes :is(#stages-button, #cpu, #cpu-level) { height: 34px; background: color-mix(in srgb, var(--court-hover) 62%, transparent);
+        -webkit-backdrop-filter: blur(1.5px); backdrop-filter: blur(1.5px); }
+      html[data-feed] #stage #menu-modes #cpu-level { line-height: 13px; font-size: 10px; }
+      html[data-feed] #stage #daily-teaser { flex: none; padding: 8px 10px; background: color-mix(in srgb, var(--court-hover) 62%, transparent);
+        -webkit-backdrop-filter: blur(1.5px); backdrop-filter: blur(1.5px); }
       html[data-feed] #stage #teaser-name { margin: 0; font-size: 17px; line-height: 20px; }
-      html[data-feed] #stage #teaser-rule, html[data-feed] #stage #teaser-board { display: none; }
-      html[data-feed] #stage #daily-button { margin-top: auto; }
-      html[data-feed] #stage :is(#byline, #game-version) { line-height: 18px; }
+      html[data-feed] #stage #teaser-rule { display: none; }
+      html[data-feed] #stage #teaser-board { flex: none; gap: 0; margin: 2px 0 6px; }
+      html[data-feed] #stage #teaser-board li { font-size: 11px; line-height: 15px; }
+      html[data-feed] #stage #daily-button { height: 32px; }
+      html[data-feed] #stage :is(#byline, #game-version) { position: relative; inset: auto; z-index: 1; line-height: 18px; }
       html[data-feed] #stage #byline { margin-bottom: -18px; }
     }
   </style>
