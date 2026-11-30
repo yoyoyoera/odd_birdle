@@ -530,6 +530,9 @@
     .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden;
       clip-path: inset(50%); white-space: nowrap; }
     [hidden] { display: none !important; }
+    #game-version { position: absolute; right: 10px; bottom: 6px; z-index: 1; font-size: 11px; font-weight: 650; letter-spacing: .08em;
+      color: var(--ink); opacity: .55; pointer-events: none; }
+    main:has(#menu[hidden]) #game-version { display: none; }
   </style>
 </head>
 <body>
@@ -554,6 +557,8 @@
     <div id="shuttle-calls" role="status" hidden></div>
     <p id="queue-status" role="status" hidden></p>
     <div id="notice" role="status" hidden><span id="notice-text"></span><button id="notice-close" type="button" aria-label="Dismiss">×</button></div>
+    <!-- The game version, the same number on the web, in the app and on Reddit. See CHANGELOG.md. -->
+    <span id="game-version">1.1.0</span>
     <nav id="menu" aria-label="Game mode">
       <button id="quick" type="button">QUICK MATCH</button>
       <button id="create" type="button">CREATE</button>
