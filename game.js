@@ -99,6 +99,14 @@ const cpuLevels = [
   { speed: 1.16, spikeChance: 0.40, outMargin: 32, liftChance: 0.22 },
   { speed: 1.60, spikeChance: 0.60, outMargin: 8, liftChance: 0.43, doubleLiftChance: 0.15 }
 ];
+// The first two levels match Reddit's Warm-up and First Surprise CPU settings after their stage ease is applied.
+const freePlayCpuLevels = [
+  { ...cpuLevels[0], speed: 0.39, outChance: 0.27 },
+  { ...cpuLevels[0], speed: 0.468, outChance: 0.234 },
+  cpuLevels[0],
+  { speed: 1.08, spikeChance: 0.32, outMargin: 32, liftChance: 0.15 },
+  cpuLevels[4]
+];
 const netMoveSeconds = 0.7;
 const netEffectSeconds = netMoveSeconds * 2 + 4;
 const effects = [
@@ -396,6 +404,7 @@ export function createGame({ withCpu = false, quickEvents = false, bombEffects =
   const retouch = { left: { wait: 0, apart: false, held: 0, rose: false }, right: { wait: 0, apart: false, held: 0, rose: false } };
   let cpu;
   let cpuLevel;
+  let useFreePlayCpu = false;
   let server;
   let lastHitter;
   let consecutiveTouches = 0;
@@ -482,7 +491,7 @@ export function createGame({ withCpu = false, quickEvents = false, bombEffects =
     message = server + ' serve';
   }
 
-  function restart(openingCountdown = 0, selectedCpuLevel) {
+  function restart(openingCountdown = 0, selectedCpuLevel, { freePlayCpu = false } = {}) {
     netReturn = undefined;
     winner = undefined;
     score = { left: 0, right: 0 };
@@ -493,6 +502,7 @@ export function createGame({ withCpu = false, quickEvents = false, bombEffects =
     netStart.y = matchNetTop;
     if (withCpu) cpuLevel = Number.isInteger(selectedCpuLevel) && selectedCpuLevel >= 1 && selectedCpuLevel <= 5
       ? selectedCpuLevel : 1 + Math.floor(Math.random() * cpuLevels.length);
+    useFreePlayCpu = freePlayCpu;
     rackets.left = rackets.right = undefined;
     server = 'left';
     pops = [];
@@ -1173,12 +1183,13 @@ export function createGame({ withCpu = false, quickEvents = false, bombEffects =
     } else {
       cpuPlan = undefined;
     }
-    const aim = cpuLevel >= 3 && cpuPlan?.meets ? cpuPlan.meets : undefined;
+    const aim = cpuLevel >= (useFreePlayCpu ? 4 : 3) ? cpuPlan?.meets : undefined;
     const anticipates = cpuLevel === 5 && lastHitter === 'left' && tracked.vy > 0;
     const lead = anticipates ? clamp((floor - tracked.y) / tracked.vy, 0, 0.14) : 0;
     const projectedX = tracked.x + tracked.vx * flightScale(lead, shuttle.airDrag);
     const preparing = anticipates && tracked.vx > 0 && projectedX >= center;
-    const { speed, spikeChance, outChance, outMargin, liftChance, doubleLiftChance = 0 } = cpuLevels[cpuLevel - 1];
+    const levels = useFreePlayCpu ? freePlayCpuLevels : cpuLevels;
+    const { speed, spikeChance, outChance, outMargin, liftChance, doubleLiftChance = 0 } = levels[cpuLevel - 1];
     let leavingOut = false;
     if (outMargin !== undefined && lastHitter === 'left' && cpuPlan?.landing && pushed()) {
       leavingOut = cpuPlan.landing.x > rightLine + outMargin;

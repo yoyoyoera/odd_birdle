@@ -179,6 +179,7 @@ async function afterMatchBreak(action, options) {
 let joinVia = 'create';
 let finishedNoted = false;
 let selectedCpuLevel;
+let freePlayCpu = false;
 let localSide = 'left';
 // CPU games: the game itself always has the player on the left (the CPU plays the right), and half the matches are
 // shown mirrored so that the player appears on the right.
@@ -1422,10 +1423,11 @@ function restartCpu() {
   cpuMirrored = !testParams.has('test') && Math.random() < 0.5;
   // Before the restart, so the first serve's outline is already built for this court.
   setMirroredShapes(cpuMirrored);
-  solo.restart(3, selectedCpuLevel);
+  solo.restart(3, selectedCpuLevel, { freePlayCpu });
 }
 
-function startCpu() {
+function startCpu({ freePlay = false } = {}) {
+  freePlayCpu = freePlay;
   restartCpu();
   accumulator = 0;
   setMode('solo');
@@ -1434,7 +1436,7 @@ function startCpu() {
   track('game_start', { mode: 'cpu', level: String(selectedCpuLevel ?? 'random') });
 }
 document.querySelector('#cpu').addEventListener('click', () => afterMatchBreak(() => {
-  startCpu();
+  startCpu({ freePlay: !portal });
   guideBeforeCountdown();
 }));
 
