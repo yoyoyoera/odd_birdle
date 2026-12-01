@@ -383,6 +383,10 @@ export function projectStrike(pose, motion, seconds, force) {
   return result;
 }
 
+// After a hit only the side that made it waits (hitCooldown): the other side may strike the shuttle as soon as it gets
+// there, or a smash from close range passes through its racket. `shuttle` is a view or a contact frame.
+export const hittableBy = (shuttle, side) => Boolean(shuttle.canHit) || (shuttle.heldSide !== undefined && shuttle.heldSide !== side);
+
 export function createGame({ withCpu = false, quickEvents = false, bombEffects = false, touchLimit } = {}) {
   let netReturn;
   let baseNetTop = netTop;
@@ -411,6 +415,7 @@ export function createGame({ withCpu = false, quickEvents = false, bombEffects =
   let phase = 'ready';
   let phaseTime;
   let hitCooldown;
+  const heldBack = side => hitCooldown > 0 && side === lastHitter;
   let flash;
   let eventWait;
   let countdown;
@@ -1037,7 +1042,7 @@ export function createGame({ withCpu = false, quickEvents = false, bombEffects =
     const overlap = onCourt && racketContact(to, to);
     const path = previous ? posesBetween(previous, { x: shuttle.x, y: shuttle.y, rings: outline }) : undefined;
     const meet = path ? sweptTouch(path, from, to) : racketContact(from, to) ? 0 : -1;
-    if (phase === 'live' && !trampolineHold && onCourt && hitCooldown <= 0 &&
+    if (phase === 'live' && !trampolineHold && onCourt && !heldBack(side) &&
         (!touching[side] || (support !== side && shuttle.vy > dropOnSpeed) || (support === side && isSwing({ vx: swingX, vy: swingY }))) && meet >= 0 && mayTouch(side)) {
       // Hit from the point on its path where it first met the racket.
       if (path) {
@@ -1054,7 +1059,7 @@ export function createGame({ withCpu = false, quickEvents = false, bombEffects =
 
   function contactFrame() {
     if (phase !== 'live' || pendingLanding || trampolineHold || activeEffect?.id === 'freeze') return undefined;
-    return { ...shuttlePose(), vy: shuttle.vy, flight, canHit: hitCooldown <= 0, locked: lockedSides() };
+    return { ...shuttlePose(), vy: shuttle.vy, flight, canHit: hitCooldown <= 0, ...(hitCooldown > 0 && { heldSide: lastHitter }), locked: lockedSides() };
   }
 
   // `sample(time)`: the shuttle as the server had it at an earlier moment (rooms.js), so the path since the racket's last
@@ -1078,13 +1083,13 @@ export function createGame({ withCpu = false, quickEvents = false, bombEffects =
       const count = Math.min(15, Math.floor((seen.time - start) / 4));
       for (let i = count; i >= 1; i--) {
         const earlier = sample(seen.time - (seen.time - start) * i / count);
-        if (earlier?.flight === seen.flight && earlier.canHit && (earlier.x < center ? 'left' : 'right') === side) path.push(earlier);
+        if (earlier?.flight === seen.flight && hittableBy(earlier, side) && (earlier.x < center ? 'left' : 'right') === side) path.push(earlier);
       }
     }
     path.push(seen);
     const meet = sweptTouch(path, from, to);
     const frame = path[meet];
-    if (meet < 0 || !frame.canHit || !mayTouch(side)) {
+    if (meet < 0 || !hittableBy(frame, side) || !mayTouch(side)) {
       return;
     }
     // Start at the same contact pose the striker saw, then catch up to the server clock.
@@ -1511,7 +1516,7 @@ export function createGame({ withCpu = false, quickEvents = false, bombEffects =
         ? { swell: trampolineSwell(), press: press ? { x: press.x, age: press.age } : undefined } : undefined,
       // NET CORD: how many tape clips so far (a new one is a sound and an "ooh") and the tape's wobble.
       cord: { count: cordCount, x: cordX, wobble: cordFlash / netCordSeconds },
-      shuttle: visible && !bombBurst ? { ...networkShuttlePose(), flight, canHit: hitCooldown <= 0 && !pendingLanding && !frozen, locked: lockedSides() } : undefined,
+      shuttle: visible && !bombBurst ? { ...networkShuttlePose(), flight, canHit: hitCooldown <= 0 && !pendingLanding && !frozen, ...(hitCooldown > 0 && !pendingLanding && !frozen && { heldSide: lastHitter }), locked: lockedSides() } : undefined,
       left: position(rackets.left),
       right: position(cpu ?? rackets.right)
     };

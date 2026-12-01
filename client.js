@@ -2,8 +2,7 @@ import {
   center, clamp, createGame, floor, height, leftLine, netTop, racketRadius, rightLine, setMirroredShapes, shuttleOutline,
   step, width, contactMotion, isSwing, projectStrike, forceAt, effectIds, shapeCount, shuttleSizeOptions, racketTouches,
   posesBetween, sweptTouch, supportedShuttleY, swingMotion, trialEffectIds, trialEffectLabels, trampolineLift,
-  trampolineDent, threeTouchLimit, touchLimitFault
-} from './game.js';
+  trampolineDent, threeTouchLimit, touchLimitFault, hittableBy } from './game.js';
 import { makeStands, drawStands, createBombCrowdMotion } from './stands.js';
 import { createCrowd } from './crowd.js';
 import { createLinkQuality } from './link-quality.js';
@@ -493,7 +492,7 @@ function predictContact(from, to, motion, time, moving = false) {
     return false;
   }
   // (the server also holds a racket back from a second touch until the shuttle has left it: see game.js mayTouch)
-  if (!shuttle.canHit || shuttle.locked?.[localSide] || prediction || predictedFlight === shuttle.flight) return false;
+  if (!hittableBy(shuttle, localSide) || shuttle.locked?.[localSide] || prediction || predictedFlight === shuttle.flight) return false;
   const earlier = lastShown?.shuttle.flight === shuttle.flight && Number.isFinite(lastShown.time) ? lastShown : undefined;
   const path = earlier ? posesBetween(earlier.shuttle, shuttle) : [shuttle];
   const meet = sweptTouch(path, from, to);
