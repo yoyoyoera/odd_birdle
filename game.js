@@ -385,6 +385,25 @@ export function projectStrike(pose, motion, seconds, force) {
 
 // After a hit only the side that made it waits (hitCooldown): the other side may strike the shuttle as soon as it gets
 // there, or a smash from close range passes through its racket. `shuttle` is a view or a contact frame.
+// Lv.5 plays more like a person: a short moment to react, a place it waits at, jump smashes (it is slow to recover from
+// them), and a choice of shots aimed away from the other racket.
+export const humanCpu = { level: 5, react: [0.05, 0.12], jumpChance: 0.45, recover: 0.42, liftChance: 0.2 };
+
+// Which shot to play. `high`: the shuttle is well above the net; `flat`: it is just above it; `playerX`: where the other
+// racket is (undefined when it is not on the court). The last shot is less likely to be played again at once.
+export function pickShot({ high, flat, playerX, last }, random = Math.random) {
+  const weights = { rally: 0.28, drop: 0.2, clear: 0.22, drive: flat || high ? 0.14 : 0, smash: high ? 0.55 : 0 };
+  if (playerX !== undefined && playerX < 200) { weights.drop *= 2; weights.clear *= 0.4; }
+  if (playerX !== undefined && playerX > 300) { weights.clear *= 2; weights.drop *= 0.4; }
+  if (last in weights) weights[last] *= 0.5;
+  let roll = random() * Object.values(weights).reduce((sum, weight) => sum + weight, 0);
+  for (const [shot, weight] of Object.entries(weights)) {
+    roll -= weight;
+    if (weight && roll <= 0) return shot;
+  }
+  return 'rally';
+}
+
 export const hittableBy = (shuttle, side) => Boolean(shuttle.canHit) || (shuttle.heldSide !== undefined && shuttle.heldSide !== side);
 
 export function createGame({ withCpu = false, quickEvents = false, bombEffects = false, touchLimit } = {}) {
@@ -458,6 +477,8 @@ export function createGame({ withCpu = false, quickEvents = false, bombEffects =
   let cordX = center;
   let cpuPlan;
   let cpuPlanWait = 0;
+  const freshMind = () => ({ flight: -1, wait: 0, jump: false, leaping: false, recover: 0, spot: undefined, last: undefined, clock: 0 });
+  let mind = freshMind();
 
   const opponent = (side) => side === 'left' ? 'right' : 'left';
 
@@ -469,6 +490,7 @@ export function createGame({ withCpu = false, quickEvents = false, bombEffects =
     cpuPlan = undefined;
     cpuFollowUps = 0;
     cpuOutFeint = undefined;
+    mind = freshMind();
     flight++;
     pendingLanding = undefined;
     support = undefined;
@@ -1168,6 +1190,50 @@ export function createGame({ withCpu = false, quickEvents = false, bombEffects =
     else onlineContact(side, previous, next, frame, false, sample, previous === next ? undefined : previous.seenTime);
   }
 
+  // A shot that gets over the net from where the shuttle is now.
+  function clearsNet(vx, vy) {
+    const { path, landing } = flyForward({ x: shuttle.x, y: shuttle.y, vx, vy });
+    if (landing?.net) return false;
+    const over = path.find(point => point.x <= center);
+    return Boolean(over) && over.y + Math.max(...outlinePoints.map(point => Math.hypot(point.x, point.y))) < matchNetTop - 4;
+  }
+
+  // The first of these upward speeds that drops the shuttle at targetX over the net.
+  function shotTo(targetX, lifts, limit = 1250) {
+    for (const vy of lifts) {
+      const vx = velocityToLandAt(targetX, vy);
+      if (Math.abs(vx) <= limit && clearsNet(vx, vy)) return { vx, vy };
+    }
+  }
+
+  // Of these places, mostly the one farthest from the other racket.
+  function awayFrom(places) {
+    const playerX = rackets.left?.x;
+    if (playerX === undefined || Math.random() > 0.7) return places[Math.floor(Math.random() * places.length)];
+    return places.reduce((best, place) => Math.abs(place - playerX) > Math.abs(best - playerX) ? place : best);
+  }
+
+  const spread = (from, to) => from + Math.random() * (to - from);
+
+  // Plays Lv.5's chosen shot. False when none of it fits from here (the plain return is played then).
+  function playHumanShot() {
+    const high = shuttle.y <= matchNetTop - 65;
+    const type = mind.leaping && high ? 'jump'
+      : pickShot({ high, flat: shuttle.y <= matchNetTop - 25, playerX: rackets.left?.x, last: mind.last });
+    let shot;
+    if (type === 'jump') shot = shotTo(awayFrom([spread(105, 145), spread(205, 250), spread(320, 360)]), [spread(210, 300), 130]);
+    else if (type === 'smash') shot = shotTo(awayFrom([spread(150, 200), spread(240, 330)]), [110], 1100);
+    else if (type === 'drop') shot = shotTo(spread(center - 95, center - 45), [-300, -390, -470]);
+    else if (type === 'clear') shot = shotTo(spread(leftLine + 12, leftLine + 80), [-660, -730, -580]);
+    else if (type === 'drive') shot = shotTo(spread(105, 220), [-90, -170, -260]);
+    if (!shot) return false;
+    mind.last = type;
+    if (mind.leaping) mind.recover = humanCpu.recover;
+    mind.leaping = mind.jump = false;
+    launch(shot.vx, shot.vy, 'right');
+    return true;
+  }
+
   // canHit is off while the shuttle is frozen: the CPU may walk to it but cannot strike it.
   function moveCpu(dt, canHit = true) {
     cpuThaw = Math.max(0, cpuThaw - dt);
@@ -1182,7 +1248,10 @@ export function createGame({ withCpu = false, quickEvents = false, bombEffects =
         const flown = flyForward(shuttle);
         const meets = flown.path.find(point => point.x >= center + racketRadius && point.x <= rightLine && point.vy > 0 && point.y >= 250) ??
           (flown.landing && flown.landing.x >= center && flown.landing.x <= rightLine ? flown.landing : undefined);
-        cpuPlan = { flight, landing: flown.landing, meets };
+        // The first place high enough, and far enough off, to jump for.
+        const high = flown.path.find(point => point.t >= 0.1 && point.x >= center + racketRadius + 12 && point.x <= rightLine - 20 &&
+          point.y >= 110 && point.y <= matchNetTop - 80 && point.vy > -80);
+        cpuPlan = { flight, landing: flown.landing, meets, high };
         cpuPlanWait = 0.05;
       }
     } else {
@@ -1224,9 +1293,42 @@ export function createGame({ withCpu = false, quickEvents = false, bombEffects =
         targetY = cpuOutFeint.y;
       }
     }
-    const travel = speed * dt;
+    const human = cpuLevel === humanCpu.level && !cpuPrediction;
+    let pace = 1;
+    let leapPace = 1;
+    if (human) {
+      const coming = lastHitter === 'left';
+      mind.clock += dt;
+      if (mind.flight !== flight) {
+        mind.flight = flight;
+        mind.wait = coming ? spread(...humanCpu.react) : 0;
+        mind.jump = coming && Math.random() < humanCpu.jumpChance;
+        mind.leaping = false;
+      }
+      mind.wait -= dt;
+      mind.recover -= dt;
+      const up = coming && mind.jump && !leavingOut && cpuPlan?.high;
+      if (up) {
+        // How long until the shuttle gets there (the plan is up to 0.05 s old).
+        const due = up.t - Math.max(0, 0.05 - cpuPlanWait);
+        if (due <= 0.14) mind.leaping = true;
+        targetX = clamp(up.x + 6, center + racketRadius, rightLine - 24);
+        targetY = mind.leaping ? up.y : Math.min(up.y + 95, floor - 14);
+        if (mind.leaping) leapPace = 2.1;
+      }
+      if (coming && mind.wait > 0 && mind.spot) ({ x: targetX, y: targetY } = mind.spot);
+      else if (!up && !tracking) {
+        // Back to the middle of its half, a step deeper or nearer with the other player, never quite still.
+        targetX = clamp(660 - ((rackets.left?.x ?? 220) - 220) * 0.2, 610, 720);
+        targetY = 300 + 9 * Math.sin(mind.clock * 5);
+      }
+      if (!(coming && mind.wait > 0)) mind.spot = { x: targetX, y: targetY };
+      // Landing from a jump: slow to get going again.
+      if (mind.recover > 0) pace = 0.4;
+    }
+    const travel = speed * pace * dt;
     cpu.x += clamp(targetX - cpu.x, -290 * travel, 290 * travel);
-    cpu.y += clamp(targetY - cpu.y, -340 * travel, 340 * travel);
+    cpu.y += clamp(targetY - cpu.y, -340 * travel * leapPace, 340 * travel * leapPace);
     const inReach = defending && tracked.x <= rightLine && shuttle.x <= rightLine;
     const remainingTouches = touchesLeft('right');
     if (canHit && remainingTouches > 0 && cpuThaw <= 0 && (inReach || leavingOut) && shuttle.x >= center &&
@@ -1241,9 +1343,9 @@ export function createGame({ withCpu = false, quickEvents = false, bombEffects =
       const followUp = cpuFollowUps > 0;
       if (followUp) {
         cpuFollowUps--;
-      } else if (liftChance && lastHitter === 'left' && !cpuPrediction) {
+      } else if (liftChance && lastHitter === 'left' && !cpuPrediction && !(human && mind.leaping)) {
         const roll = Math.random();
-        if (roll < liftChance) cpuFollowUps = roll < doubleLiftChance ? 2 : 1;
+        if (roll < (human ? humanCpu.liftChance : liftChance)) cpuFollowUps = roll < doubleLiftChance ? 2 : 1;
       }
       cpuFollowUps = Math.min(cpuFollowUps, remainingTouches - 1);
       if (cpuFollowUps > 0) {
@@ -1252,6 +1354,7 @@ export function createGame({ withCpu = false, quickEvents = false, bombEffects =
         launch(clamp((target - shuttle.x) * 2, -130, 130), -380, 'right');
         return;
       }
+      if (human && !followUp && playHumanShot()) return;
       if ((lastHitter === 'left' || followUp) && shuttle.y <= matchNetTop - 65 &&
           Math.random() < (followUp ? Math.max(0.75, spikeChance) : spikeChance)) {
         const target = 205 + Math.random() * 120;
