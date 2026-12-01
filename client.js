@@ -235,6 +235,7 @@ async function afterMatchBreak(action, options) {
 let joinVia = 'create';
 let finishedNoted = false;
 let selectedCpuLevel;
+let freePlayCpu = false;
 let selectedStage;
 let stageIntroRemaining = 0;
 let localSide = 'left';
@@ -1899,10 +1900,11 @@ function restartCpu() {
   solo = rules?.twinShuttles ? createTwinShuttleGame() : singles;
   // The racket in hand (the shop): odd shapes are for play and practice; the daily challenge uses the plain racket.
   singles.setRacketShape('left', selectedStage?.daily ? undefined : closet?.shape);
-  solo.restart(3, rules?.cpuLevel ?? selectedCpuLevel, rules ?? null, { touchLimit });
+  solo.restart(3, rules?.cpuLevel ?? selectedCpuLevel, rules ?? null, { touchLimit, freePlayCpu });
 }
 
-function startCpu({ duo: twoPlayers = false } = {}) {
+function startCpu({ duo: twoPlayers = false, freePlay = false } = {}) {
+  freePlayCpu = freePlay;
   duo = twoPlayers;
   if (duo) duoOpening = undefined;
   matchStats.reset();
@@ -1925,7 +1927,7 @@ if (portal === 'app') {
 }
 document.querySelector('#cpu').addEventListener('click', () => afterMatchBreak(() => {
   selectedStage = undefined;
-  startCpu();
+  startCpu({ freePlay: !portal || portal === 'app' });
   guideBeforeCountdown();
 }));
 

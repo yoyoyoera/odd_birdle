@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame, step } from '../game.js';
+import { lobPlayer } from './lob-player.js';
 
 test('net height is selected at match start and survives rallies', t => {
   for (const [roll, expected] of [[0.05, 342], [0.45, 321], [0.85, 300]]) {
@@ -28,6 +29,38 @@ test('explicit CPU levels survive restarts and random remains available', t => {
   }
   game.restart(3);
   assert.equal(game.view().cpuLevel, 5);
+});
+
+test('Free Play profiles also apply to RANDOM, and Lv.5 keeps its original behavior', t => {
+  t.mock.method(Math, 'random', () => 0.15);
+  const trace = (level, freePlayCpu = false, rules = null) => {
+    const game = createGame({ withCpu: true });
+    const play = lobPlayer();
+    game.restart(0, level, rules, { freePlayCpu });
+    const samples = [];
+    for (let tick = 0; tick < 12 / step; tick++) {
+      play(game);
+      game.simulate(step);
+      if (tick % 24 === 0) {
+        const { right, shuttle, score } = game.view();
+        samples.push([right?.x, right?.y, shuttle?.x, shuttle?.y, score.left, score.right]);
+      }
+    }
+    return samples;
+  };
+
+  const warmUp = trace(1, true);
+  const faster = trace(2, true);
+  const previousLv1 = trace(1);
+  assert.deepEqual(warmUp, trace(undefined, true));
+  assert.notDeepEqual(warmUp, previousLv1);
+  assert.notDeepEqual(faster, warmUp);
+  assert.notDeepEqual(faster, previousLv1);
+  assert.deepEqual(trace(3, true), previousLv1);
+  assert.notDeepEqual(trace(4, true), trace(4));
+  assert.deepEqual(trace(5, true), trace(5));
+  const stageRules = { cpuLevel: 1, cpuEase: 1 };
+  assert.deepEqual(trace(1, true, stageRules), trace(1, false, stageRules));
 });
 
 test('the same low shot passes the original net and hits a higher net', t => {

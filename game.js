@@ -100,6 +100,14 @@ const cpuLevels = [
   { speed: 1.16, spikeChance: 0.40, outMargin: 32, liftChance: 0.22 },
   { speed: 1.60, spikeChance: 0.60, outMargin: 8, liftChance: 0.43, doubleLiftChance: 0.15 }
 ];
+// The first two levels match Reddit's Warm-up and First Surprise CPU settings after their stage ease is applied.
+const freePlayCpuLevels = [
+  { ...cpuLevels[0], speed: 0.39, outChance: 0.27 },
+  { ...cpuLevels[0], speed: 0.468, outChance: 0.234 },
+  cpuLevels[0],
+  { speed: 1.08, spikeChance: 0.32, outMargin: 32, liftChance: 0.15 },
+  cpuLevels[4]
+];
 const netMoveSeconds = 0.7;
 const netEffectSeconds = netMoveSeconds * 2 + 4;
 const effects = [
@@ -445,6 +453,7 @@ export function createGame({ withCpu = false, twoPlayers = false, quickEvents = 
   let fault;
   const bots = {};
   let cpuLevel;
+  let freePlayCpu = false;
   let cpuEase = 0;
   let server;
   // Doubles serving: who serves for each team. The same player keeps serving while their team keeps scoring; each time a team
@@ -561,6 +570,7 @@ export function createGame({ withCpu = false, twoPlayers = false, quickEvents = 
   function restart(openingCountdown = 0, selectedCpuLevel, nextRules, options = {}) {
     // Passing a third argument (including undefined/null) explicitly returns practice to its defaults.
     if (arguments.length >= 3) rules = nextRules ? { ...nextRules } : undefined;
+    freePlayCpu = options.freePlayCpu === true && !rules;
     touchLimit = options.touchLimit ?? initialTouchLimit;
     permanentAge = 0;
     swayAge = 0;
@@ -1368,12 +1378,13 @@ export function createGame({ withCpu = false, twoPlayers = false, quickEvents = 
     } else {
       bot.plan = undefined;
     }
-    const aim = level >= 3 && bot.plan?.meets ? bot.plan.meets : undefined;
+    const aim = level >= (freePlayCpu ? 4 : 3) ? bot.plan?.meets : undefined;
     const anticipates = level === 5 && incoming && tracked.vy > 0;
     const lead = anticipates ? clamp((floor - tracked.y) / tracked.vy, 0, 0.14) : 0;
     const projectedX = tracked.x + tracked.vx * flightScale(lead, shuttle.airDrag);
     const preparing = anticipates && tracked.vx > 0 && projectedX >= center;
-    const levelProfile = cpuLevels[level - 1];
+    const levels = freePlayCpu ? freePlayCpuLevels : cpuLevels;
+    const levelProfile = levels[level - 1];
     const { outMargin } = levelProfile;
     // Smash Fest: the CPU sets the shuttle up high, waits under it and smashes (stage rule cpuLift = how often it sets up).
     const settingUp = Number.isFinite(rules?.cpuLift);
