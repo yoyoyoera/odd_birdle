@@ -352,6 +352,10 @@ export function projectStrike(pose, motion, seconds, force) {
   return result;
 }
 
+// After a hit only the side that made it waits (hitCooldown): the other side may strike the shuttle as soon as it gets
+// there, or a smash from close range passes through its racket. `shuttle` is a view or a contact frame.
+export const hittableBy = (shuttle, side) => Boolean(shuttle.canHit) || (shuttle.heldSide !== undefined && shuttle.heldSide !== side);
+
 export function createGame({ withCpu = false, quickEvents = false, rules: initialRules, externallyDrivenCpu = false } = {}) {
   // Rules belong to a match; test-page overrides and ordinary random matches keep their old defaults.
   let rules = initialRules ? { ...initialRules } : undefined;
@@ -419,6 +423,7 @@ export function createGame({ withCpu = false, quickEvents = false, rules: initia
   let phase = 'ready';
   let phaseTime;
   let hitCooldown;
+  const heldBack = side => hitCooldown > 0 && side === lastHitter;
   let flash;
   let eventWait;
   let countdown;
@@ -1118,7 +1123,7 @@ export function createGame({ withCpu = false, quickEvents = false, rules: initia
     const overlap = racketContact(to, to);
     // Judge faults in the same contact window as legal hits. Pointer samples may still
     // sweep over the shuttle as the swing follows through after the turn has changed.
-    const faulted = hitCooldown <= 0 && !touching[key] && racketContact(from, to);
+    const faulted = !heldBack(team) && !touching[key] && racketContact(from, to);
     touching[key] = overlap;
     if (faulted) finishPoint(opponent(team), 'wrong partner', key);
     return faulted;
@@ -1131,7 +1136,7 @@ export function createGame({ withCpu = false, quickEvents = false, rules: initia
     }
     const onCourt = onSide(side);
     const overlap = onCourt && racketContact(to, to);
-    if (phase === 'live' && !trampolineHold && onCourt && hitCooldown <= 0 &&
+    if (phase === 'live' && !trampolineHold && onCourt && !heldBack(side) &&
         (!touching[side] || (support !== side && shuttle.vy > dropOnSpeed) || (support === side && isSwing({ vx: swingX, vy: swingY }))) &&
         racketContact(from, to) && mayTouch(side)) {
       playerHit(side, swingX, swingY);
@@ -1143,7 +1148,7 @@ export function createGame({ withCpu = false, quickEvents = false, rules: initia
 
   function contactFrame() {
     if (phase !== 'live' || pendingLanding || trampolineHold || activeEffect?.id === 'freeze') return undefined;
-    return { ...shuttlePose(), vy: shuttle.vy, flight, canHit: hitCooldown <= 0, locked: lockedSides() };
+    return { ...shuttlePose(), vy: shuttle.vy, flight, canHit: hitCooldown <= 0, ...(hitCooldown > 0 && { heldSide: lastHitter }), locked: lockedSides() };
   }
 
   function onlineContact(side, from, to, frame, hold = false) {
@@ -1158,7 +1163,7 @@ export function createGame({ withCpu = false, quickEvents = false, rules: initia
       if (!overlaps) touching[side] = false;
       return;
     }
-    if (!frame.canHit || !mayTouch(side) || !outlineContact(from, to, racketRadius, frame.x, frame.y, rings)) {
+    if (!hittableBy(frame, side) || !mayTouch(side) || !outlineContact(from, to, racketRadius, frame.x, frame.y, rings)) {
       return;
     }
     // Start at the same contact pose the striker saw, then catch up to the server clock.
@@ -1690,7 +1695,7 @@ export function createGame({ withCpu = false, quickEvents = false, rules: initia
         ? { swell: trampolineSwell(), press: press ? { x: press.x, age: press.age } : undefined } : undefined,
       // NET CORD: how many tape clips so far (a new one is a sound and an "ooh") and the tape's wobble.
       cord: { count: cordCount, x: cordX, wobble: cordFlash / netCordSeconds },
-      shuttle: visible && !bombBurst ? { ...shuttlePose(), flight, baseSize: shuttle.size, canHit: hitCooldown <= 0 && !pendingLanding && !frozen,
+      shuttle: visible && !bombBurst ? { ...shuttlePose(), flight, baseSize: shuttle.size, canHit: hitCooldown <= 0 && !pendingLanding && !frozen, ...(hitCooldown > 0 && !pendingLanding && !frozen && { heldSide: lastHitter }),
         locked: lockedSides(), touches: consecutiveTouches, touchesBy: lastHitter, vy: shuttle.vy,
         touchLimitReachedFor: touchesLeft(lastHitter) === 0 ? lastHitter : undefined } : undefined,
       left: position(rackets.left),
