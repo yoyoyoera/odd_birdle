@@ -189,6 +189,7 @@ async function afterMatchBreak(action, options) {
 let joinVia = 'create';
 let finishedNoted = false;
 let selectedCpuLevel;
+let freePlayCpu = false;
 let selectedStage;
 let stageIntroRemaining = 0;
 let localSide = 'left';
@@ -1548,10 +1549,11 @@ function restartCpu() {
   const rules = selectedStage?.rules;
   const touchLimit = portal === 'reddit' && !selectedStage?.daily ? threeTouchLimit : undefined;
   solo = rules?.twinShuttles ? createTwinShuttleGame() : singles;
-  solo.restart(3, rules?.cpuLevel ?? selectedCpuLevel, rules ?? null, { touchLimit });
+  solo.restart(3, rules?.cpuLevel ?? selectedCpuLevel, rules ?? null, { touchLimit, freePlayCpu });
 }
 
-function startCpu() {
+function startCpu({ freePlay = false } = {}) {
+  freePlayCpu = freePlay;
   matchStats.reset();
   restartCpu();
   accumulator = 0;
@@ -1563,7 +1565,7 @@ function startCpu() {
 }
 document.querySelector('#cpu').addEventListener('click', () => afterMatchBreak(() => {
   selectedStage = undefined;
-  startCpu();
+  startCpu({ freePlay: !portal || portal === 'reddit' });
 }));
 
 // What a stage is played to, said plainly: "FIRST TO 5", and the head start (or deficit) when there is one.
