@@ -385,14 +385,24 @@ export function projectStrike(pose, motion, seconds, force) {
 
 // After a hit only the side that made it waits (hitCooldown): the other side may strike the shuttle as soon as it gets
 // there, or a smash from close range passes through its racket. `shuttle` is a view or a contact frame.
-// Lv.5 plays more like a person: a short moment to react, a place it waits at, jump smashes (it is slow to recover from
-// them), and a choice of shots aimed away from the other racket.
-export const humanCpu = { level: 5, react: [0.05, 0.12], jumpChance: 0.45, recover: 0.42, liftChance: 0.2 };
+// Free Play CPUs play more like people: a short moment to react, a place they wait at, jump smashes (slow to recover from
+// them), and a choice of shots aimed away from the other racket. One entry per level: `variety` is how often a return is
+// one of those chosen shots instead of the plain one, `jump` how often a high shuttle is jumped for.
+export const humanCpu = {
+  levels: [
+    { react: [0.03, 0.07], jump: 0, variety: 0.15 },
+    { react: [0.03, 0.07], jump: 0.06, variety: 0.3 },
+    { react: [0.03, 0.07], jump: 0.16, variety: 0.55 },
+    { react: [0.04, 0.09], jump: 0.3, variety: 0.8 },
+    { react: [0.05, 0.12], jump: 0.45, variety: 1, liftChance: 0.2 }
+  ],
+  recover: 0.42
+};
 
 // Which shot to play. `high`: the shuttle is well above the net; `flat`: it is just above it; `playerX`: where the other
 // racket is (undefined when it is not on the court). The last shot is less likely to be played again at once.
-export function pickShot({ high, flat, playerX, last }, random = Math.random) {
-  const weights = { rally: 0.28, drop: 0.2, clear: 0.22, drive: flat || high ? 0.14 : 0, smash: high ? 0.55 : 0 };
+export function pickShot({ high, flat, playerX, last, smashing = 1 }, random = Math.random) {
+  const weights = { rally: 0.28, drop: 0.2, clear: 0.22, drive: flat || high ? 0.14 : 0, smash: high ? 0.55 * smashing : 0 };
   if (playerX !== undefined && playerX < 200) { weights.drop *= 2; weights.clear *= 0.4; }
   if (playerX !== undefined && playerX > 300) { weights.clear *= 2; weights.drop *= 0.4; }
   if (last in weights) weights[last] *= 0.5;
@@ -1206,20 +1216,22 @@ export function createGame({ withCpu = false, quickEvents = false, bombEffects =
     }
   }
 
-  // Of these places, mostly the one farthest from the other racket.
+  // Of these places, often the one farthest from the other racket (the stronger the CPU, the more often).
   function awayFrom(places) {
     const playerX = rackets.left?.x;
-    if (playerX === undefined || Math.random() > 0.7) return places[Math.floor(Math.random() * places.length)];
+    if (playerX === undefined || Math.random() > 0.7 * humanCpu.levels[cpuLevel - 1].variety) return places[Math.floor(Math.random() * places.length)];
     return places.reduce((best, place) => Math.abs(place - playerX) > Math.abs(best - playerX) ? place : best);
   }
 
   const spread = (from, to) => from + Math.random() * (to - from);
 
-  // Plays Lv.5's chosen shot. False when none of it fits from here (the plain return is played then).
-  function playHumanShot() {
+  // Plays a chosen shot. False when none of it fits from here, or this return is a plain one.
+  function playHumanShot(spikeChance) {
+    if (!mind.leaping && Math.random() >= humanCpu.levels[cpuLevel - 1].variety) return false;
     const high = shuttle.y <= matchNetTop - 65;
     const type = mind.leaping && high ? 'jump'
-      : pickShot({ high, flat: shuttle.y <= matchNetTop - 25, playerX: rackets.left?.x, last: mind.last });
+      : pickShot({ high, flat: shuttle.y <= matchNetTop - 25, playerX: rackets.left?.x, last: mind.last,
+        smashing: Math.min(1, spikeChance / 0.6) });
     let shot;
     if (type === 'jump') shot = shotTo(awayFrom([spread(105, 145), spread(205, 250), spread(320, 360)]), [spread(210, 300), 130]);
     else if (type === 'smash') shot = shotTo(awayFrom([spread(150, 200), spread(240, 330)]), [110], 1100);
@@ -1293,7 +1305,8 @@ export function createGame({ withCpu = false, quickEvents = false, bombEffects =
         targetY = cpuOutFeint.y;
       }
     }
-    const human = cpuLevel === humanCpu.level && !cpuPrediction;
+    const human = useFreePlayCpu && !cpuPrediction;
+    const person = humanCpu.levels[cpuLevel - 1];
     let pace = 1;
     let leapPace = 1;
     if (human) {
@@ -1301,8 +1314,8 @@ export function createGame({ withCpu = false, quickEvents = false, bombEffects =
       mind.clock += dt;
       if (mind.flight !== flight) {
         mind.flight = flight;
-        mind.wait = coming ? spread(...humanCpu.react) : 0;
-        mind.jump = coming && Math.random() < humanCpu.jumpChance;
+        mind.wait = coming ? spread(...person.react) : 0;
+        mind.jump = coming && Math.random() < person.jump;
         mind.leaping = false;
       }
       mind.wait -= dt;
@@ -1345,7 +1358,7 @@ export function createGame({ withCpu = false, quickEvents = false, bombEffects =
         cpuFollowUps--;
       } else if (liftChance && lastHitter === 'left' && !cpuPrediction && !(human && mind.leaping)) {
         const roll = Math.random();
-        if (roll < (human ? humanCpu.liftChance : liftChance)) cpuFollowUps = roll < doubleLiftChance ? 2 : 1;
+        if (roll < (human ? person.liftChance ?? liftChance : liftChance)) cpuFollowUps = roll < doubleLiftChance ? 2 : 1;
       }
       cpuFollowUps = Math.min(cpuFollowUps, remainingTouches - 1);
       if (cpuFollowUps > 0) {
@@ -1354,7 +1367,7 @@ export function createGame({ withCpu = false, quickEvents = false, bombEffects =
         launch(clamp((target - shuttle.x) * 2, -130, 130), -380, 'right');
         return;
       }
-      if (human && !followUp && playHumanShot()) return;
+      if (human && !followUp && playHumanShot(spikeChance)) return;
       if ((lastHitter === 'left' || followUp) && shuttle.y <= matchNetTop - 65 &&
           Math.random() < (followUp ? Math.max(0.75, spikeChance) : spikeChance)) {
         const target = 205 + Math.random() * 120;

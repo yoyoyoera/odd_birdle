@@ -31,7 +31,7 @@ test('explicit CPU levels survive restarts and random remains available', t => {
   assert.equal(game.view().cpuLevel, 5);
 });
 
-test('Free Play profiles also apply to RANDOM, and Lv.5 keeps its original behavior', t => {
+test('Free Play profiles also apply to RANDOM, and only Free Play plays like a person', t => {
   t.mock.method(Math, 'random', () => 0.15);
   const trace = (level, freePlayCpu = false) => {
     const game = createGame({ withCpu: true });
@@ -56,9 +56,8 @@ test('Free Play profiles also apply to RANDOM, and Lv.5 keeps its original behav
   assert.notDeepEqual(warmUp, previousLv1);
   assert.notDeepEqual(faster, warmUp);
   assert.notDeepEqual(faster, previousLv1);
-  assert.deepEqual(trace(3, true), previousLv1);
   assert.notDeepEqual(trace(4, true), trace(4));
-  assert.deepEqual(trace(5, true), trace(5));
+  assert.notDeepEqual(trace(5, true), trace(5));
 });
 
 test('the same low shot passes the original net and hits a higher net', t => {
