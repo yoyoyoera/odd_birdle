@@ -5,7 +5,8 @@ import { racketById, plainRacket } from './rackets.js';
 
 export const closetKey = 'oddbirdle-closet';
 
-export function createCloset(storage, { account } = {}) {
+// `demo` is for test builds only (feature `shopdemo`): the shop works on the device alone, with coins to spend and nothing sent.
+export function createCloset(storage, { account, demo = false } = {}) {
   let state;
   let signedIn = false;
   const fresh = () => ({ owned: [plainRacket.id], equipped: plainRacket.id, coins: 0 });
@@ -22,6 +23,7 @@ export function createCloset(storage, { account } = {}) {
   }
   const save = () => { try { storage?.setItem(closetKey, JSON.stringify(state)); } catch { /* kept for this visit */ } };
   const apply = wallet => { state = sane(wallet); save(); };
+  // (the demo flag is kept inside the saved copy so a restart does not hand out the coins twice)
   const reasons = { coins: 'coins', owned: 'owned', 'not-for-sale': 'unknown', 'not-on-shelf': 'shelf', 'login-required': 'login' };
 
   return {
@@ -30,14 +32,10 @@ export function createCloset(storage, { account } = {}) {
     get coins() { return load().coins; },
     get signedIn() { return signedIn; },
     has: id => load().owned.includes(id),
-    // The racket in hand, as the game wants it (the plain one is no shape at all).
-    get shape() {
-      const racket = racketById(load().equipped);
-      return racket && racket.id !== plainRacket.id ? racket : undefined;
-    },
     // Takes the server's word for what this player has. A guest, or no answer at all, leaves the device's copy as it is
     // (a guest's copy is the empty one).
     async sync(profile) {
+      if (demo) { signedIn = true; if (!load().demoSeeded) { state.demoSeeded = true; state.coins = Math.max(state.coins, 600); save(); } return true; }
       signedIn = Boolean(profile?.account);
       if (!signedIn) { state = fresh(); save(); return false; }
       const wallet = await account.wallet();
@@ -50,7 +48,7 @@ export function createCloset(storage, { account } = {}) {
       if (!load().owned.includes(id) || !racketById(id)) return false;
       state.equipped = id;
       save();
-      if (signedIn) account?.equip(id).then(answer => { if (answer?.ok) apply(answer); }, () => {});
+      if (signedIn && !demo) account?.equip(id).then(answer => { if (answer?.ok) apply(answer); }, () => {});
       return true;
     },
     // One racket for coins: the server checks the shelf, the price and the coins and answers with the new wallet.
@@ -60,6 +58,13 @@ export function createCloset(storage, { account } = {}) {
       if (!racket || racket.price <= 0) return { ok: false, reason: 'unknown' };
       if (!signedIn) return { ok: false, reason: 'login' };
       if (state.owned.includes(id)) return { ok: false, reason: 'owned' };
+      if (demo) {
+        if (state.coins < racket.price) return { ok: false, reason: 'coins' };
+        state.coins -= racket.price;
+        state.owned.push(id);
+        save();
+        return { ok: true };
+      }
       const answer = await account.buy(id);
       if (answer?.ok) { apply(answer); return { ok: true }; }
       if (answer?.reason === 'offline') return { ok: false, reason: 'offline' };

@@ -82,7 +82,7 @@ test('a racket on today\'s shelf is bought once with coins; nothing else can be 
   assert.equal((await ctx.call('GET', '/wallet', { auth: me })).body.coins, 1000 - price, 'a second try costs nothing');
   assert.equal((await ctx.call('POST', '/shop/buy', { auth: me, body: { id: 'classic' } })).body.reason, 'not-for-sale');
   assert.equal((await ctx.call('POST', '/shop/buy', { auth: me, body: { id: 'nope' } })).body.reason, 'not-for-sale');
-  const offShelf = ['oval', 'wide', 'square', 'hex', 'egg'].find(racket => !todays(ctx).includes(racket));
+  const offShelf = ['billiard', 'eyes', 'swirl', 'minicourt', 'eclipse', 'compass', 'flame', 'wings'].find(racket => !todays(ctx).includes(racket));
   assert.equal((await ctx.call('POST', '/shop/buy', { auth: me, body: { id: offShelf } })).body.reason, 'not-on-shelf');
 });
 

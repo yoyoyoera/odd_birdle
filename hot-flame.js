@@ -36,7 +36,8 @@ export function aimFlame(dx, dy, t, move = flame) {
   return move.angle;
 }
 
-export function drawHotShuttle(ctx, { x, y, rings, size, vx, vy, heat, t, ink }) {
+// `move` keeps the flame's turning for one burning thing; a second one (a racket) passes its own.
+export function drawHotShuttle(ctx, { x, y, rings, size, vx, vy, heat, t, ink, move }) {
   const body = () => {
     ctx.beginPath();
     for (const ring of rings) {
@@ -50,7 +51,7 @@ export function drawHotShuttle(ctx, { x, y, rings, size, vx, vy, heat, t, ink })
     const grown = (heat - 0.22) / 0.78;
     const strength = tailStrength(rings, size);
     // Away from where it is going; a slow bird's flame leans up.
-    const angle = aimFlame(-vx / 260, -vy / 260 - 0.55, t);
+    const angle = aimFlame(-vx / 260, -vy / 260 - 0.55, t, move);
     const dx = Math.cos(angle), dy = Math.sin(angle);
     const nx = -dy, ny = dx, radius = size * 0.82, reach = size * (1 + 2.7 * grown);
     for (const [colour, wide, long, phase] of [['#d9622f', 1, 1, 0], ['#f09a50', 0.66, 0.72, 2.1], ['#ffd27f', 0.34, 0.44, 4.2]]) {

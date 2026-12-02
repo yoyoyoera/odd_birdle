@@ -32,7 +32,8 @@ import { createAccount } from './app-account.js';
 import { createErrorReporter, placeOf } from './app-errors.js';
 import { createCloset } from './app-closet.js';
 import { createCoinStore } from './app-coins.js';
-import { catalog, outlineOf, racketById, shelfFor } from './rackets.js';
+import { catalog, racketById, shelfFor } from './rackets.js';
+import { drawSkin } from './racket-skins.js';
 // The phone app tells the server when something breaks (set up with the app shell below; empty elsewhere).
 var reportAppError = () => false;
 // The phone app's rackets (the shop): which one is in hand (created with the app's storage; empty in builds without the shop).
@@ -372,14 +373,19 @@ function drawOverlay() {
       bleedCtx.rect(b.right, 0, innerWidth - b.right, innerHeight);
       bleedCtx.clip();
       bleedCtx.beginPath();
-      if (racket.polygon) racketPath(bleedCtx, cx, cy, racket.polygon, sx);
-      else bleedCtx.arc(cx, cy, r, 0, Math.PI * 2);
-      bleedCtx.fillStyle = racket.fill;
-      bleedCtx.fill();
+      if (racket.skin) {
+        // Screen directions are already the player's own here, so nothing is flipped back.
+        drawSkin(bleedCtx, racket.skin.id, { ...racket.facts, x: cx, y: cy, r: racket.r * sx, mirror: false, vx: racket.facts.vx * sx, vy: racket.facts.vy * sx });
+        bleedCtx.beginPath();
+        bleedCtx.arc(cx, cy, r, 0, Math.PI * 2);
+      } else {
+        bleedCtx.arc(cx, cy, r, 0, Math.PI * 2);
+        bleedCtx.fillStyle = racket.fill;
+        bleedCtx.fill();
+      }
       bleedCtx.lineWidth = 2;
       bleedCtx.strokeStyle = racket.stroke;
       bleedCtx.stroke();
-      drawRacketSkin(bleedCtx, cx, cy, racket.r * sx, racket.skin, racket.stroke);
       bleedCtx.restore();
     }
   }
@@ -1159,63 +1165,78 @@ for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
   document.addEventListener(type, event => { duoTouch.up(event.pointerId); if (!event.target?.closest?.('#pad')) touchEnd(event); });
 }
 
-// The edge of a shaped racket as a polygon, worked out once per shape.
-const polygons = new WeakMap();
-function polygonOf(parts) {
-  let polygon = polygons.get(parts);
-  if (!polygon) polygons.set(parts, polygon = outlineOf(parts));
-  return polygon;
-}
-
 function racketPath(context, x, y, polygon, scale = 1) {
   context.moveTo(x + polygon[0].x * scale, y + polygon[0].y * scale);
   for (let i = 1; i < polygon.length; i++) context.lineTo(x + polygon[i].x * scale, y + polygon[i].y * scale);
   context.closePath();
 }
 
-const skinMotifs = new WeakMap();
-function skinMotif(racket) {
-  let motif = skinMotifs.get(racket);
-  if (!motif) {
-    const reach = Math.max(...racket.polygon.map(({ x, y }) => Math.hypot(x, y)));
-    motif = racket.polygon.map(({ x, y }) => ({ x: x * .64 / reach, y: y * .64 / reach }));
-    skinMotifs.set(racket, motif);
-  }
-  return motif;
+// What a skin needs to know about the moment, kept between frames (one per racket on screen).
+const skinRuntime = { state: {}, last: undefined, vx: 0, vy: 0, score: { left: 0, right: 0 }, flash: undefined };
+
+// A point was just scored: remember whose, so the Mini Court can light up. A score that goes back down is a new match.
+function noteSkinScore(view) {
+  const score = view.score;
+  if (!score) return;
+  const before = skinRuntime.score;
+  if (score.left + score.right < before.left + before.right) skinRuntime.flash = undefined;
+  else if (score.left > before.left) skinRuntime.flash = { mine: localSide === 'left', at: performance.now() };
+  else if (score.right > before.right) skinRuntime.flash = { mine: localSide === 'right', at: performance.now() };
+  skinRuntime.score = { left: score.left, right: score.right };
 }
 
-function drawRacketSkin(context, x, y, radius, skin, ink) {
-  if (!skin || skin.id === 'classic') return;
-  context.save();
-  context.beginPath();
-  racketPath(context, x, y, skinMotif(skin), radius);
-  context.fillStyle = ink;
-  context.globalAlpha *= .4;
-  context.fill();
-  context.restore();
+// The facts a skin is drawn from, for the local racket this frame. Directions are the player's own view (the court is flipped
+// when it is mirrored).
+function skinFacts(position, r, side) {
+  const now = performance.now();
+  const flip = mirrored() ? -1 : 1;
+  const last = skinRuntime.last;
+  if (last && now > last.time) {
+    const seconds = Math.min(0.1, (now - last.time) / 1000);
+    skinRuntime.vx += ((position.x - last.x) / seconds * flip - skinRuntime.vx) * 0.35;
+    skinRuntime.vy += ((position.y - last.y) / seconds - skinRuntime.vy) * 0.35;
+  }
+  skinRuntime.last = { x: position.x, y: position.y, time: now };
+  const shuttle = drawnView?.shuttle;
+  const toward = shuttle ? { dx: (shuttle.x - position.x) * flip, dy: shuttle.y - position.y, dist: Math.hypot(shuttle.x - position.x, shuttle.y - position.y) } : undefined;
+  const squash = squashes[side];
+  const flash = skinRuntime.flash ? { mine: skinRuntime.flash.mine, age: (now - skinRuntime.flash.at) / 1000 } : undefined;
+  return {
+    x: position.x, y: position.y, r, t: now / 1000, ink: palette.ink, score: drawnView?.score?.[side] ?? 0, toward,
+    vx: skinRuntime.vx, vy: skinRuntime.vy, sinceHit: squash ? (now - squash.start) / 1000 : 9, flash, mirror: mirrored(),
+    reduced: reduceMotion.matches, state: skinRuntime.state
+  };
 }
+
+let drawnView;
 
 function drawRacket(position, fill, stroke, side) {
-  ctx.beginPath();
-  const polygon = position.parts ? polygonOf(position.parts) : undefined;
   const squash = squashes[side];
   const amount = squash && juice.squash && !reduceMotion.matches ? squashAmount(performance.now() - squash.start) : 0;
-  // Squash: a little flatter along the way the shuttle was sent, a little wider across it.
   const r = position.radius ?? position.r ?? racketRadius;
-  if (polygon) racketPath(ctx, position.x, position.y, polygon);
-  else if (amount) ctx.ellipse(position.x, position.y, r * (1 - amount), r * (1 + amount * 0.6), squash.angle, 0, Math.PI * 2);
-  else ctx.arc(position.x, position.y, r, 0, Math.PI * 2);
-  ctx.fillStyle = fill;
-  ctx.fill();
+  // Two players on one device: both rackets have a side that cannot be reached, so both show it.
+  const own = portal === 'app' && side !== undefined && (side === localSide || duo);
+  const skin = own ? racketById(closet?.equipped) : undefined;
+  const facts = skin && skin.id !== 'classic' ? skinFacts(position, r, side) : undefined;
+  ctx.beginPath();
+  if (facts) {
+    ctx.globalAlpha *= 0.94;
+    drawSkin(ctx, skin.id, facts);
+    ctx.globalAlpha = 1;
+    // The ring of the real hitbox, over any skin.
+    ctx.beginPath();
+    ctx.arc(position.x, position.y, r, 0, Math.PI * 2);
+  } else {
+    // Squash: a little flatter along the way the shuttle was sent, a little wider across it.
+    if (amount) ctx.ellipse(position.x, position.y, r * (1 - amount), r * (1 + amount * 0.6), squash.angle, 0, Math.PI * 2);
+    else ctx.arc(position.x, position.y, r, 0, Math.PI * 2);
+    ctx.fillStyle = fill;
+    ctx.fill();
+  }
   ctx.lineWidth = 2;
   ctx.strokeStyle = stroke;
   ctx.stroke();
-  // Two players on one device: both rackets have a side that cannot be reached, so both show it.
-  if (portal === 'app' && side !== undefined && (side === localSide || duo)) {
-    const skin = racketById(closet?.equipped);
-    drawRacketSkin(ctx, position.x, position.y, r, skin, stroke);
-    bleed.push({ x: mirrored() ? width - position.x : position.x, y: position.y, r: polygon ? Math.max(...position.parts.map(part => Math.abs(part.x) + part.r)) : r, polygon, fill, stroke, skin });
-  }
+  if (own) bleed.push({ x: mirrored() ? width - position.x : position.x, y: position.y, r, fill, stroke, skin: facts ? skin : undefined, facts });
 }
 
 function drawDoublesRackets(view) {
@@ -1364,6 +1385,8 @@ function drawPops(pops) {
 }
 
 function draw(view, scenery = false) {
+  drawnView = view;
+  if (!scenery) noteSkinScore(view);
   ctx.clearRect(0, 0, width, height);
   bleed.length = 0;
   overlayFx = {};
@@ -2397,16 +2420,45 @@ function stopShopClock() {
   shopTimer = undefined;
 }
 
-// All app rackets have the same circular outline. The old shapes are the skins' interior motifs.
+// A skin as a small still picture for the shop and the racket row: drawn once with the skin's own code, then kept.
+const skinPictures = new Map();
 function racketIcon(racket, size) {
-  const points = racket.id === 'classic' ? '' : skinMotif(racket).map(({ x, y }) => `${(x * 21).toFixed(1)},${(y * 21).toFixed(1)}`).join(' ');
-  const motif = points ? `<polygon points="${points}" fill="currentColor" fill-opacity=".45"/>` : '';
-  return `<svg width="${size}" height="${size}" viewBox="-24 -24 48 48" aria-hidden="true"><circle r="21" fill="currentColor" fill-opacity=".15" stroke="currentColor" stroke-width="2"/>${motif}</svg>`;
+  const key = racket.id + ':' + size;
+  let url = skinPictures.get(key);
+  if (!url) {
+    const scale = 3;
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = size * scale;
+    const context = canvas.getContext('2d');
+    const r = size * scale * (racket.id === 'wings' ? 0.22 : racket.id === 'flame' ? 0.3 : 0.4);
+    const centre = size * scale / 2;
+    context.lineJoin = 'round';
+    if (racket.id === 'classic') {
+      context.beginPath();
+      context.arc(centre, centre, r, 0, Math.PI * 2);
+      context.fillStyle = '#a9d67877';
+      context.fill();
+    } else {
+      drawSkin(context, racket.id, {
+        x: centre, y: centre + (racket.id === 'flame' ? r * 0.35 : 0), r, t: 0.6, ink: palette.ink, score: 8, toward: { dx: 1, dy: -0.5, dist: 90 },
+        vx: -260, vy: 180, sinceHit: 9, flash: racket.id === 'minicourt' ? { mine: true, age: 0.2 } : undefined, mirror: false, reduced: false, state: {}
+      });
+    }
+    context.beginPath();
+    context.arc(centre, centre + (racket.id === 'flame' ? r * 0.35 : 0), r, 0, Math.PI * 2);
+    context.lineWidth = 2 * scale * 0.6;
+    context.strokeStyle = palette.ink;
+    context.stroke();
+    url = canvas.toDataURL();
+    skinPictures.set(key, url);
+  }
+  return `<img src="${url}" width="${size}" height="${size}" alt="" aria-hidden="true">`;
 }
 
 // The racket in hand, held up while one shuttle bounces on it: tok, tok, tok.
 function startPreview() {
   stopPreview();
+  const previewState = {};
   const canvas = byId('ac-preview');
   const context = canvas.getContext('2d');
   const still = reduceMotion.matches;
@@ -2426,13 +2478,23 @@ function startPreview() {
     context.clearRect(0, 0, canvas.width, canvas.height);
     context.lineWidth = 3;
     context.lineJoin = 'round';
+    if (racket.id === 'classic') {
+      context.beginPath();
+      context.arc(racketX, racketY + give, radius, 0, Math.PI * 2);
+      context.fillStyle = '#a9d67877';
+      context.fill();
+    } else {
+      const seconds = now / 1000;
+      drawSkin(context, racket.id, {
+        x: racketX, y: racketY + give, r: radius * (racket.id === 'wings' ? 0.8 : 1), t: seconds, ink: palette.ink, score: Math.floor(seconds / 1.2) % 21,
+        toward: { dx: 0, dy: ballY - racketY, dist: Math.abs(ballY - racketY) }, vx: 0, vy: 0, sinceHit: u < 0.06 ? u : 9,
+        flash: racket.id === 'minicourt' && u < 0.3 ? { mine: true, age: u } : undefined, mirror: false, reduced: still, state: previewState
+      });
+    }
     context.beginPath();
-    context.arc(racketX, racketY + give, radius, 0, Math.PI * 2);
-    context.fillStyle = '#a9d67877';
-    context.fill();
+    context.arc(racketX, racketY + give, radius * (racket.id === 'wings' ? 0.8 : 1), 0, Math.PI * 2);
     context.strokeStyle = palette.ink;
     context.stroke();
-    drawRacketSkin(context, racketX, racketY + give, radius, racket, palette.ink);
     // A shadow on the floor shrinks as the shuttle climbs.
     context.fillStyle = palette.ink;
     context.globalAlpha = 0.12 * (1 - lift * 0.6);
@@ -2711,6 +2773,8 @@ function noteCoins(earned) {
 function initAppShop(storage) {
   // The account is made a little later, so the closet reaches it through the page's own variable.
   closet = createCloset(storage, {
+    // Only a test build lists `shopdemo` (scripts/build-portal.mjs); a store build never does, and the website has no list.
+    demo: /\bshopdemo\b/.test(document.documentElement.dataset.features ?? ''),
     account: {
       wallet: () => appAccount.wallet(), buy: id => appAccount.buy(id), equip: id => appAccount.equip(id), claimStage: stage => appAccount.claimStage(stage)
     }

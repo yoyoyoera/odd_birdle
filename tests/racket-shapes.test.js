@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { catalog, outlineOf, shelfFor, racketById, starterOwned, plainRadius } from '../rackets.js';
+import { catalog, outlineOf, shelfFor, racketById, starterOwned, plainRadius } from '../racket-shapes.js';
 import { createGame, step } from '../game.js';
 
 // Area of the union of circles, by counting grid points.
