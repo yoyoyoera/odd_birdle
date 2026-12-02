@@ -426,13 +426,14 @@ function vaultHoard(c, p) {
 function vaultBackWall(c, p) {
   const m = moments(p);
   const { x0, x1 } = p.area;
-  const top = 178, depth = 150, bands = 6;
+  const top = 178, depth = 200, bands = 16;
   for (let k = 0; k < bands; k++) {
     const y = top + k * depth / bands;
-    const a = 0.42 * (1 - k / bands * 0.6) * (0.75 + 0.25 * m.glow);
+    const fadeOut = (1 - (k + 0.5) / bands) ** 1.5;
+    const a = 0.42 * fadeOut * (0.75 + 0.25 * m.glow);
     c.save();
     c.beginPath(); c.rect(x0, y, x1 - x0, depth / bands + 0.5); c.clip();
-    c.fillStyle = `rgba(170, 130, 50, ${0.13 * (1 - k / bands)})`;
+    c.fillStyle = `rgba(170, 130, 50, ${0.13 * fadeOut})`;
     c.fillRect(x0, y, x1 - x0, depth / bands + 0.5);
     c.strokeStyle = `rgba(190, 150, 60, ${a})`;
     c.lineWidth = 1.6;
@@ -444,7 +445,7 @@ function vaultBackWall(c, p) {
     c.stroke();
     c.fillStyle = `rgba(200, 160, 70, ${a * 1.6})`;
     for (let x = Math.floor((x0 - 160) / 80) * 80; x < x1; x += 80) {
-      for (const dy of [0, 40, 80, 120]) { c.beginPath(); c.arc(x + 40 * ((dy / 40) % 2) + 40, top + dy, 2, 0, TAU); c.fill(); }
+      for (const dy of [0, 40, 80, 120, 160]) { c.beginPath(); c.arc(x + 40 * ((dy / 40) % 2) + 40, top + dy, 2, 0, TAU); c.fill(); }
     }
     c.restore();
   }
@@ -492,9 +493,65 @@ function vaultAdorn(c, p, person, gaze, tones) {
   c.lineCap = 'round';
   // a necklace resting at the base of the neck: a short curve from one side of the neck down over the collarbone, with a pendant
   const kind = hashOf(person) % 3;
+  // what they wear over their ordinary clothes: a tuxedo, a fur stole, a gold-buttoned jacket, or a gold-trimmed one
+  const outfit = Math.floor(hashOf(person) / 3) % 4;
+  const dark = 'rgba(40, 36, 44, 0.78)', shirt = '#f3eee2', gold = '#e0b842';
+  if (outfit === 0) {
+    c.fillStyle = shirt;
+    c.beginPath(); c.moveTo(x - 5 * s, y + 0.5 * s); c.lineTo(x + 5 * s, y + 0.5 * s); c.lineTo(x, y + 17 * s); c.closePath(); c.fill();
+    c.fillStyle = dark;   // the jacket's lapels
+    c.beginPath(); c.moveTo(x - 5 * s, y + 0.5 * s); c.lineTo(x - 8 * s, y + 0.5 * s); c.lineTo(x - 1 * s, y + 19 * s); c.lineTo(x, y + 17 * s); c.closePath(); c.fill();
+    c.beginPath(); c.moveTo(x + 5 * s, y + 0.5 * s); c.lineTo(x + 8 * s, y + 0.5 * s); c.lineTo(x + 1 * s, y + 19 * s); c.lineTo(x, y + 17 * s); c.closePath(); c.fill();
+    c.fillStyle = '#b8403f';   // bow tie
+    c.beginPath(); c.moveTo(x, y + 2.4 * s); c.lineTo(x - 4.2 * s, y); c.lineTo(x - 4.2 * s, y + 4.8 * s); c.closePath(); c.fill();
+    c.beginPath(); c.moveTo(x, y + 2.4 * s); c.lineTo(x + 4.2 * s, y); c.lineTo(x + 4.2 * s, y + 4.8 * s); c.closePath(); c.fill();
+    c.beginPath(); c.arc(x, y + 2.4 * s, 1.1 * s, 0, TAU); c.fill();
+  } else if (outfit === 1) {
+    // a fur stole: a scalloped cream collar over both shoulders
+    c.fillStyle = '#f1e9da';
+    c.strokeStyle = 'rgba(150, 135, 115, 0.45)';
+    c.lineWidth = 0.4 * s;
+    for (let q = -4; q <= 4; q++) {
+      const px = x + q * 3.5 * s, py = y + 1.5 * s + Math.abs(q) * 0.5 * s;
+      c.beginPath(); c.arc(px, py, 2.9 * s, 0, TAU); c.fill(); c.stroke();
+    }
+    for (let q = -3; q <= 3; q++) {
+      c.beginPath(); c.arc(x + q * 3.5 * s + 1.7 * s, y + 4.2 * s + Math.abs(q) * 0.4 * s, 2.5 * s, 0, TAU); c.fill();
+    }
+  } else if (outfit === 2) {
+    // a jacket closed with a row of gold buttons, gold along the lapel
+    c.strokeStyle = dark;
+    c.lineWidth = 0.7 * s;
+    c.beginPath(); c.moveTo(x, y + 4 * s); c.lineTo(x, y + 26 * s); c.stroke();
+    c.strokeStyle = gold;
+    c.lineWidth = 0.8 * s;
+    c.beginPath(); c.moveTo(x - 6 * s, y + 0.5 * s); c.lineTo(x, y + 9 * s); c.lineTo(x + 6 * s, y + 0.5 * s); c.stroke();
+    c.fillStyle = gold;
+    for (const by of [12, 17, 22]) {
+      c.beginPath(); c.arc(x + 2 * s, y + by * s, 1.2 * s, 0, TAU); c.fill();
+      c.beginPath(); c.arc(x - 2 * s, y + by * s, 1.2 * s, 0, TAU); c.fill();
+    }
+  } else {
+    // gold epaulettes, a gold sash across the chest and a pocket square
+    c.fillStyle = gold;
+    for (const sd of [-1, 1]) {
+      c.fillRect(x + sd * 13 * s - 3.4 * s, y + 0.2 * s, 6.8 * s, 2.6 * s);
+      c.fillStyle = '#fbe9a6';
+      c.fillRect(x + sd * 13 * s - 3.4 * s, y + 0.2 * s, 6.8 * s, 0.7 * s);
+      c.fillStyle = gold;
+    }
+    c.strokeStyle = gold;
+    c.lineWidth = 2 * s;
+    c.beginPath(); c.moveTo(x - 12 * s, y + 1.5 * s); c.lineTo(x + 12 * s, y + 19 * s); c.stroke();
+    c.strokeStyle = '#fbe9a6';
+    c.lineWidth = 0.5 * s;
+    c.beginPath(); c.moveTo(x - 12 * s, y + 0.7 * s); c.lineTo(x + 12 * s, y + 18.2 * s); c.stroke();
+  }
   const nx = 4.4 * s, ny = y + 0.8 * s, drop = y + 6 * s;
   c.lineJoin = 'round';
-  if (kind === 1) {
+  if (outfit < 2) {
+    // (the tuxedo and the stole come without a necklace)
+  } else if (kind === 1) {
     // pearls
     c.fillStyle = '#f6f1e6';
     c.strokeStyle = 'rgba(120, 110, 100, 0.35)';
@@ -539,7 +596,7 @@ function vaultAdorn(c, p, person, gaze, tones) {
     // the cheering arm, straight (a round-ended pill from the shoulder), lowered so the hand holding the cash is at neck height
     const w = 18 * s;
     const bob = p.reduced ? 0 : Math.sin(t * 2.2 + person.x) * 0.8 * s;
-    const fromX = x + side * w * 0.7, fromY = y + 8 * s;
+    const fromX = x + side * 17.5 * s, fromY = y + 24 * s;   // from the torso's flank, so the arm climbs at about 70 degrees
     const toX = x + side * 27 * s, toY = y + 0 * s + bob;
     c.lineCap = 'round';
     c.strokeStyle = tones?.torso ?? '#a89f90';
@@ -565,6 +622,34 @@ function vaultAdorn(c, p, person, gaze, tones) {
   }
   c.restore();
   void m;
+}
+
+// A brilliant-cut diamond seen from the side: flat table on top, the crown's girdle, and a pavilion that comes to a point,
+// with its facet lines. (x, y) is the middle of the girdle; w is the full width.
+function gem(c, x, y, w, tint = '#e8f8fa') {
+  const h = w * 0.5, hw = w / 2;
+  const table = hw * 0.55, crownTop = y - h * 0.55, bottom = y + h * 1.0;
+  c.save();
+  c.lineJoin = 'round';
+  c.fillStyle = tint;
+  c.beginPath();
+  c.moveTo(x - table, crownTop); c.lineTo(x + table, crownTop); c.lineTo(x + hw, y); c.lineTo(x, bottom); c.lineTo(x - hw, y);
+  c.closePath();
+  c.fill();
+  // lit and shaded facets
+  c.fillStyle = 'rgba(255, 255, 255, 0.85)';
+  c.beginPath(); c.moveTo(x - table, crownTop); c.lineTo(x - table * 0.1, crownTop); c.lineTo(x - hw * 0.3, y); c.lineTo(x - hw, y); c.closePath(); c.fill();
+  c.fillStyle = 'rgba(112, 170, 188, 0.45)';
+  c.beginPath(); c.moveTo(x + hw, y); c.lineTo(x, bottom); c.lineTo(x + hw * 0.3, y); c.closePath(); c.fill();
+  c.strokeStyle = '#6fa3b4';
+  c.lineWidth = Math.max(0.6, w * 0.06);
+  c.beginPath();
+  c.moveTo(x - table, crownTop); c.lineTo(x + table, crownTop); c.lineTo(x + hw, y); c.lineTo(x, bottom); c.lineTo(x - hw, y); c.closePath();
+  c.moveTo(x - hw, y); c.lineTo(x + hw, y);
+  c.moveTo(x - table * 0.1, crownTop); c.lineTo(x - hw * 0.3, y); c.lineTo(x, bottom);
+  c.moveTo(x + table * 0.1, crownTop); c.lineTo(x + hw * 0.3, y); c.lineTo(x, bottom);
+  c.stroke();
+  c.restore();
 }
 
 // The stands in gold and diamonds: gold steps, rails and board with glints, and little diamonds set along the board.
@@ -601,10 +686,7 @@ function vaultTrim(c, p) {
     g.addColorStop(0, '#b98a24'); g.addColorStop(0.35, '#fbe9a6'); g.addColorStop(0.7, '#e2b840'); g.addColorStop(1, '#a87c1e');
     c.fillStyle = g;
     c.fillRect(rx, 0, 8, 178);
-    for (let y = 14; y < 160; y += 38) {
-      c.fillStyle = '#dff4f6';
-      c.beginPath(); c.moveTo(rx + 4, y - 4); c.lineTo(rx + 7, y); c.lineTo(rx + 4, y + 4); c.lineTo(rx + 1, y); c.closePath(); c.fill();
-    }
+    for (let y = 18; y < 160; y += 38) gem(c, rx + 4, y, 8);
   }
   // the board: a gold band with a row of diamonds
   const g = c.createLinearGradient(0, 152, 0, 178);
@@ -615,14 +697,7 @@ function vaultTrim(c, p) {
   c.globalAlpha = 1;
   c.fillStyle = '#fff3c0';
   c.fillRect(0, 152, 900, 2);
-  for (let x = 30; x < 900; x += 60) {
-    c.fillStyle = '#e8f8fa';
-    c.beginPath(); c.moveTo(x, 158); c.lineTo(x + 8, 165); c.lineTo(x, 174); c.lineTo(x - 8, 165); c.closePath(); c.fill();
-    c.strokeStyle = '#7fb1bd'; c.lineWidth = 1;
-    c.stroke();
-    c.fillStyle = '#ffffff';
-    c.beginPath(); c.moveTo(x, 158); c.lineTo(x + 3, 165); c.lineTo(x, 166); c.lineTo(x - 3, 165); c.closePath(); c.fill();
-  }
+  for (let x = 30; x < 900; x += 60) gem(c, x, 163, 18);
   for (let i = 0; i < 7; i++) {
     const tw = Math.max(0, Math.sin(t * 1.1 + i * 2.7));
     if (tw > 0.35) star(20 + ((i * 0.7548) % 1) * 860, 154 + (i % 3) * 8, 1.6 + tw * 2.2, 0.95 * tw);
