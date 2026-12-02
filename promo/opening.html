@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>ODD BIRDLE opening</title>
+  <style>
+    @font-face { font-family: "Space Grotesk"; font-weight: 650; src: url("../space-grotesk-650-latin.woff2") format("woff2"); }
+    :root { --court: #e8ebd6; --ink: #274d3b; --odd: #c2603a; }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body { display: grid; place-items: center; background: var(--court); color: var(--ink); overflow: hidden;
+      font: 650 16px "Space Grotesk", system-ui, sans-serif; cursor: default; -webkit-user-select: none; user-select: none; }
+    #lines { text-align: center; line-height: 1.02; letter-spacing: -.04em; padding: 0 5vw; }
+    #lines p { margin: 0; font-size: min(11vw, 17vh); white-space: nowrap; opacity: 0; transform: translateY(.18em) scale(.96); }
+    #lines p.on { opacity: 1; transform: none; transition: opacity .12s ease-out, transform .18s cubic-bezier(.2, 1.4, .4, 1); }
+    #lines p.odd { color: var(--odd); font-size: min(26vw, 40vh); line-height: .9; }
+    #lines p.odd.on { animation: wobble .5s .1s ease-out; }
+    @keyframes wobble { 0% { transform: scale(.7) rotate(-4deg); } 55% { transform: scale(1.08) rotate(2deg); } 100% { transform: none; } }
+    #hint { position: fixed; bottom: 10px; left: 0; right: 0; text-align: center; font-size: 12px; letter-spacing: .08em; opacity: .35; }
+    body.rec #hint { display: none; }
+  </style>
+</head>
+<body>
+  <div id="lines" aria-live="polite">
+    <p>BADMINTON,</p>
+    <p>BUT THE BIRD IS</p>
+    <p class="odd">ODD</p>
+  </div>
+  <div id="hint">click / space: play again &middot; R: hide this line for recording</div>
+  <script>
+    const lines = [...document.querySelectorAll('#lines p')];
+    let timers = [];
+    function play() {
+      timers.forEach(clearTimeout);
+      lines.forEach(line => line.classList.remove('on'));
+      // one line a second, each added under the last
+      timers = lines.map((line, i) => setTimeout(() => line.classList.add('on'), 600 + i * 1000));
+    }
+    addEventListener('click', play);
+    addEventListener('keydown', e => {
+      if (e.key.toLowerCase() === 'r') document.body.classList.toggle('rec');
+      else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); play(); }
+    });
+    document.fonts.ready.then(play);
+  </script>
+</body>
+</html>
