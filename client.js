@@ -32,7 +32,7 @@ import { createAccount } from './app-account.js';
 import { createErrorReporter, placeOf } from './app-errors.js';
 import { createCloset } from './app-closet.js';
 import { createCoinStore } from './app-coins.js';
-import { catalog, racketById, shelfFor } from './rackets.js';
+import { catalog, racketById, shelfFor, hexToHsl, hslToHex } from './rackets.js';
 import { drawSkin } from './racket-skins.js';
 // The phone app tells the server when something breaks (set up with the app shell below; empty elsewhere).
 var reportAppError = () => false;
@@ -2592,11 +2592,9 @@ function dragScroll(row) {
   row.addEventListener('wheel', stop, { passive: true });
 }
 
-// The colour of the racket in hand: a button by the preview opens a window with three bars (red, green, blue) for any colour at all.
-// A skin with a fixed look (fire, the moon, gold, the balls) has no colour and the button hides.
+// The colour of the racket in hand: a button by the preview opens a window with three bars (hue, saturation, lightness) for any
+// colour at all. A skin with a fixed look (fire, the moon, gold, the balls) has no colour and the button hides.
 let colourWindow;
-const hexOf = (red, green, blue) => '#' + [red, green, blue].map(value => Math.round(value).toString(16).padStart(2, '0')).join('');
-const partsOf = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
 
 function openColourWindow() {
   const racket = racketById(closet.equipped);
@@ -2606,23 +2604,23 @@ function openColourWindow() {
   box.id = 'ac-colour-window';
   box.setAttribute('role', 'dialog');
   box.setAttribute('aria-label', 'Racket colour');
-  const parts = partsOf(closet.colour(racket.id));
-  const names = ['R', 'G', 'B'];
+  const now = hexToHsl(closet.colour(racket.id));
+  const values = [Math.round(now.h), Math.round(now.s * 100), Math.round(now.l * 100)];
+  const bars = [['H', 360], ['S', 100], ['L', 100]];
   box.innerHTML = `<div class="cw-card"><h3>${racket.name} COLOUR</h3><div class="cw-swatch"></div><output class="cw-hex"></output>`
-    + names.map((name, i) => `<label class="cw-bar"><span>${name}</span><input type="range" min="0" max="255" step="1" value="${parts[i]}" data-channel="${i}" aria-label="${name}"><output>${parts[i]}</output></label>`).join('')
+    + bars.map(([name, max], i) => `<label class="cw-bar"><span>${name}</span><input type="range" min="0" max="${max}" step="1" value="${values[i]}" aria-label="${name}"><output></output></label>`).join('')
     + '<div class="cw-buttons"><button type="button" data-cw="reset">RESET</button><button type="button" data-cw="done">DONE</button></div></div>';
   const sliders = [...box.querySelectorAll('input')];
   const show = () => {
-    const values = sliders.map(slider => Number(slider.value));
-    const hex = hexOf(...values);
+    const [h, s, l] = sliders.map(slider => Number(slider.value));
+    const hex = hslToHex({ h, s: s / 100, l: l / 100 });
     box.querySelector('.cw-swatch').style.background = hex;
     box.querySelector('.cw-hex').textContent = hex.toUpperCase();
-    sliders.forEach((slider, i) => {
-      const from = values.map((value, j) => (j === i ? 0 : value)), to = values.map((value, j) => (j === i ? 255 : value));
-      slider.style.setProperty('--from', hexOf(...from));
-      slider.style.setProperty('--to', hexOf(...to));
-      slider.nextElementSibling.textContent = values[i];
-    });
+    const rainbow = [0, 60, 120, 180, 240, 300, 360].map(hue => `hsl(${hue} ${s}% ${l}%)`).join(',');
+    sliders[0].style.background = `linear-gradient(90deg, ${rainbow})`;
+    sliders[1].style.background = `linear-gradient(90deg, hsl(${h} 0% ${l}%), hsl(${h} 100% ${l}%))`;
+    sliders[2].style.background = `linear-gradient(90deg, hsl(${h} ${s}% 0%), hsl(${h} ${s}% 50%), hsl(${h} ${s}% 100%))`;
+    sliders.forEach((slider, i) => { slider.nextElementSibling.textContent = i ? slider.value + '%' : slider.value + '°'; });
     closet.setColour(racket.id, hex);
   };
   const close = () => { box.remove(); colourWindow = undefined; renderRackets(); };
@@ -2630,7 +2628,8 @@ function openColourWindow() {
   box.addEventListener('click', event => {
     const action = event.target.closest?.('[data-cw]')?.dataset.cw;
     if (action === 'reset') {
-      partsOf(closet.defaultColour(racket.id)).forEach((value, i) => { sliders[i].value = value; });
+      const start = hexToHsl(closet.defaultColour(racket.id));
+      [start.h, start.s * 100, start.l * 100].forEach((value, i) => { sliders[i].value = Math.round(value); });
       show();
     } else if (action === 'done' || event.target === box) close();
   });

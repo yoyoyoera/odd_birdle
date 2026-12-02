@@ -89,10 +89,11 @@ test('the flame skin keeps its own flame, apart from the shuttle\'s', () => {
     drawSkin(fakeContext(), 'flame', facts({ state: a, t: i / 60, vx: 400, vy: 0 }));
     drawSkin(fakeContext(), 'flame', facts({ state: b, t: i / 60, vx: -400, vy: 0 }));
   }
-  assert.ok(a.dx < -0.2 && b.dx > 0.2, 'the fire leans away from the way the racket moves');
+  assert.ok(a.move && b.move && a.move !== b.move);
+  assert.ok(Math.abs(a.move.angle - b.move.angle) > 2, 'the two tails lean opposite ways');
   const mirrored = {};
   for (let i = 0; i < 40; i++) drawSkin(fakeContext(), 'flame', facts({ state: mirrored, t: i / 60, vx: 400, vy: 0, mirror: true }));
-  assert.ok(mirrored.dx > 0.2, 'on a flipped court the screen-space lean is turned back');
+  assert.ok(Math.abs(mirrored.move.angle - b.move.angle) < 0.3, 'on a flipped court the tail is turned back to the screen\'s way');
   assert.ok(a.heat > 0.6, 'a fast racket burns brighter');
 });
 

@@ -15,6 +15,9 @@
 //   reduced        no movement of its own
 //   state          an object this skin keeps between frames (one per racket)
 
+import { drawHotShuttle } from './hot-flame.js';
+import { tone, tint } from './rackets.js';
+
 const TAU = Math.PI * 2;
 const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
 const disc = (c, x, y, r) => { c.beginPath(); c.arc(x, y, r, 0, TAU); };
@@ -123,18 +126,19 @@ function eyes(c, p) {
   const follow = 1 - Math.exp(-dt * 7);
   state.gx = (state.gx ?? goalX) + (goalX - (state.gx ?? goalX)) * follow;
   state.gy = (state.gy ?? goalY) + (goalY - (state.gy ?? goalY)) * follow;
-  const ink = p.colour ?? '#1a6a3b';
+  // The racket takes the picked colour; the eyes are the same colour, darker (or lighter on a dark racket).
+  const body = p.colour ?? '#c7deba';
+  const ink = tone(body, 0.5);
   disc(c, x, y, r);
-  const pale = [1, 3, 5].map(i => Math.round(parseInt(ink.slice(i, i + 2), 16) * 0.22 + 255 * 0.78));
-  c.fillStyle = `rgb(${pale})`;
+  c.fillStyle = body;
   c.fill();
   const tall = 1 + 0.35 * state.surprise + 0.2 * state.happy;
-  const open = clamp(1 - state.squeeze - state.happy * 0.9, 0, 1);
-  const rx = r * 0.17 * (1 + 0.15 * state.surprise), ry = r * 0.28 * tall * state.blink * open;
+  const open = clamp(1 - 2 * Math.max(state.squeeze, state.happy), 0, 1);
+  const rx = r * 0.13 * (1 + 0.15 * state.surprise), ry = r * 0.21 * tall * state.blink * open;
   for (const side of [-1, 1]) {
     const ex = x + side * r * 0.3 + state.gx * r * 0.2;
     const ey = y - r * 0.02 + r * 0.1 * state.worry + state.gy * r * 0.17;
-    if (open > 0.04) {
+    if (open > 0.12) {
       c.beginPath();
       c.ellipse(ex, ey, rx, Math.max(ry, r * 0.02), 0, 0, TAU);
       c.fillStyle = ink;
@@ -159,9 +163,10 @@ function eyes(c, p) {
       c.save();
       c.globalAlpha *= state.squeeze;
       c.beginPath();
-      c.moveTo(ex - side * r * 0.15, ey - r * 0.17);
-      c.lineTo(ex + side * r * 0.12, ey);
-      c.lineTo(ex - side * r * 0.15, ey + r * 0.17);
+      // ">" on the left, "<" on the right: the points face each other.
+      c.moveTo(ex + side * r * 0.15, ey - r * 0.17);
+      c.lineTo(ex - side * r * 0.12, ey);
+      c.lineTo(ex + side * r * 0.15, ey + r * 0.17);
       c.stroke();
       c.restore();
     }
@@ -180,14 +185,15 @@ function eyes(c, p) {
 // --- 3. Swirl: two colours around the centre -------------------------------------------------------------------------
 function swirl(c, p) {
   const { x, y, r } = p;
+  const base = p.colour ?? '#c9dfc4';
   disc(c, x, y, r);
-  c.fillStyle = '#d8d3a8';
+  c.fillStyle = base;
   c.fill();
   c.save();
   disc(c, x, y, r);
   c.clip();
   const turn = p.reduced ? 0 : p.t * 1.3;
-  c.strokeStyle = p.colour ?? '#5f8f78';
+  c.strokeStyle = tone(base, 0.3);
   c.lineWidth = r * 0.34;
   c.lineCap = 'butt';
   for (let arm = 0; arm < 3; arm++) {
@@ -211,7 +217,7 @@ function minicourt(c, p) {
   c.fillStyle = green;
   c.fill();
   const w = r * 1.5, h = r * 1.05, left = x - w / 2, top = y - h / 2;
-  c.fillStyle = '#e9ddb4';
+  c.fillStyle = tint(green, 0.88, 0.7);
   c.fillRect(left, top, w, h);
   if (p.flash && p.flash.age < 0.9) {
     // The halves as the player sees them: their own on the left, the opponent's on the right.
@@ -266,11 +272,11 @@ function compass(c, p) {
   c.fillStyle = p.colour ?? '#ecdcb8';
   c.fill();
   c.lineWidth = r * 0.12;
-  c.strokeStyle = '#b89a68';
+  c.strokeStyle = tone(p.colour ?? '#ecdcb8', 0.2);
   disc(c, x, y, r * 0.9);
   c.stroke();
   c.lineWidth = r * 0.05;
-  c.strokeStyle = '#8a7048';
+  c.strokeStyle = tone(p.colour ?? '#ecdcb8', 0.38);
   for (let i = 0; i < 12; i++) {
     const a = i * TAU / 12, inner = i % 3 ? r * 0.7 : r * 0.62;
     c.beginPath();
@@ -297,73 +303,58 @@ function compass(c, p) {
   c.fill();
 }
 
-// --- 7. Flame: fire all around the racket, like HOT POTATO's burning shuttle, hotter the faster you swing --------------------
-// Tongues of fire stand around the whole rim and lean away from the way the racket moves (and up, as fire does). They are only
-// decoration outside the circle: the hitbox is still the plain circle, and the game draws its ring over this.
+function circleRings(r) {
+  const ring = [];
+  for (let i = 0; i < 40; i++) ring.push({ x: Math.cos(i * TAU / 40) * r, y: Math.sin(i * TAU / 40) * r });
+  return [ring];
+}
+
+// --- 7. Flame: HOT POTATO's burning shuttle on a racket: a tail that follows the swing, and fire licking all the way round -----
+// The tail is the shuttle's own (it points away from the way the racket moves and turns smoothly); the short tongues around
+// the whole rim are extra. All of it is outside the circle: the hitbox is the plain circle, and the game draws its ring over this.
 function flame(c, p) {
   const { x, y, r } = p;
   const { state } = step(p);
+  state.move ??= { angle: -Math.PI / 2, spin: 0, time: undefined };
   const speed = Math.hypot(p.vx || 0, p.vy || 0);
   state.heat = state.heat === undefined ? 0.62 : state.heat + (clamp(0.62 + speed / 1100, 0.62, 1) - state.heat) * 0.12;
-  const heat = state.heat, t = p.reduced ? 0 : p.t;
-  // The drift of the tongues, in the way the player sees it (the court may be drawn flipped).
+  const heat = state.heat, t = p.reduced ? 0 : p.t, alpha = c.globalAlpha;
   const flip = p.mirror ? -1 : 1;
-  let dx = -(p.vx || 0) * flip / 900, dy = -(p.vy || 0) / 900 - 0.55;
-  const drift = Math.hypot(dx, dy);
-  if (drift > 1.3) { dx *= 1.3 / drift; dy *= 1.3 / drift; }
-  state.dx = state.dx === undefined ? dx : state.dx + (dx - state.dx) * 0.15;
-  state.dy = state.dy === undefined ? dy : state.dy + (dy - state.dy) * 0.15;
-  const count = 13, alpha = c.globalAlpha;
-  for (const [colour, long, wide, phase, fade] of [['#d9622f', 1, 1, 0, 0.9], ['#f09a50', 0.72, 0.8, 2.1, 0.92], ['#ffd27f', 0.42, 0.55, 4.2, 0.95]]) {
+  // Fire licking around the rim, a little taller on the side the tail goes.
+  const lean = (state.leanX ?? 0), leanY = (state.leanY ?? -0.5);
+  state.leanX = (state.leanX ?? 0) + (-(p.vx || 0) * flip / 900 - (state.leanX ?? 0)) * 0.15;
+  state.leanY = (state.leanY ?? -0.5) + (-(p.vy || 0) / 900 - 0.5 - (state.leanY ?? -0.5)) * 0.15;
+  const count = 20;
+  for (const [colour, long, wide, phase] of [['#d9622f', 1, 1, 0], ['#f09a50', 0.68, 0.75, 2.1]]) {
     c.fillStyle = colour;
-    c.globalAlpha = alpha * fade;
+    c.globalAlpha = alpha * 0.92;
     for (let i = 0; i < count; i++) {
-      const base = i * TAU / count + 0.2;
+      const base = i * TAU / count;
       const nx = Math.cos(base), ny = Math.sin(base);
-      // Each tongue flickers on its own, and the ones on the way-the-fire-leans side stretch the most.
-      const flicker = 0.72 + 0.28 * Math.sin(t * (8 + (i % 4) * 3.1) + i * 1.9 + phase);
-      const lean = clamp(0.62 + 0.5 * (nx * state.dx + ny * state.dy) / 0.9, 0.55, 1.3);
-      const length = r * (0.7 + 0.9 * heat) * flicker * lean * long;
-      const half = (TAU / count) * 0.95 * wide;
-      const sway = Math.sin(t * 11 + i * 2.3 + phase) * r * 0.1;
-      let tx = nx * 0.55 + state.dx * 0.85, ty = ny * 0.55 + state.dy * 0.85;
+      const flicker = 0.7 + 0.3 * Math.sin(t * (9 + (i % 4) * 3.3) + i * 1.9 + phase);
+      const length = r * (0.3 + 0.3 * heat) * flicker * long * (1 + 0.3 * Math.max(0, nx * lean + ny * leanY));
+      const half = (TAU / count) * 0.8 * wide;
+      const sway = Math.sin(t * 12 + i * 2.3 + phase) * r * 0.06;
+      let tx = nx + lean * 0.5, ty = ny + leanY * 0.5;
       const tl = Math.hypot(tx, ty) || 1;
       tx /= tl; ty /= tl;
-      const a1 = base - half, a2 = base + half;
-      const bx1 = x + Math.cos(a1) * r * 0.92, by1 = y + Math.sin(a1) * r * 0.92;
-      const bx2 = x + Math.cos(a2) * r * 0.92, by2 = y + Math.sin(a2) * r * 0.92;
+      const bx1 = x + Math.cos(base - half) * r * 0.94, by1 = y + Math.sin(base - half) * r * 0.94;
+      const bx2 = x + Math.cos(base + half) * r * 0.94, by2 = y + Math.sin(base + half) * r * 0.94;
       const mx = x + nx * r, my = y + ny * r;
       c.beginPath();
       c.moveTo(bx1, by1);
-      c.quadraticCurveTo(mx + tx * length * 0.5 + sway - ny * r * 0.1, my + ty * length * 0.5 - sway * 0.5, mx + tx * length + sway, my + ty * length);
-      c.quadraticCurveTo(mx + tx * length * 0.5 + sway + ny * r * 0.1, my + ty * length * 0.5 - sway * 0.5, bx2, by2);
+      c.quadraticCurveTo(mx + tx * length * 0.5 + sway - ny * r * 0.07, my + ty * length * 0.5, mx + tx * length + sway, my + ty * length);
+      c.quadraticCurveTo(mx + tx * length * 0.5 + sway + ny * r * 0.07, my + ty * length * 0.5, bx2, by2);
       c.closePath();
       c.fill();
     }
   }
   c.globalAlpha = alpha;
-  // A few square sparks drifting up.
-  for (let i = 0; i < Math.round(heat * 5); i++) {
-    const age = (t * 1.6 + i * 0.37) % 1, ang = i * 2.4 + 0.7, s = r * 0.1 * (1 - age) + 1;
-    c.globalAlpha = alpha * (1 - age);
-    c.fillStyle = i % 2 ? '#f09a50' : '#d9622f';
-    c.fillRect(x + Math.cos(ang) * r * 1.1 + state.dx * r * age * 1.6 - s / 2, y + Math.sin(ang) * r * 1.1 + state.dy * r * age * 1.6 - s / 2, s, s);
-  }
-  c.globalAlpha = alpha;
-  // The racket itself, a hot disc with a bright rim.
-  disc(c, x, y, r);
-  c.fillStyle = '#b8431f';
-  c.fill();
-  disc(c, x, y, r * 0.62);
-  c.fillStyle = '#e8803f';
-  c.fill();
-  disc(c, x, y, r * 0.3);
-  c.fillStyle = '#ffd27f';
-  c.fill();
-  disc(c, x, y, r * 0.97);
-  c.lineWidth = r * (0.08 + 0.1 * heat);
-  c.strokeStyle = '#f09a50';
-  c.stroke();
+  // The shuttle's own tail, body and glowing rim on top.
+  drawHotShuttle(c, {
+    x, y, rings: circleRings(r * 0.96), size: r * 0.95, vx: (p.vx || 0) * flip, vy: p.vy || 0,
+    heat, t, ink: p.ink, move: state.move
+  });
 }
 
 // --- 8. Golden Wings: wings outside a golden racket ---------------------------------------------------------------------
