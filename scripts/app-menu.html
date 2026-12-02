@@ -1,0 +1,90 @@
+    <nav id="app-main-menu" aria-label="Game mode" hidden>
+      <button type="button" data-app-open="app-cpu" data-app-icon="cpu">CPU</button>
+      <button type="button" data-app-open="stages" data-app-icon="stairs" hidden>STAGES</button>
+      <button type="button" data-app-open="multiplay" data-app-icon="users">MULTIPLAY</button>
+      <button type="button" data-app-open="app-daily" data-app-icon="calendar-event" hidden>DAILY</button>
+      <button type="button" data-app-open="shop" data-app-icon="adjustments-horizontal" hidden>CUSTOMIZE</button>
+    </nav>
+    <button id="app-profile" type="button" data-app-icon="user" hidden><span>Guest</span></button>
+
+    <section id="app-cpu-panel" class="app-menu-panel" aria-labelledby="app-cpu-title" hidden>
+      <header><h2 id="app-cpu-title">CPU</h2></header>
+      <div id="app-cpu-setup" class="app-menu-surface">
+        <h3 id="app-cpu-mode-label">MODE</h3>
+        <div id="app-cpu-modes" class="app-mode-cards" role="group" aria-labelledby="app-cpu-mode-label">
+          <button type="button" data-app-cpu-mode="normal" data-app-icon="arrows-exchange" aria-pressed="true" aria-labelledby="app-normal-label" aria-describedby="app-normal-description">
+            <span id="app-normal-label">NORMAL</span>
+            <span id="app-normal-description" class="app-mode-description">Standard rallies with random effects.</span>
+          </button>
+          <button type="button" data-app-cpu-mode="bomb" data-app-icon="bomb" aria-pressed="false" aria-labelledby="app-bomb-label" aria-describedby="app-bomb-description">
+            <span id="app-bomb-label">BOMB</span>
+            <span id="app-bomb-description" class="app-mode-description">Every rally starts with a bomb.</span>
+          </button>
+          <button type="button" data-app-cpu-mode="hot" data-app-icon="flame" aria-pressed="false" aria-labelledby="app-hot-potato-label" aria-describedby="app-hot-potato-description">
+            <span id="app-hot-potato-label">HOT POTATO</span>
+            <span id="app-hot-potato-description" class="app-mode-description">Lose health while the shuttle is on your side.</span>
+          </button>
+        </div>
+        <h3 id="app-cpu-level-label">CPU LEVEL</h3>
+        <div id="app-cpu-levels" role="group" aria-labelledby="app-cpu-level-label">
+          <button type="button" data-app-cpu-level="random" aria-pressed="true">RANDOM</button>
+          <button type="button" data-app-cpu-level="1" aria-pressed="false">1</button>
+          <button type="button" data-app-cpu-level="2" aria-pressed="false">2</button>
+          <button type="button" data-app-cpu-level="3" aria-pressed="false">3</button>
+          <button type="button" data-app-cpu-level="4" aria-pressed="false">4</button>
+          <button type="button" data-app-cpu-level="5" aria-pressed="false">5</button>
+        </div>
+      </div>
+    </section>
+    <section id="app-multiplay-panel" class="app-menu-panel" aria-labelledby="app-multiplay-title" hidden>
+      <header><h2 id="app-multiplay-title">MULTIPLAY</h2></header>
+      <div id="app-multiplay-layout">
+        <div id="app-online-panels" class="app-menu-columns">
+          <section id="app-join-room" class="app-menu-surface">
+            <div class="app-room-heading"><h3>JOIN</h3><p id="app-join-message" role="status" hidden></p></div>
+          </section>
+          <section id="app-create-room" class="app-menu-surface">
+            <div class="app-room-heading"><h3>CREATE</h3><p id="app-create-message" role="status" hidden></p></div>
+            <div id="app-room-modes" class="app-mode-cards" role="group" aria-label="Room mode">
+              <button type="button" data-app-room-mode="normal" data-app-icon="arrows-exchange" aria-pressed="true"><span>NORMAL</span></button>
+              <button type="button" data-app-room-mode="bomb" data-app-icon="bomb" aria-pressed="false"><span>BOMB</span></button>
+              <button type="button" data-app-icon="flame" disabled><span>HOT POTATO</span></button>
+            </div>
+            <div id="app-room-result">
+              <button id="app-room-refresh" type="button" data-app-icon="refresh" aria-label="Refresh room code" title="Refresh room code" hidden></button>
+            </div>
+          </section>
+        </div>
+        <div id="app-multiplay-actions">
+          <button id="app-nearby" type="button" data-app-icon="radar" disabled>NEARBY</button>
+        </div>
+      </div>
+    </section>
+    <section id="app-daily-panel" class="app-menu-panel" aria-labelledby="app-daily-title" hidden>
+      <header><h2 id="app-daily-title">DAILY</h2></header>
+      <div id="app-daily-columns" class="app-menu-columns">
+        <div id="app-daily-card"></div>
+        <section id="app-daily-rankings" class="app-menu-surface" aria-labelledby="app-daily-rankings-title">
+          <h3 id="app-daily-rankings-title">LEADERBOARD</h3>
+        </section>
+      </div>
+    </section>
+    <section id="app-customize-panel" class="app-menu-panel" aria-labelledby="app-customize-title" hidden>
+      <header><h2 id="app-customize-title">CUSTOMIZE</h2></header>
+      <div id="app-customize-columns" class="app-menu-columns">
+        <section id="app-custom-shop" class="app-menu-surface">
+          <header><h3>SHOP</h3></header>
+          <div id="app-shop-categories" role="group" aria-label="Shop category">
+            <button type="button" data-app-shop-category="racket" aria-pressed="true">RACKET</button>
+            <button type="button" data-app-shop-category="background" aria-pressed="false">BACKGROUND</button>
+            <button type="button" data-app-shop-category="sound" aria-pressed="false">SOUND</button>
+          </div>
+          <p id="app-shop-empty" role="status" hidden></p>
+          <div id="app-shop-actions"></div>
+        </section>
+        <section id="app-equipped" class="app-menu-surface">
+          <h3>EQUIPPED</h3>
+          <div id="app-equipped-preview"><strong id="app-equipped-name"></strong></div>
+        </section>
+      </div>
+    </section>
