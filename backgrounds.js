@@ -246,50 +246,61 @@ function weatherAdorn(c, p, person, gaze) {
   const headY = y - 15 * s, r = 11 * s;
   const open = smooth((w.rain - 0.25) / 0.5);
   if (open > 0.02) {
-    // An umbrella held in a raised arm beside the head: arm from the shoulder, hand on a thin pole, canopy over the head.
-    const sway = Math.sin(p.t * 1.3 + person.x * 0.07) * 0.8 * s * (p.reduced ? 0 : 1);
-    const side = person.x < 450 ? 1 : -1;   // the arm on the side away from the court's middle... either works; keep it outward
-    const px = x + side * 14 * s, cx = x + side * 7 * s + sway, rim = headY - r - 5 * s, half = 20 * s * open, rise = 10 * s * open;
-    const handY = headY + 1 * s;
+    // An umbrella drawn like the artwork: a big dome with ribs and a scalloped rim whose five points end in little balls, a straight
+    // pole sticking out over the top, and a round hand holding the pole low down beside the head. Sizes are in head radii (r).
+    const side = person.x < 450 ? 1 : -1;
+    const sway = Math.sin(p.t * 1.3 + person.x * 0.07) * 0.05 * r * (p.reduced ? 0 : 1);
+    const px = x + side * 1.12 * r + sway;
+    const handY = headY + 1.7 * r;
+    const grow = open;   // opens up from the hand
+    const at = yy => handY + (yy - handY) * grow;
+    const rim = at(headY - 1.03 * r), apex = at(headY - 2.93 * r), half = 2.1 * r * grow;
+    const colour = umbrellaColours[(person.row + person.hair * 2 + person.face) % umbrellaColours.length];
     c.save();
     c.lineCap = 'round';
     c.lineJoin = 'round';
-    c.strokeStyle = '#4a4f55';
-    c.lineWidth = 1.3 * s;
+    c.globalAlpha *= Math.min(1, open * 1.5);
+    // pole, from just above the dome down to the hand
+    c.strokeStyle = '#34495a';
+    c.lineWidth = 0.18 * r;
     c.beginPath();
-    c.moveTo(px, rim - rise * 0.5);
-    c.lineTo(px, handY + 5 * s);
+    c.moveTo(px, apex - 0.25 * r * grow);
+    c.lineTo(px, handY);
     c.stroke();
-    // The arm: shoulder, elbow out, hand up round the pole.
-    c.strokeStyle = '#7d8387';
-    c.lineWidth = 4 * s;
-    c.globalAlpha *= open;
-    c.beginPath();
-    c.moveTo(x + side * 9 * s, y - 3 * s);
-    c.lineTo(x + side * 19 * s, y - 6 * s);
-    c.lineTo(px, handY + 2 * s);
-    c.stroke();
-    c.fillStyle = '#e1cdb4';
-    c.beginPath();
-    c.arc(px, handY + 1 * s, 2.6 * s, 0, TAU);
-    c.fill();
-    c.globalAlpha /= open;
-    const colour = umbrellaColours[(person.row + person.hair * 2 + person.face) % umbrellaColours.length];
+    // dome
     c.fillStyle = colour;
     c.beginPath();
-    c.moveTo(cx - half, rim);
-    c.quadraticCurveTo(cx, rim - rise * 2, cx + half, rim);
-    for (let k = 3; k > 0; k--) c.quadraticCurveTo(cx - half + half * 2 * (k - 0.5) / 3, rim + 3.5 * s * open, cx - half + half * 2 * (k - 1) / 3, rim);
+    c.moveTo(px - half, rim);
+    c.bezierCurveTo(px - half, apex + (rim - apex) * 0.1, px - half * 0.5, apex, px, apex);
+    c.bezierCurveTo(px + half * 0.5, apex, px + half, apex + (rim - apex) * 0.1, px + half, rim);
+    // scalloped rim: four arches between the five tips
+    for (let k = 4; k > 0; k--) {
+      const x1 = px - half + half * 2 * (k - 1) / 4, x0 = px - half + half * 2 * k / 4;
+      c.quadraticCurveTo((x0 + x1) / 2, rim - 0.6 * r * grow, x1, rim);
+    }
     c.closePath();
     c.fill();
-    c.strokeStyle = 'rgba(0, 0, 0, 0.22)';
-    c.lineWidth = 0.9 * s;
+    // ribs from the top to the middle three tips
+    c.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+    c.lineWidth = 0.07 * r;
     c.beginPath();
-    for (const k of [-1, 1]) {
-      c.moveTo(cx, rim - rise * 0.98);
-      c.quadraticCurveTo(cx + k * half * 0.5, rim - rise * 0.7, cx + k * half * 0.66, rim);
+    for (const k of [-0.5, 0, 0.5]) {
+      c.moveTo(px, apex);
+      c.quadraticCurveTo(px + k * half * 1.15, apex + (rim - apex) * 0.45, px + k * half, rim);
     }
     c.stroke();
+    // a little ball at each of the five tips
+    c.fillStyle = 'rgba(40, 50, 60, 0.55)';
+    for (let k = 0; k < 5; k++) {
+      c.beginPath();
+      c.arc(px - half + half * k / 2, rim, 0.15 * r * grow, 0, TAU);
+      c.fill();
+    }
+    // the hand
+    c.fillStyle = '#d9cdbd';
+    c.beginPath();
+    c.arc(px, handY, 0.28 * r * grow, 0, TAU);
+    c.fill();
     c.restore();
   }
   const shades = smooth((w.sun - 0.55) / 0.3);
