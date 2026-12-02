@@ -410,4 +410,4 @@ html[data-portal="app"] #app-customize-panel, html[data-portal="app"] #app-custo
 #app-equipped[data-category="background"] #ac-colour-open,
 #app-equipped[data-category="sound"] :is(#ac-preview, #app-equipped-name, #ac-rackets-wrap, #ac-colour-open) { display: none !important; }
 
-html[data-portal="app"] canvas.live-icon { pointer-events: none; display: block; }
+html[data-portal="app"] canvas.live-icon { pointer-events: none; display: block; background: transparent !important; box-shadow: none; border: 0; border-radius: 0; aspect-ratio: auto; }
