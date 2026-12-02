@@ -396,15 +396,14 @@ function intoCourt() {
   ctx.restore();
   backdropCtx.clearRect(b.left, b.top, b.width, b.height);
 }
-let propsHidden = false;
+let propsGold = false;
 function drawBackdropLayer() {
   const sides = overlayFx.backdrops;
   // the vault piles its own treasure on the floor strip, so the umpire chair, bottle and bag step aside
   const hide = sides?.[localSide]?.id === 'vault';
-  if (hide !== propsHidden) {
-    propsHidden = hide;
-    const props = document.querySelector('#app-props');
-    if (props) props.style.display = hide ? 'none' : '';
+  if (hide !== propsGold) {
+    propsGold = hide;
+    paintAppProps(courtBounds, courtBounds.height / height);
   }
   if (!courtBounds || (!sides && !backdropDirty)) return;
   if (!backdropCanvas || backdropCanvas.width !== Math.round(innerWidth * Math.min(devicePixelRatio || 1, 2))) sizeBackdropLayer();
@@ -533,7 +532,17 @@ function paintAppProps(bounds, scale) {
   const fit = Math.min(scale * 0.8, (strip - 14) / 74);
   const chairX = 8 + 27 * fit, chairBase = Math.round(floorTop + 24 * scale);
   const bagX = Math.min(strip - 8 - 28 * fit, chairX + 27 * fit + 4 + 26 * fit), bagBase = Math.round(floorTop + 44 * scale);
-  const markup = strip < 46 ? '' : `
+  const gold = `
+    <g transform="translate(${chairX} ${chairBase}) scale(${fit})" fill="#e6bc44" stroke="#b98a24" stroke-width="1.6" stroke-linejoin="round">
+      <rect x="-23" y="-110" width="5" height="110"/><rect x="18" y="-110" width="5" height="110"/>
+      <rect x="-27" y="-118" width="54" height="8"/><rect x="-23" y="-152" width="5" height="34"/><rect x="-23" y="-152" width="30" height="5"/>
+      <rect x="-18" y="-60" width="36" height="4" fill="#f3d97a"/><rect x="-18" y="-84" width="36" height="4" fill="#f3d97a"/><rect x="-18" y="-36" width="36" height="4" fill="#f3d97a"/>
+      <rect x="-19" y="-127" width="38" height="9" rx="4" fill="#f3d97a"/>
+      <path d="M0 -150 L8 -142 L0 -132 L-8 -142 Z" fill="#dff4f6" stroke="#8fb9c4" stroke-width="1.2"/>
+      <path d="M-22 -2 L-22 -108 M22 -2 L22 -108" stroke="#fbe9a6" stroke-width="1.4" fill="none"/>
+      <path d="M22 -170 l2.5 6 6 2.5 -6 2.5 -2.5 6 -2.5 -6 -6 -2.5 6 -2.5Z M-12 -100 l1.8 4 4 1.8 -4 1.8 -1.8 4 -1.8 -4 -4 -1.8 4 -1.8Z" fill="#fff6c8" stroke="none"/>
+    </g>`;
+  const markup = strip < 46 ? '' : propsGold ? gold : `
     <g transform="translate(${chairX} ${chairBase}) scale(${fit})" fill="${wood}">
       <rect x="-23" y="-110" width="5" height="110"/><rect x="18" y="-110" width="5" height="110"/>
       <rect x="-27" y="-118" width="54" height="8"/><rect x="-23" y="-152" width="5" height="34"/><rect x="-23" y="-152" width="30" height="5"/>

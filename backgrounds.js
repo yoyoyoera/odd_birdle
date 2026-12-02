@@ -536,16 +536,19 @@ function vaultAdorn(c, p, person, gaze, tones) {
   // up and a little outward, with a round hand); the person's own arm on that side is left out so they never have three
   const side = cashSide(person);
   if (side) {
+    // the arm is bent: the upper arm hangs out and down from the shoulder, the forearm comes back up, and the cash is held at neck height
     const w = 18 * s;
+    const bob = p.reduced ? 0 : Math.sin(t * 2.2 + person.x) * 0.8 * s;
     const fromX = x + side * w * 0.7, fromY = y + 8 * s;
-    const swing = 2.3 + (p.reduced ? 0 : Math.sin(t * 2.2 + person.x) * 0.07);
-    const toX = fromX + side * Math.sin(swing) * 32 * s, toY = fromY + Math.cos(swing) * 32 * s;
+    const elbowX = x + side * 25 * s, elbowY = y + 16 * s;
+    const toX = x + side * 22 * s, toY = y - 1 * s + bob;
     c.lineCap = 'round';
     c.lineJoin = 'round';
     c.strokeStyle = tones?.torso ?? '#a89f90';
-    c.lineWidth = 7 * s;
+    c.lineWidth = 6.5 * s;
     c.beginPath();
     c.moveTo(fromX, fromY);
+    c.lineTo(elbowX, elbowY);
     c.lineTo(toX, toY);
     c.stroke();
     for (let k = -1; k <= 1; k++) {
