@@ -13,6 +13,29 @@ export const tailStrength = (rings, size) => {
   return Math.min(1, Math.max(0.55, Math.abs(area) / 2 / (size * size * 1.4)));
 };
 
+// Which way the flame points is a spring, not a snapshot: a hit turns it over a moment, and a bird that is nearly
+// still (the top of a lob) cannot make it flip back and forth. Angle in radians, 0 = right, so up is -PI/2.
+const flame = { angle: -Math.PI / 2, spin: 0, time: undefined };
+const wrapAngle = a => a - Math.PI * 2 * Math.round(a / (Math.PI * 2));
+export function aimFlame(dx, dy, t, move = flame) {
+  const dt = move.time === undefined ? Infinity : t - move.time;
+  move.time = t;
+  const speed = Math.hypot(dx, dy);
+  if (dt <= 0 || dt > 0.25) {   // a new bird, a new match or a long pause: no turning to show
+    move.spin = 0;
+    if (speed > 1e-3) move.angle = Math.atan2(dy, dx);
+    return move.angle;
+  }
+  if (speed > 0.2) {   // too small a push has no real direction: keep the way it already points
+    const diff = wrapAngle(Math.atan2(dy, dx) - move.angle);
+    // Spring toward the wanted way with some drag, and never faster than about two turns a second.
+    move.spin += (130 * diff - 17 * move.spin) * Math.min(dt, 0.05);
+    move.spin = Math.max(-12, Math.min(12, move.spin));
+  } else move.spin *= 0.9;
+  move.angle = wrapAngle(move.angle + move.spin * Math.min(dt, 0.05));
+  return move.angle;
+}
+
 export function drawHotShuttle(ctx, { x, y, rings, size, vx, vy, heat, t, ink }) {
   const body = () => {
     ctx.beginPath();
@@ -27,10 +50,8 @@ export function drawHotShuttle(ctx, { x, y, rings, size, vx, vy, heat, t, ink })
     const grown = (heat - 0.22) / 0.78;
     const strength = tailStrength(rings, size);
     // Away from where it is going; a slow bird's flame leans up.
-    let dx = -vx / 260, dy = -vy / 260 - 0.55;
-    const length = Math.hypot(dx, dy) || 1;
-    dx /= length;
-    dy /= length;
+    const angle = aimFlame(-vx / 260, -vy / 260 - 0.55, t);
+    const dx = Math.cos(angle), dy = Math.sin(angle);
     const nx = -dy, ny = dx, radius = size * 0.82, reach = size * (1 + 2.7 * grown);
     for (const [colour, wide, long, phase] of [['#d9622f', 1, 1, 0], ['#f09a50', 0.66, 0.72, 2.1], ['#ffd27f', 0.34, 0.44, 4.2]]) {
       const w = radius * wide * (0.5 + 0.5 * grown), l = reach * long;
