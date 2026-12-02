@@ -372,110 +372,98 @@ function vaultScenery(c, p) {
   }
 }
 
-// --- the hoard behind the court: chests, cash, coins, gems and gold bars piled along the back, in front of the stands' board ---
-const gold = '#e6bc44', goldLight = '#fbe9a6', goldDark = '#b98a24';
-function hoardChest(c, x, y, t, k) {
-  c.fillStyle = gold;   // overflowing coins
-  c.beginPath(); c.moveTo(x - 17, y - 14); c.quadraticCurveTo(x, y - 40, x + 17, y - 14); c.closePath(); c.fill();
-  c.fillStyle = goldLight;
-  for (const [dx, dy] of [[-8, -24], [0, -30], [8, -23], [-3, -20], [11, -18]]) { c.beginPath(); c.arc(x + dx, y + dy, 2.6, 0, TAU); c.fill(); }
-  const gem = ['#e7746e', '#6fc6e6', '#9be08f'][k % 3];
-  c.fillStyle = gem;
-  c.beginPath(); c.moveTo(x + 2, y - 29); c.lineTo(x + 6, y - 25); c.lineTo(x + 2, y - 20); c.lineTo(x - 2, y - 25); c.closePath(); c.fill();
-  c.fillStyle = '#8a5a3a';   // box
-  c.fillRect(x - 20, y - 16, 40, 16);
-  c.fillStyle = '#a06c46';
-  c.fillRect(x - 20, y - 16, 40, 4);
-  c.fillStyle = goldDark;
-  c.fillRect(x - 20, y - 9, 40, 2.5);
-  c.fillRect(x - 15, y - 16, 4, 16); c.fillRect(x + 11, y - 16, 4, 16);
-  c.fillStyle = gold;
-  c.fillRect(x - 3.5, y - 12, 7, 8);
-  c.fillStyle = '#5a3a24';
-  c.beginPath(); c.arc(x, y - 8.5, 1.4, 0, TAU); c.fill();
-}
-function hoardCash(c, x, y) {
-  for (const [dx, level, tilt] of [[-14, 0, 0], [3, 0, 0], [-6, 1, 0.05], [12, 0, 0]]) {
-    const bx = x + dx, by = y - level * 11;
-    c.save(); c.translate(bx, by); c.rotate(tilt);
-    c.fillStyle = '#6fa175'; c.fillRect(-8, -11, 16, 11);
-    c.fillStyle = '#8fbf8f'; c.fillRect(-8, -11, 16, 2.5);
-    c.fillStyle = '#e8dfc0'; c.fillRect(-2.5, -11, 5, 11);
-    c.fillStyle = '#4f7a58'; c.fillRect(-8, -3, 16, 1.4);
-    c.restore();
+// --- the hoard: flat treasure shelves on the player's own back edge, between the stands and the floor, running out to the screen's end ---
+// Everything is flat 2D shapes in the game's muted tones, a few things on each shelf.
+const gold = '#d6ae4a', goldLight = '#ecd58a', goldDark = '#a98b46', cashGreen = '#7fa585', chestBrown = '#8b6a4c';
+const shelfItems = {
+  bars(c, x, y) {
+    for (const [dx, dy] of [[-9, 0], [9, 0], [0, -7]]) {
+      c.fillStyle = gold; c.fillRect(x + dx - 8, y + dy - 7, 16, 7);
+      c.fillStyle = goldLight; c.fillRect(x + dx - 8, y + dy - 7, 16, 2);
+    }
+  },
+  coins(c, x, y) {
+    for (const [dx, h] of [[-12, 12], [0, 20], [12, 16]]) {
+      c.fillStyle = gold; c.fillRect(x + dx - 5, y - h, 10, h);
+      c.fillStyle = goldDark;
+      for (let q = 4; q < h; q += 4) c.fillRect(x + dx - 5, y - q, 10, 1);
+      c.fillStyle = goldLight; c.fillRect(x + dx - 5, y - h, 10, 2);
+    }
+  },
+  cash(c, x, y) {
+    for (const [dy, dx] of [[0, 0], [-10, 3]]) {
+      c.fillStyle = cashGreen; c.fillRect(x - 12 + dx, y + dy - 10, 24, 10);
+      c.fillStyle = '#e4dcc0'; c.fillRect(x - 2 + dx, y + dy - 10, 4, 10);
+      c.fillStyle = 'rgba(0, 0, 0, 0.12)'; c.fillRect(x - 12 + dx, y + dy - 2, 24, 2);
+    }
+  },
+  chest(c, x, y) {
+    c.fillStyle = chestBrown; c.fillRect(x - 16, y - 18, 32, 18);
+    c.fillStyle = '#a58262'; c.fillRect(x - 16, y - 18, 32, 6);
+    c.fillStyle = goldDark; c.fillRect(x - 16, y - 10, 32, 2.4);
+    c.fillStyle = gold; c.fillRect(x - 3, y - 13, 6, 8);
+    c.fillStyle = gold; c.beginPath(); c.arc(x - 6, y - 21, 3, 0, TAU); c.arc(x + 1, y - 22, 3.4, 0, TAU); c.arc(x + 8, y - 20.5, 2.8, 0, TAU); c.fill();
+  },
+  gems(c, x, y) {
+    [['#d98a84', -11, 11], ['#86bcd6', 0, 15], ['#9fcf98', 11, 10]].forEach(([colour, dx, h]) => {
+      c.fillStyle = colour;
+      c.beginPath(); c.moveTo(x + dx, y - h); c.lineTo(x + dx + 6, y - h * 0.5); c.lineTo(x + dx, y); c.lineTo(x + dx - 6, y - h * 0.5); c.closePath(); c.fill();
+      c.fillStyle = 'rgba(255, 255, 255, 0.4)';
+      c.beginPath(); c.moveTo(x + dx, y - h); c.lineTo(x + dx + 6, y - h * 0.5); c.lineTo(x + dx, y - h * 0.55); c.closePath(); c.fill();
+    });
+  },
+  bag(c, x, y) {
+    c.fillStyle = '#cdbd96';
+    c.beginPath(); c.moveTo(x - 6, y - 17); c.quadraticCurveTo(x - 17, y - 3, x - 11, y); c.lineTo(x + 11, y); c.quadraticCurveTo(x + 17, y - 3, x + 6, y - 17); c.closePath(); c.fill();
+    c.fillStyle = '#b7a67c'; c.fillRect(x - 7, y - 19, 14, 3.4);
+    c.fillStyle = gold; c.beginPath(); c.arc(x, y - 8, 4.4, 0, TAU); c.fill();
+    c.fillStyle = goldDark; c.fillRect(x - 0.7, y - 11, 1.4, 6);
   }
-  c.fillStyle = '#6fa175';
-  c.save(); c.translate(x - 4, y - 26); c.rotate(-0.28); c.fillRect(-9, -3, 18, 6); c.restore();
-}
-function hoardCoins(c, x, y, t, k) {
-  c.fillStyle = gold;
-  c.beginPath(); c.moveTo(x - 24, y); c.quadraticCurveTo(x - 10, y - 30, x, y - 31); c.quadraticCurveTo(x + 10, y - 30, x + 24, y); c.closePath(); c.fill();
-  c.fillStyle = goldDark;
-  c.beginPath(); c.moveTo(x - 24, y); c.quadraticCurveTo(x, y - 6, x + 24, y); c.lineTo(x + 24, y + 1); c.lineTo(x - 24, y + 1); c.closePath(); c.fill();
-  c.strokeStyle = goldLight; c.lineWidth = 1.2;
-  for (const [dx, dy] of [[-12, -8], [-3, -17], [8, -10], [14, -4], [-16, -3], [2, -6]]) { c.beginPath(); c.ellipse(x + dx, y + dy, 4.2, 2.2, 0.3, 0, TAU); c.stroke(); }
-  c.fillStyle = gold;
-  for (const dx of [-30, 30]) { c.beginPath(); c.ellipse(x + dx, y - 1.5, 3.8, 2, 0, 0, TAU); c.fill(); }
-}
-function hoardGems(c, x, y, t, k) {
-  const cols = ['#e7746e', '#6fc6e6', '#9be08f', '#f4f1ea', '#c493e8'];
-  c.fillStyle = '#2b3d33';
-  c.beginPath(); c.ellipse(x, y - 2, 25, 5, 0, 0, TAU); c.fill();
-  [[-14, 8], [-5, 11], [5, 10], [14, 7], [-9, 18], [3, 20], [-1, 5]].forEach(([dx, h], i) => {
-    const gx = x + dx, gy = y - 3 - (i > 3 ? 8 : 0);
-    c.fillStyle = cols[(i + k) % cols.length];
-    c.beginPath(); c.moveTo(gx, gy - h * 0.8); c.lineTo(gx + 6, gy - h * 0.35); c.lineTo(gx, gy); c.lineTo(gx - 6, gy - h * 0.35); c.closePath(); c.fill();
-    c.fillStyle = 'rgba(255, 255, 255, 0.55)';
-    c.beginPath(); c.moveTo(gx, gy - h * 0.8); c.lineTo(gx + 6, gy - h * 0.35); c.lineTo(gx, gy - h * 0.45); c.closePath(); c.fill();
-  });
-}
-function hoardBars(c, x, y) {
-  for (const [dx, dy] of [[-22, 0], [0, 0], [22, 0], [-11, -9], [11, -9], [0, -18]]) {
-    const bx = x + dx, by = y + dy;
-    c.fillStyle = gold;
-    c.beginPath(); c.moveTo(bx - 10, by); c.lineTo(bx + 10, by); c.lineTo(bx + 8, by - 8); c.lineTo(bx - 8, by - 8); c.closePath(); c.fill();
-    c.fillStyle = goldLight; c.fillRect(bx - 7, by - 7, 14, 2.2);
-    c.fillStyle = goldDark; c.fillRect(bx - 10, by - 1.4, 20, 1.4);
-  }
-}
-// The hoard piled against the back edge of the player's own court (the phone's near edge): chests, cash, coins, gems and gold bars
-// stacked high, filling the strip beside the court too. `edge` says which screen edge is the player's.
+};
+const shelfPlan = [
+  ['bars', 'coins', 'gems', 'bars', 'coins'],
+  ['cash', 'bag', 'chest', 'cash', 'bag'],
+  ['chest', 'coins', 'cash', 'gems', 'chest']
+];
 function vaultHoard(c, p) {
   const m = moments(p);
   const t = p.reduced ? 0 : p.t;
-  const { x0, x1, y1 } = p.area;
+  const { x0, x1 } = p.area;
   const right = p.edge === 'right';
-  // work in "left edge" coordinates: for the right edge, flip the world
-  const ux0 = right ? 900 - x1 : x0;
-  const baseY = p.floor + 34;
+  const ux0 = right ? 900 - x1 : x0;          // work in "left edge" coordinates: for the right edge, flip the world
+  const top = 200, bottom = p.floor, edgeX = 58;
   c.save();
   if (right) { c.translate(900, 0); c.scale(-1, 1); }
-  // a ground of loose coins under it all, down to the bottom of the screen
-  c.fillStyle = goldDark;
-  c.fillRect(ux0, baseY, 48 - ux0, Math.max(0, y1 - baseY));
-  c.fillStyle = gold;
-  for (let q = 0; q < 26; q++) {
-    const gx = ux0 + ((q * 37) % Math.max(60, 48 - ux0)), gy = baseY + 2 + ((q * 13) % Math.max(12, y1 - baseY));
-    c.beginPath(); c.ellipse(gx, gy, 5, 2.4, 0, 0, TAU); c.fill();
-  }
-  const kinds = [hoardChest, hoardCash, hoardCoins, hoardGems, hoardBars, hoardCoins, hoardChest, hoardCash];
-  for (let tier = 6; tier >= 0; tier--) {
-    for (let col = 0; ; col++) {
-      const x = 22 - col * 62 + (tier % 2) * 30;
-      if (x < ux0 - 40) break;
-      const draw = kinds[(tier * 3 + col * 5) % kinds.length];
+  // the wall unit: the stands' green with a gold lattice, a gold cap on top and a gold edge towards the court
+  c.fillStyle = '#35503f';
+  c.fillRect(ux0, top, edgeX - ux0, bottom - top);
+  c.save();
+  c.beginPath(); c.rect(ux0, top, edgeX - ux0, bottom - top); c.clip();
+  c.strokeStyle = 'rgba(232, 196, 96, 0.14)'; c.lineWidth = 1;
+  c.beginPath();
+  for (let x = ux0 - 260; x < edgeX; x += 34) { c.moveTo(x, top); c.lineTo(x + 252, bottom); c.moveTo(x + 252, top); c.lineTo(x, bottom); }
+  c.stroke();
+  c.restore();
+  c.fillStyle = gold; c.fillRect(ux0, top - 5, edgeX - ux0 + 3, 6);
+  c.fillRect(edgeX, top - 5, 3, bottom - top + 5);
+  // three shelves with a few things on each
+  const boards = [top + 62, top + 132, top + 202];
+  boards.forEach((by, row) => {
+    for (let i = 0, x = edgeX - 30; x > ux0 - 24 && i < 8; i++, x -= 56) {
+      const kind = shelfPlan[row][i % shelfPlan[row].length];
       c.save();
-      c.translate(x, baseY - tier * 34 + (col % 2) * 3);
-      c.scale(1.35, 1.35);
-      draw(c, 0, 0, t, tier + col);
+      c.translate(x, by);
+      c.scale(1.3, 1.3);
+      shelfItems[kind](c, 0, 0);
       c.restore();
     }
-  }
-  // twinkles on the gold
-  for (let i = 0; i < 9; i++) {
-    const tw = Math.sin(t * 1.7 + i * 2.4);
-    if (tw < 0.55) continue;
-    const a = (tw - 0.55) / 0.45 * (0.6 + 0.4 * m.glow), sx = 24 - (i * 41) % Math.max(60, 60 - ux0), sy = baseY - 16 - (i * 29) % 210;
+    c.fillStyle = goldDark; c.fillRect(ux0, by, edgeX - ux0, 5);
+    c.fillStyle = 'rgba(0, 0, 0, 0.14)'; c.fillRect(ux0, by + 5, edgeX - ux0, 2);
+  });
+  // one slow twinkle
+  const tw = Math.sin(t * 1.3);
+  if (tw > 0.7) {
+    const sx = edgeX - 30 - 56 * (Math.floor(t / 4.8) % 3), sy = boards[Math.floor(t / 14.4) % 3] - 18, a = (tw - 0.7) / 0.3 * (0.5 + 0.5 * m.glow);
     c.fillStyle = `rgba(255, 252, 226, ${a})`;
     c.beginPath();
     c.moveTo(sx, sy - 7); c.lineTo(sx + 1.6, sy - 1.6); c.lineTo(sx + 7, sy); c.lineTo(sx + 1.6, sy + 1.6);
