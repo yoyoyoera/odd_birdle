@@ -2,7 +2,7 @@
 
 **A one-finger badminton game where the court keeps changing on you — and a new challenge drops on Reddit every day.**
 
-Odd Birdle is a fast 1v1 badminton game played right inside a Reddit post. Rallies are short and silly: wind kicks in, the net jumps, decoy shuttles appear, a bomb gets served. Each day, everyone in the subreddit gets the same Daily Challenge, races to clear it, and posts their result card in the comments.
+Odd Birdle is a fast 1v1 badminton game played right inside a Reddit post. Rallies are short and silly: wind kicks in, the net jumps, decoy shuttles appear, a bomb gets served. Each day, everyone in the subreddit gets the same Daily Challenge, races to clear it, and posts their result card as a reply to the post's pinned comment.
 
 ---
 
@@ -29,7 +29,7 @@ Odd Birdle is a fast 1v1 badminton game played right inside a Reddit post. Ralli
 - The CPU level (3–5) and the target score change with the day.
 - You have **5 attempts** per day (**Sudden Death: 1 attempt**).
 - **Rank = the order you cleared in.** If you're the 3rd person to clear today, you're #3 for good. The top 3 get gold, silver and bronze cards.
-- Clear it and you can **post your result card as a comment**. The app account replies with a **✓ Verified** line built from the server record, so real clears can't be faked with an edited image.
+- Clear it and you can **post your result card as a reply to the app's pinned comment** (one per post, listing the day's first five clears). The app account replies with a **✓ Verified** line built from the server record, so real clears can't be faked with an edited image.
 - A **streak** counter tracks how many days in a row you've cleared, and the menu shows the first five players to clear today.
 
 ### Stages (20 + 1 secret)
@@ -58,7 +58,7 @@ A quick match against the CPU (levels 1–5 or random) with random effects turne
 
 ## What makes it Reddit-native
 - **Daily post, shared puzzle.** One challenge per day, the same for everyone, so the comments become the scoreboard.
-- **Result cards as comments.** A Daily card shows your Reddit name, the challenge, your clear time and your rank, and the app adds a verified reply.
+- **Result cards as replies to a pinned comment.** A Daily card shows your Reddit name, the challenge, your clear time and your rank, and the app adds a verified reply.
 - **Reddit identity.** Your `u/name` appears in the match and on your cards.
 - **A crowd that reacts.** Spectators follow the shuttle with their eyes, cheer for their side, freeze at match point and sometimes start a wave in long rallies.
 - **Stays inside Reddit.** No outside links, no ads, no tracking.

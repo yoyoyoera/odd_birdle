@@ -1,4 +1,5 @@
 import { reddit, redis } from '@devvit/web/server';
+import { ensurePinned } from './pinned';
 import { challengeNames, dailyFor, utcDate } from '../../shared/daily-plan';
 
 // One post a day for the daily challenge: the place where the day's cards and talk gather. The scheduler asks for it at
@@ -24,6 +25,7 @@ export async function postTodaysDaily(now = Date.now()): Promise<DailyPostResult
     const post = await reddit.submitCustomPost({ title: dailyTitle(date) });
     await redis.hSet(postsKey, { [date]: post.id });
     await redis.expire(postsKey, retentionSeconds);
+    await ensurePinned(post.id, date).catch(() => undefined); // the results thread opens with the post
     return { posted: true, date, postId: post.id };
   } catch (error) {
     console.error('daily post failed:', String(error));
