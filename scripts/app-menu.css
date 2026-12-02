@@ -401,3 +401,11 @@ html[data-app-menu="grid"] #stage-list button[data-boss][data-cleared] { --stage
 #app-daily-reward { margin: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; font-size: clamp(11px, 1.9cqw, 16px); }
 #app-daily-reward span { display: inline-flex; align-items: center; gap: 4px; }
 #app-daily-reward .app-menu-icon { width: 14px; height: 14px; }
+
+/* Holding a picture must not lift it off the page (iPhone's drag preview), and nothing here is for selecting. */
+html[data-portal="app"] img { -webkit-user-drag: none; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; pointer-events: none; }
+html[data-portal="app"] #app-customize-panel, html[data-portal="app"] #app-customize-panel * { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+#app-equipped-empty { margin: 0; align-self: center; text-align: center; font-size: 13px; opacity: .75; padding: 0 12px; }
+#app-equipped-empty[hidden] { display: none; }
+#app-equipped[data-category="background"] :is(#ac-preview, #app-equipped-name, #ac-rackets-wrap, #ac-colour-open),
+#app-equipped[data-category="sound"] :is(#ac-preview, #app-equipped-name, #ac-rackets-wrap, #ac-colour-open) { display: none !important; }

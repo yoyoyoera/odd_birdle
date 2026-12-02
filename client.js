@@ -2469,7 +2469,7 @@ function racketIcon(racket, size) {
     url = canvas.toDataURL();
     skinPictures.set(key, url);
   }
-  return `<img src="${url}" width="${size}" height="${size}" alt="" aria-hidden="true">`;
+  return `<img src="${url}" width="${size}" height="${size}" alt="" aria-hidden="true" draggable="false">`;
 }
 
 // The racket in hand, held up while one shuttle bounces on it: tok, tok, tok.
@@ -2691,6 +2691,16 @@ function showShopCategory(category) {
     button.setAttribute('aria-pressed', String(button.dataset.appShopCategory === category));
   }
   byId('app-shop-coins-open')?.setAttribute('aria-pressed', String(category === 'coins'));
+  // What you have on is of the kind you are looking at: rackets show the racket in hand and your rackets; the others will list
+  // theirs once there are some to own.
+  const kind = category === 'background' || category === 'sound' ? category : 'racket';
+  const equipped = byId('app-equipped');
+  if (equipped) equipped.dataset.category = kind;
+  const equippedNote = byId('app-equipped-empty');
+  if (equippedNote) {
+    equippedNote.hidden = kind === 'racket';
+    equippedNote.textContent = kind === 'background' ? 'The standard court is on. Backgrounds you buy will be listed here.' : 'The standard sounds are on. Sounds you buy will be listed here.';
+  }
   const coins = category === 'coins';
   for (const id of ['shop-when', 'shop-shelf', 'app-shop-actions', 'shop-message']) byId(id).hidden = !rackets;
   byId('app-shop-packs').hidden = !coins;
