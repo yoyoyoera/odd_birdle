@@ -246,46 +246,32 @@ function weatherAdorn(c, p, person, gaze) {
   const headY = y - 15 * s, r = 11 * s;
   const open = smooth((w.rain - 0.25) / 0.5);
   if (open > 0.02) {
-    // A raincoat: a hood round the face and a cape over the shoulders, in a bright slicker colour with a zip and a darker trim.
+    // A raincoat, no outlines: a hood round the face, and a long slicker down over the chest and belly in one colour, closed by a
+    // column of buttons that runs well down the front.
     const colour = coatColours[(person.row + person.hair * 2 + person.face) % coatColours.length];
-    const dark = 'rgba(30, 40, 50, 0.28)';
+    const shade = 'rgba(30, 40, 50, 0.4)';
     c.save();
     c.globalAlpha *= open;
-    c.lineJoin = 'round';
-    c.lineCap = 'round';
-    // cape: from the neck out over the shoulders and down the chest
     c.fillStyle = colour;
     c.beginPath();
     c.moveTo(x - 0.75 * r, headY + 0.75 * r);
-    c.quadraticCurveTo(x - 1.5 * r, headY + 1.0 * r, x - 1.65 * r, headY + 2.3 * r);
-    c.lineTo(x - 1.65 * r, headY + 3.6 * r);
-    c.lineTo(x + 1.65 * r, headY + 3.6 * r);
-    c.lineTo(x + 1.65 * r, headY + 2.3 * r);
+    c.quadraticCurveTo(x - 1.5 * r, headY + 1.0 * r, x - 1.7 * r, headY + 2.3 * r);
+    c.lineTo(x - 1.7 * r, headY + 9 * r);
+    c.lineTo(x + 1.7 * r, headY + 9 * r);
+    c.lineTo(x + 1.7 * r, headY + 2.3 * r);
     c.quadraticCurveTo(x + 1.5 * r, headY + 1.0 * r, x + 0.75 * r, headY + 0.75 * r);
     c.closePath();
     c.fill();
-    c.strokeStyle = dark;
-    c.lineWidth = 0.1 * r;
-    c.beginPath();
-    c.moveTo(x, headY + 1.2 * r);
-    c.lineTo(x, headY + 3.6 * r);
-    c.stroke();
     // hood: a ring round the face (outer shape minus the face opening)
-    c.fillStyle = colour;
     c.beginPath();
     c.ellipse(x, headY - 0.08 * r, 1.3 * r, 1.25 * r, 0, 0, TAU);
     c.ellipse(x, headY + 0.1 * r, 0.9 * r, 0.93 * r, 0, 0, TAU, true);
     c.fill('evenodd');
-    c.strokeStyle = dark;
-    c.lineWidth = 0.09 * r;
-    c.beginPath();
-    c.ellipse(x, headY + 0.1 * r, 0.9 * r, 0.93 * r, 0, 0, TAU);
-    c.stroke();
-    // a toggle on a string at each side of the chin
-    c.fillStyle = dark;
-    for (const d of [-1, 1]) {
+    // a darker inside to the hood's edge at the chin, and the buttons all the way down
+    c.fillStyle = shade;
+    for (let k = 0; k < 5; k++) {
       c.beginPath();
-      c.arc(x + d * 0.5 * r, headY + 1.15 * r, 0.1 * r, 0, TAU);
+      c.arc(x, headY + (1.45 + k * 0.85) * r, 0.14 * r, 0, TAU);
       c.fill();
     }
     c.restore();
@@ -320,7 +306,7 @@ function weatherAdorn(c, p, person, gaze) {
   }
 }
 
-const drawers = { weather: { scenery: weatherScenery, overlay: weatherOverlay, adorn: weatherAdorn } };
+const drawers = { weather: { scenery: weatherScenery, overlay: weatherOverlay, adorn: weatherAdorn, covers: p => weatherNow(p).rain > 0.35 } };
 
 export const backdropIds = Object.keys(drawers);
 
@@ -332,4 +318,9 @@ export function drawBackdrop(c, id, p, layer, extra, more) {
   draw(c, p, extra, more);
   c.restore();
   return true;
+}
+
+// True while a spectator is zipped into a coat that keeps their arms in (so the crowd keeps them down).
+export function backdropCovers(id, p) {
+  return !!drawers[id]?.covers?.(p);
 }

@@ -5,7 +5,7 @@ import {
   trampolineDent, threeTouchLimit, touchLimitReason, touchLimitFault, hittableBy } from './game.js';
 import { makeStands, drawStands, createBombCrowdMotion, standsBottom, standsWall, mix } from './stands.js';
 import { createCrowd } from './crowd.js';
-import { drawBackdrop, backdropIds } from './backgrounds.js';
+import { drawBackdrop, backdropIds, backdropCovers } from './backgrounds.js';
 import { drawCard, cardWidth, cardHeight } from './card.js';
 import { bombRallyRules, bonusUnlocked, hotPotatoRules, visibleStages } from './stages.js';
 import { drawHotShuttle } from './hot-flame.js';
@@ -1358,7 +1358,7 @@ function drawCourt(view) {
   // The light and weather over the whole screen are drawn on the full-screen layer (the strips beside the court too).
   if (backdrops) overlayFx.backdrops = backdrops;
   drawStands(ctx, standsFor(view), {
-    scenery: backdrops ? backdropScenery(backdrops) : undefined, adorn: backdrops ? backdropAdorn(backdrops) : undefined,
+    scenery: backdrops ? backdropScenery(backdrops) : undefined, adorn: backdrops ? backdropAdorn(backdrops) : undefined, covers: backdrops ? backdropCoverage(backdrops) : undefined,
     gaze: view.gaze, gazes: view.gazes, palette, cheer: crowdNow.cheer, now, mood: crowdNow.mood,
     boo: reduceMotion.matches ? undefined : crowdNow.boo,
     jolt: reduceMotion.matches ? 0 : shockJolt(view.shake), bombDuck: reduceMotion.matches ? undefined : bombDuck
@@ -1426,6 +1426,11 @@ const backdropScenery = sides => c => {
     drawBackdrop(c, facts.id, facts, 'scenery');
     c.restore();
   }
+};
+const backdropCoverage = sides => person => {
+  const here = person.x < center ? 'left' : 'right';
+  const facts = sides[here];
+  return !!facts && person.team === (sides.fans === 'half' ? here : sides.fans) && backdropCovers(facts.id, facts);
 };
 // Only the people cheering for the player whose background it is wear what the weather calls for.
 const backdropAdorn = sides => (c, person, gaze) => {

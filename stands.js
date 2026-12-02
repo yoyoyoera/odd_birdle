@@ -300,7 +300,7 @@ function spectatorsForBoo(stands, boo) {
   return selected;
 }
 
-export function drawStands(ctx, stands, { gaze, gazes, palette, cheer, boo, now = 0, jolt = 0, mood = noMood, bombDuck, scenery, adorn }) {
+export function drawStands(ctx, stands, { gaze, gazes, palette, cheer, boo, now = 0, jolt = 0, mood = noMood, bombDuck, scenery, adorn, covers }) {
   let tones = toneCache.get(palette);
   if (!tones) toneCache.set(palette, tones = tonesFor(palette));
   const { effect, effectAge, wind, standing, surprise, clock, tension = 0, wave } = mood;
@@ -364,7 +364,11 @@ export function drawStands(ctx, stands, { gaze, gazes, palette, cheer, boo, now 
       ctx.translate(p.x + dx, y + 40 * s + dy);
       ctx.rotate(tilt);
       ctx.translate(-p.x, -(y + 40 * s));
-      drawPerson(ctx, p, tones, {
+      // Someone zipped into a raincoat keeps their arms in: they only move up and down (jumping, ducking, drooping).
+      const armsIn = covers?.(p);
+      drawPerson(ctx, p, tones, armsIn ? {
+        raise: 0, boo: 0, droop, clock, lean, gaze: look, duck: 0, clap: 0, hold: 0
+      } : {
         raise, boo: protest, droop, clock, lean, gaze: look, duck, clap, hold
       });
       adorn?.(ctx, p, look);
