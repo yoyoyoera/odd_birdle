@@ -393,6 +393,7 @@ html[data-app-menu="grid"] #stage-list button[data-boss][data-cleared] { --stage
 #app-shop-coins-open[aria-pressed="true"] { background: var(--app-menu-strong); color: var(--court); }
 #app-shop-coins-open .app-menu-icon { width: 18px; height: 18px; }
 #app-shop-coin-group #shop-coins { cursor: pointer; }
+#stage-list .stage-top .stage-check { margin-right: auto; text-align: left; padding-left: 6px; }
 .stage-coins { display: inline-flex; align-items: center; gap: 3px; font-size: max(11px, 1.5cqw); line-height: 1; opacity: .85; }
 .stage-coins .app-menu-icon { width: 13px; height: 13px; }
 #stage-list button[data-cleared] .stage-coins { opacity: .4; }

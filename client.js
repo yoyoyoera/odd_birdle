@@ -2133,7 +2133,7 @@ function renderStages(cleared, online) {
       pay.className = 'stage-coins';
       pay.innerHTML = appIcon('coins') + (challenge.boss ? rewards.bossStage : rewards.stage);
       pay.setAttribute('aria-label', `${challenge.boss ? rewards.bossStage : rewards.stage} coins for the first clear`);
-      top.insertBefore(pay, check);
+      top.append(pay);
     }
     if (cleared.includes(challenge.id)) button.dataset.cleared = '';
     if (challenge.boss) {
