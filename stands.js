@@ -300,7 +300,7 @@ function spectatorsForBoo(stands, boo) {
   return selected;
 }
 
-export function drawStands(ctx, stands, { gaze, gazes, palette, cheer: cheerNow, boo, now = 0, jolt = 0, mood = noMood, bombDuck, scenery, adorn, covers, skip, rowExtra, armUp }) {
+export function drawStands(ctx, stands, { gaze, gazes, palette, cheer: cheerNow, boo, now = 0, jolt = 0, mood = noMood, bombDuck, scenery, adorn, covers, skip, rowExtra, armUp, trim }) {
   let tones = toneCache.get(palette);
   if (!tones) toneCache.set(palette, tones = tonesFor(palette));
   const { effect, effectAge, wind, standing, surprise, clock, tension = 0, wave } = mood;
@@ -385,12 +385,14 @@ export function drawStands(ctx, stands, { gaze, gazes, palette, cheer: cheerNow,
     ctx.fillRect(30, top, 840, row < 3 ? 30 : 24);
     ctx.fillStyle = tones.edge;
     ctx.fillRect(30, top, 840, 3);
+    trim?.(ctx, 'step', top, row < 3 ? 30 : 24);   // a background may dress the steps
   });
   ctx.fillStyle = tones.rail;
   ctx.fillRect(24, 0, 8, standsBottom);
   ctx.fillRect(868, 0, 8, standsBottom);
   ctx.fillStyle = tones.board;
   ctx.fillRect(0, 152, 900, 26);
+  trim?.(ctx, 'frame');   // ... and the rails and the board
   if (effect === 'freeze') {
     ctx.globalAlpha = 0.3 * blend;
     ctx.fillStyle = tones.cold;

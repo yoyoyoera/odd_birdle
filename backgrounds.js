@@ -429,13 +429,13 @@ function vaultBackWall(c, p) {
   const top = 178, depth = 150, bands = 6;
   for (let k = 0; k < bands; k++) {
     const y = top + k * depth / bands;
-    const a = 0.2 * (1 - k / bands) * (0.7 + 0.3 * m.glow);
+    const a = 0.42 * (1 - k / bands * 0.6) * (0.75 + 0.25 * m.glow);
     c.save();
     c.beginPath(); c.rect(x0, y, x1 - x0, depth / bands + 0.5); c.clip();
-    c.fillStyle = `rgba(150, 120, 60, ${0.06 * (1 - k / bands)})`;
+    c.fillStyle = `rgba(170, 130, 50, ${0.13 * (1 - k / bands)})`;
     c.fillRect(x0, y, x1 - x0, depth / bands + 0.5);
     c.strokeStyle = `rgba(190, 150, 60, ${a})`;
-    c.lineWidth = 1.1;
+    c.lineWidth = 1.6;
     c.beginPath();
     for (let x = x0 - 160; x < x1; x += 40) {
       c.moveTo(x, top); c.lineTo(x + depth, top + depth);
@@ -536,19 +536,16 @@ function vaultAdorn(c, p, person, gaze, tones) {
   // up and a little outward, with a round hand); the person's own arm on that side is left out so they never have three
   const side = cashSide(person);
   if (side) {
-    // the arm is bent: the upper arm hangs out and down from the shoulder, the forearm comes back up, and the cash is held at neck height
+    // the cheering arm, straight (a round-ended pill from the shoulder), lowered so the hand holding the cash is at neck height
     const w = 18 * s;
     const bob = p.reduced ? 0 : Math.sin(t * 2.2 + person.x) * 0.8 * s;
     const fromX = x + side * w * 0.7, fromY = y + 8 * s;
-    const elbowX = x + side * 25 * s, elbowY = y + 16 * s;
-    const toX = x + side * 22 * s, toY = y - 1 * s + bob;
+    const toX = x + side * 27 * s, toY = y + 0 * s + bob;
     c.lineCap = 'round';
-    c.lineJoin = 'round';
     c.strokeStyle = tones?.torso ?? '#a89f90';
-    c.lineWidth = 6.5 * s;
+    c.lineWidth = 7 * s;
     c.beginPath();
     c.moveTo(fromX, fromY);
-    c.lineTo(elbowX, elbowY);
     c.lineTo(toX, toY);
     c.stroke();
     for (let k = -1; k <= 1; k++) {
@@ -570,7 +567,69 @@ function vaultAdorn(c, p, person, gaze, tones) {
   void m;
 }
 
-const drawers = { vault: { overlay: vaultOverlay, adorn: vaultAdorn }, weather: { scenery: weatherScenery, overlay: weatherOverlay, adorn: weatherAdorn, covers: p => (ageOf(p, weatherNow(p) && p.state.coatAt) < 1.8 ? 2 : p.state.w.rain > 0.35 ? 1 : 0) } };
+// The stands in gold and diamonds: gold steps, rails and board with glints, and little diamonds set along the board.
+function vaultTrim(c, p) {
+  const { kind, top, h } = p.trim;
+  const t = p.reduced ? 0 : p.t;
+  const star = (x, y, r, a) => {
+    c.globalAlpha = a;
+    c.fillStyle = '#fffbe0';
+    c.beginPath();
+    c.moveTo(x, y - r * 2); c.lineTo(x + r * 0.45, y - r * 0.45); c.lineTo(x + r * 2, y); c.lineTo(x + r * 0.45, y + r * 0.45);
+    c.lineTo(x, y + r * 2); c.lineTo(x - r * 0.45, y + r * 0.45); c.lineTo(x - r * 2, y); c.lineTo(x - r * 0.45, y - r * 0.45);
+    c.closePath();
+    c.fill();
+    c.globalAlpha = 1;
+  };
+  if (kind === 'step') {
+    c.fillStyle = 'rgba(214, 170, 60, 0.28)';
+    c.fillRect(30, top, 840, h);
+    const g = c.createLinearGradient(0, top, 0, top + 4);
+    g.addColorStop(0, '#fff1b0'); g.addColorStop(0.35, '#e9c04e'); g.addColorStop(1, '#b98a24');
+    c.fillStyle = g;
+    c.fillRect(30, top, 840, 4);
+    for (let i = 0; i < 6; i++) {
+      const gx = 60 + ((i * 0.618 + top * 0.013) % 1) * 780;
+      const tw = Math.max(0, Math.sin(t * 1.3 + i * 2.3 + top));
+      if (tw > 0.3) star(gx, top + 1.5, 1.2 + tw * 1.6, 0.9 * tw);
+    }
+    return;
+  }
+  // rails
+  for (const rx of [24, 868]) {
+    const g = c.createLinearGradient(rx, 0, rx + 8, 0);
+    g.addColorStop(0, '#b98a24'); g.addColorStop(0.35, '#fbe9a6'); g.addColorStop(0.7, '#e2b840'); g.addColorStop(1, '#a87c1e');
+    c.fillStyle = g;
+    c.fillRect(rx, 0, 8, 178);
+    for (let y = 14; y < 160; y += 38) {
+      c.fillStyle = '#dff4f6';
+      c.beginPath(); c.moveTo(rx + 4, y - 4); c.lineTo(rx + 7, y); c.lineTo(rx + 4, y + 4); c.lineTo(rx + 1, y); c.closePath(); c.fill();
+    }
+  }
+  // the board: a gold band with a row of diamonds
+  const g = c.createLinearGradient(0, 152, 0, 178);
+  g.addColorStop(0, '#f6dd8a'); g.addColorStop(0.25, '#e2b840'); g.addColorStop(0.7, '#c99a2c'); g.addColorStop(1, '#a87c1e');
+  c.globalAlpha = 0.92;
+  c.fillStyle = g;
+  c.fillRect(0, 152, 900, 26);
+  c.globalAlpha = 1;
+  c.fillStyle = '#fff3c0';
+  c.fillRect(0, 152, 900, 2);
+  for (let x = 30; x < 900; x += 60) {
+    c.fillStyle = '#e8f8fa';
+    c.beginPath(); c.moveTo(x, 158); c.lineTo(x + 8, 165); c.lineTo(x, 174); c.lineTo(x - 8, 165); c.closePath(); c.fill();
+    c.strokeStyle = '#7fb1bd'; c.lineWidth = 1;
+    c.stroke();
+    c.fillStyle = '#ffffff';
+    c.beginPath(); c.moveTo(x, 158); c.lineTo(x + 3, 165); c.lineTo(x, 166); c.lineTo(x - 3, 165); c.closePath(); c.fill();
+  }
+  for (let i = 0; i < 7; i++) {
+    const tw = Math.max(0, Math.sin(t * 1.1 + i * 2.7));
+    if (tw > 0.35) star(20 + ((i * 0.7548) % 1) * 860, 154 + (i % 3) * 8, 1.6 + tw * 2.2, 0.95 * tw);
+  }
+}
+
+const drawers = { vault: { overlay: vaultOverlay, adorn: vaultAdorn, trim: vaultTrim }, weather: { scenery: weatherScenery, overlay: weatherOverlay, adorn: weatherAdorn, covers: p => (ageOf(p, weatherNow(p) && p.state.coatAt) < 1.8 ? 2 : p.state.w.rain > 0.35 ? 1 : 0) } };
 
 export const backdropIds = Object.keys(drawers);
 

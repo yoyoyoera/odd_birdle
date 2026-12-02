@@ -532,17 +532,7 @@ function paintAppProps(bounds, scale) {
   const fit = Math.min(scale * 0.8, (strip - 14) / 74);
   const chairX = 8 + 27 * fit, chairBase = Math.round(floorTop + 24 * scale);
   const bagX = Math.min(strip - 8 - 28 * fit, chairX + 27 * fit + 4 + 26 * fit), bagBase = Math.round(floorTop + 44 * scale);
-  const gold = `
-    <g transform="translate(${chairX} ${chairBase}) scale(${fit})" fill="#e6bc44" stroke="#b98a24" stroke-width="1.6" stroke-linejoin="round">
-      <rect x="-23" y="-110" width="5" height="110"/><rect x="18" y="-110" width="5" height="110"/>
-      <rect x="-27" y="-118" width="54" height="8"/><rect x="-23" y="-152" width="5" height="34"/><rect x="-23" y="-152" width="30" height="5"/>
-      <rect x="-18" y="-60" width="36" height="4" fill="#f3d97a"/><rect x="-18" y="-84" width="36" height="4" fill="#f3d97a"/><rect x="-18" y="-36" width="36" height="4" fill="#f3d97a"/>
-      <rect x="-19" y="-127" width="38" height="9" rx="4" fill="#f3d97a"/>
-      <path d="M0 -150 L8 -142 L0 -132 L-8 -142 Z" fill="#dff4f6" stroke="#8fb9c4" stroke-width="1.2"/>
-      <path d="M-22 -2 L-22 -108 M22 -2 L22 -108" stroke="#fbe9a6" stroke-width="1.4" fill="none"/>
-      <path d="M22 -170 l2.5 6 6 2.5 -6 2.5 -2.5 6 -2.5 -6 -6 -2.5 6 -2.5Z M-12 -100 l1.8 4 4 1.8 -4 1.8 -1.8 4 -1.8 -4 -4 -1.8 4 -1.8Z" fill="#fff6c8" stroke="none"/>
-    </g>`;
-  const markup = strip < 46 ? '' : propsGold ? gold : `
+  const markup = strip < 46 || propsGold ? '' : `
     <g transform="translate(${chairX} ${chairBase}) scale(${fit})" fill="${wood}">
       <rect x="-23" y="-110" width="5" height="110"/><rect x="18" y="-110" width="5" height="110"/>
       <rect x="-27" y="-118" width="54" height="8"/><rect x="-23" y="-152" width="5" height="34"/><rect x="-23" y="-152" width="30" height="5"/>
@@ -1417,7 +1407,7 @@ function drawCourt(view) {
   if (backdrops) overlayFx.backdrops = backdrops;
   drawStands(ctx, standsFor(view), {
     scenery: backdrops ? backdropScenery(backdrops) : undefined, adorn: backdrops ? backdropAdorn(backdrops) : undefined, covers: backdrops ? backdropCoverage(backdrops) : undefined,
-    skip: backdrops ? backdropSkip(backdrops) : undefined, armUp: backdrops ? backdropArmUp(backdrops) : undefined, rowExtra: backdrops ? backdropRow(backdrops) : undefined,
+    skip: backdrops ? backdropSkip(backdrops) : undefined, armUp: backdrops ? backdropArmUp(backdrops) : undefined, rowExtra: backdrops ? backdropRow(backdrops) : undefined, trim: backdrops ? backdropTrim(backdrops) : undefined,
     gaze: view.gaze, gazes: view.gazes, palette, cheer: crowdNow.cheer, now, mood: crowdNow.mood,
     boo: reduceMotion.matches ? undefined : crowdNow.boo,
     jolt: reduceMotion.matches ? 0 : shockJolt(view.shake), bombDuck: reduceMotion.matches ? undefined : bombDuck
@@ -1511,6 +1501,16 @@ const backdropRow = sides => (c, row) => {
   for (const [name, [from, to]] of halves) {
     const facts = sides[name];
     if (facts && backdropHasFrontRow(facts.id)) drawBackdrop(c, facts.id, { ...facts, span: [from, to] }, 'row');
+  }
+};
+const backdropTrim = sides => (c, kind, top, h) => {
+  for (const [name, [from, to]] of halves) {
+    const facts = sides[name];
+    if (!facts) continue;
+    c.save();
+    c.beginPath(); c.rect(from, 0, to - from, 180); c.clip();
+    drawBackdrop(c, facts.id, { ...facts, trim: { kind, top, h } }, 'trim');
+    c.restore();
   }
 };
 const backdropArmUp = sides => person => {
@@ -2771,7 +2771,8 @@ function drawBackdropScene(context, id, { x, y, w, h, scale, t, lead, state }) {
     adorn: facts ? (c, person, gaze, tones) => person.team === 'left' && drawBackdrop(c, id, facts, 'adorn', person, gaze, tones) : undefined,
     armUp: facts ? person => (person.team === 'left' ? backdropArm(id, person) : 0) : undefined,
     skip: facts && backdropHasFrontRow(id) ? person => person.row === 3 : undefined,
-    rowExtra: facts && backdropHasFrontRow(id) ? (c, row) => { if (row === 3) drawBackdrop(c, id, { ...facts, span: [0, 900] }, 'row'); } : undefined
+    rowExtra: facts && backdropHasFrontRow(id) ? (c, row) => { if (row === 3) drawBackdrop(c, id, { ...facts, span: [0, 900] }, 'row'); } : undefined,
+    trim: facts ? (c, kind, top, h) => drawBackdrop(c, id, { ...facts, trim: { kind, top, h } }, 'trim') : undefined
   });
   if (facts) drawBackdrop(context, id, { ...facts, span: [0, 900] }, 'front');
   if (facts) drawBackdrop(context, id, { ...facts, half: 0, area: { x0: 0, y0: 0, x1: 900, y1: standsBottom + 40 } }, 'overlay');
