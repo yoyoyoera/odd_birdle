@@ -17,7 +17,7 @@ const windows = [0, 1, 2, 3, 4, 5].map(k => ({ x: 46 + k * 130, w: 124 }));
 // --- Weather: sun while you lead, cloud when it is level, rain when you are behind --------------------------------------
 // It lives on the owner's half of the court (`half` 0 is the left one, 1 the right) and reads the score from that player's side, so
 // two players with weather see their own sky each. The things that happen: a point for you bursts the sun open; a point against
-// you cracks lightning; going from rain back to sun lifts a rainbow; the spectators open umbrellas in the rain and put on
+// you cracks lightning; going from rain back to sun lifts a rainbow; the spectators put on raincoats in the rain and put on
 // sunglasses in the sun; behind by a lot, the rain turns into a storm.
 const smooth = u => { const x = clamp(u, 0, 1); return x * x * (3 - 2 * x); };
 
@@ -237,70 +237,57 @@ function weatherOverlay(c, p) {
   c.restore();
 }
 
-// What the spectators wear: umbrellas in the rain, sunglasses in the sun. `person` is where one sits (x, y, s as in stands.js) and
+// What the spectators wear: raincoats in the rain, sunglasses in the sun. `person` is where one sits (x, y, s as in stands.js) and
 // `gaze` where they are looking (the shuttle), so the sunglasses follow their eyes.
-const umbrellaColours = ['#c0675a', '#5f86ad', '#d0a640', '#6f9b78', '#8a6fb0'];
+const coatColours = ['#e3b93e', '#dd8a45', '#5a8fc0', '#62a57e', '#cc6a5e'];
 function weatherAdorn(c, p, person, gaze) {
   const w = weatherNow(p);
   const { x, y, s } = person;
   const headY = y - 15 * s, r = 11 * s;
   const open = smooth((w.rain - 0.25) / 0.5);
   if (open > 0.02) {
-    // An umbrella drawn like the artwork: a big dome with ribs and a scalloped rim whose five points end in little balls, a straight
-    // pole sticking out over the top, and a round hand holding the pole low down beside the head. Sizes are in head radii (r).
-    const side = person.x < 450 ? 1 : -1;
-    const sway = Math.sin(p.t * 1.3 + person.x * 0.07) * 0.05 * r * (p.reduced ? 0 : 1);
-    const px = x + side * 1.12 * r + sway;
-    const handY = headY + 1.7 * r;
-    const grow = open;   // opens up from the hand
-    const at = yy => handY + (yy - handY) * grow;
-    const rim = at(headY - 1.03 * r), apex = at(headY - 2.93 * r), half = 2.1 * r * grow;
-    const colour = umbrellaColours[(person.row + person.hair * 2 + person.face) % umbrellaColours.length];
+    // A raincoat: a hood round the face and a cape over the shoulders, in a bright slicker colour with a zip and a darker trim.
+    const colour = coatColours[(person.row + person.hair * 2 + person.face) % coatColours.length];
+    const dark = 'rgba(30, 40, 50, 0.28)';
     c.save();
-    c.lineCap = 'round';
+    c.globalAlpha *= open;
     c.lineJoin = 'round';
-    c.globalAlpha *= Math.min(1, open * 1.5);
-    // pole, from just above the dome down to the hand
-    c.strokeStyle = '#34495a';
-    c.lineWidth = 0.18 * r;
-    c.beginPath();
-    c.moveTo(px, apex - 0.25 * r * grow);
-    c.lineTo(px, handY);
-    c.stroke();
-    // dome
+    c.lineCap = 'round';
+    // cape: from the neck out over the shoulders and down the chest
     c.fillStyle = colour;
     c.beginPath();
-    c.moveTo(px - half, rim);
-    c.bezierCurveTo(px - half, apex + (rim - apex) * 0.1, px - half * 0.5, apex, px, apex);
-    c.bezierCurveTo(px + half * 0.5, apex, px + half, apex + (rim - apex) * 0.1, px + half, rim);
-    // scalloped rim: four arches between the five tips
-    for (let k = 4; k > 0; k--) {
-      const x1 = px - half + half * 2 * (k - 1) / 4, x0 = px - half + half * 2 * k / 4;
-      c.quadraticCurveTo((x0 + x1) / 2, rim - 0.6 * r * grow, x1, rim);
-    }
+    c.moveTo(x - 0.75 * r, headY + 0.75 * r);
+    c.quadraticCurveTo(x - 1.5 * r, headY + 1.0 * r, x - 1.65 * r, headY + 2.3 * r);
+    c.lineTo(x - 1.65 * r, headY + 3.6 * r);
+    c.lineTo(x + 1.65 * r, headY + 3.6 * r);
+    c.lineTo(x + 1.65 * r, headY + 2.3 * r);
+    c.quadraticCurveTo(x + 1.5 * r, headY + 1.0 * r, x + 0.75 * r, headY + 0.75 * r);
     c.closePath();
     c.fill();
-    // ribs from the top to the middle three tips
-    c.strokeStyle = 'rgba(255, 255, 255, 0.35)';
-    c.lineWidth = 0.07 * r;
+    c.strokeStyle = dark;
+    c.lineWidth = 0.1 * r;
     c.beginPath();
-    for (const k of [-0.5, 0, 0.5]) {
-      c.moveTo(px, apex);
-      c.quadraticCurveTo(px + k * half * 1.15, apex + (rim - apex) * 0.45, px + k * half, rim);
-    }
+    c.moveTo(x, headY + 1.2 * r);
+    c.lineTo(x, headY + 3.6 * r);
     c.stroke();
-    // a little ball at each of the five tips
-    c.fillStyle = 'rgba(40, 50, 60, 0.55)';
-    for (let k = 0; k < 5; k++) {
+    // hood: a ring round the face (outer shape minus the face opening)
+    c.fillStyle = colour;
+    c.beginPath();
+    c.ellipse(x, headY - 0.08 * r, 1.3 * r, 1.25 * r, 0, 0, TAU);
+    c.ellipse(x, headY + 0.1 * r, 0.9 * r, 0.93 * r, 0, 0, TAU, true);
+    c.fill('evenodd');
+    c.strokeStyle = dark;
+    c.lineWidth = 0.09 * r;
+    c.beginPath();
+    c.ellipse(x, headY + 0.1 * r, 0.9 * r, 0.93 * r, 0, 0, TAU);
+    c.stroke();
+    // a toggle on a string at each side of the chin
+    c.fillStyle = dark;
+    for (const d of [-1, 1]) {
       c.beginPath();
-      c.arc(px - half + half * k / 2, rim, 0.15 * r * grow, 0, TAU);
+      c.arc(x + d * 0.5 * r, headY + 1.15 * r, 0.1 * r, 0, TAU);
       c.fill();
     }
-    // the hand
-    c.fillStyle = '#d9cdbd';
-    c.beginPath();
-    c.arc(px, handY, 0.28 * r * grow, 0, TAU);
-    c.fill();
     c.restore();
   }
   const shades = smooth((w.sun - 0.55) / 0.3);

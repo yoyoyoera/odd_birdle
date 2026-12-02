@@ -68,7 +68,7 @@ test('a point for you and a point against you are noticed once each, and a comeb
   assert.equal(state.rainbowAt, t, 'sun after rain');
 });
 
-test('each half keeps its own weather, and the crowd opens umbrellas only in rain', () => {
+test('each half keeps its own weather, and the crowd puts on raincoats only in rain', () => {
   const left = {}, right = {};
   for (let i = 0; i < 60; i++) {
     drawBackdrop(fakeContext(), 'weather', facts({ state: left, lead: 2, t: i * 0.05, half: 0 }), 'overlay');
@@ -80,5 +80,5 @@ test('each half keeps its own weather, and the crowd opens umbrellas only in rai
   drawBackdrop(dry, 'weather', facts({ state: left, lead: 2, t: 3.1 }), 'adorn', person);
   drawBackdrop(wet, 'weather', facts({ state: right, lead: -2, t: 3.1 }), 'adorn', person);
   assert.ok(dry.calls.some(call => call[0] === 'fillRect'), 'sunglasses in the sun');
-  assert.ok(wet.calls.some(call => call[0] === 'arc'), 'an umbrella in the rain');
+  assert.ok(wet.calls.some(call => call[0] === 'arc'), 'a raincoat in the rain');
 });
