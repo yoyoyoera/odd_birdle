@@ -5,9 +5,10 @@ import { verifyAppleJws, appAccountToken } from './apple-store.js';
 import { consumePurchase, getPurchase, playConfigured } from './google-play.js';
 import { grant, walletOf } from './wallet.js';
 import { sha256Hex } from './util.js';
+import { coinPackList } from '../../coin-packs.js';
 
 // Product ids are the same in both stores. The prices live in the stores; only the coins are decided here.
-export const coinPacks = { oddbirdle_coins_150: 150, oddbirdle_coins_400: 400, oddbirdle_coins_1000: 1000 };
+export const coinPacks = Object.fromEntries(coinPackList.map(pack => [pack.id, pack.coins]));
 
 const refuse = (reason, status) => ({ ok: false, reason, status });
 

@@ -31,11 +31,13 @@ import { createDuoTouch } from './duo-touch.js';
 import { createAccount } from './app-account.js';
 import { createErrorReporter, placeOf } from './app-errors.js';
 import { createCloset } from './app-closet.js';
+import { createCoinStore } from './app-coins.js';
 import { catalog, outlineOf, racketById, shelfFor } from './rackets.js';
 // The phone app tells the server when something breaks (set up with the app shell below; empty elsewhere).
 var reportAppError = () => false;
 // The phone app's rackets (the shop): which one is in hand (created with the app's storage; empty in builds without the shop).
 var closet;
+var coinStore;
 // The stage list and its saved clears: in the Reddit app always, in the phone app when it is built with `stages`.
 const stagesOn = portal === 'reddit' || (portal === 'app' && features.stages);
 import { landscapeOnly, touchLayout } from './touch-layout.js';
@@ -2482,10 +2484,45 @@ function showShopCategory(category) {
   for (const button of byId('app-shop-categories').querySelectorAll('[data-app-shop-category]')) {
     button.setAttribute('aria-pressed', String(button.dataset.appShopCategory === category));
   }
+  const coins = category === 'coins';
   for (const id of ['shop-when', 'shop-shelf', 'app-shop-actions', 'shop-message']) byId(id).hidden = !rackets;
+  byId('app-shop-packs').hidden = !coins;
+  byId('app-shop-pack-message').hidden = !coins;
   const empty = byId('app-shop-empty');
-  empty.hidden = rackets;
-  empty.textContent = rackets ? '' : category === 'background' ? 'No backgrounds available.' : 'No sounds available.';
+  empty.hidden = rackets || coins;
+  empty.textContent = rackets || coins ? '' : category === 'background' ? 'No backgrounds available.' : 'No sounds available.';
+  if (coins) renderPacks();
+}
+
+const packFailure = { login: 'Sign in to buy coins.', offline: 'No connection. Try again.', pending: 'Waiting for approval. The coins arrive when it is approved.', cancelled: '', failed: 'The purchase did not go through.', unavailable: 'Coins are not available on this device.' };
+let packPrices = {};
+
+async function renderPacks() {
+  const box = byId('app-shop-packs');
+  const message = byId('app-shop-pack-message');
+  if (!coinStore?.available) { box.replaceChildren(); message.textContent = packFailure.unavailable; return; }
+  if (!closet.signedIn) message.textContent = packFailure.login;
+  box.replaceChildren(...coinStore.packs.map(pack => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.disabled = !closet.signedIn;
+    const amount = document.createElement('span');
+    amount.innerHTML = appIcon('coins');
+    amount.append(' +' + pack.coins);
+    const price = document.createElement('small');
+    price.textContent = packPrices[pack.id] ?? '';
+    button.append(amount, price);
+    button.addEventListener('click', async () => {
+      for (const other of box.querySelectorAll('button')) other.disabled = true;
+      message.textContent = 'Waiting for the store…';
+      const result = await coinStore.buy(pack.id);
+      message.textContent = result.ok ? (result.earned > 0 ? `+${result.earned} coins added.` : 'Already added.') : packFailure[result.reason] ?? packFailure.failed;
+      shopAmount(byId('shop-coins'), closet.coins);
+      renderPacks().then(() => { if (result.ok) message.textContent = `+${result.earned} coins added.`; });
+    });
+    return button;
+  }));
+  if (!Object.keys(packPrices).length) coinStore.prices().then(found => { if (Object.keys(found).length) { packPrices = found; if (appShopCategory === 'coins') renderPacks(); } });
 }
 
 function shopAmount(element, amount) {
@@ -2575,6 +2612,7 @@ async function syncCloset() {
   if (!closet || !appAccount) return;
   const profile = (await appAccount.me()) ?? appAccount.profile;
   await closet.sync(profile);
+  coinStore?.recover().then(earned => { if (earned > 0 && mode === 'shop') renderShop(); });
 }
 
 function openShop() {
@@ -2681,6 +2719,13 @@ function initAppShop(storage) {
   byId('ac-shop').addEventListener('click', openShop);
   byId('shop-account').addEventListener('click', openAccount);
   byId('shop-buy').addEventListener('click', buySelected);
+  const platform = window.Capacitor?.getPlatform?.() ?? 'web';
+  coinStore = createCoinStore({
+    plugin: window.Capacitor?.registerPlugin?.('CoinStore'), platform, closet,
+    account: { me: () => appAccount.me(), get profile() { return appAccount.profile; }, redeem: proof => appAccount.redeem(proof) },
+    onPaid: () => { if (mode === 'shop') renderShop(); }
+  });
+  coinStore.listen();
 }
 
 function mountAppMenu() {

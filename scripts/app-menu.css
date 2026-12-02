@@ -209,9 +209,14 @@ html[data-app-menu="grid"] #app-daily-rankings #teaser-board li {
 #app-customize-columns { grid-template-columns: minmax(0, 1.85fr) minmax(0, 1fr); }
 #app-custom-shop, #app-equipped { display: flex; flex-direction: column; gap: 8px; }
 #app-custom-shop header { display: flex; justify-content: space-between; align-items: center; }
-#app-shop-categories { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+#app-shop-categories { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
 #app-shop-categories button { min-height: 34px; padding: 0 2px; font-size: clamp(9px, 1.6cqw, 15px); }
 #app-shop-categories button[aria-pressed="true"] { background: var(--app-menu-strong); color: var(--court); }
+#app-shop-packs { flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; align-content: center; }
+#app-shop-packs[hidden], #app-shop-pack-message[hidden] { display: none; }
+#app-shop-packs button { display: grid; place-content: center; gap: 4px; min-height: 64px; padding: 6px; font-size: clamp(11px, 1.9cqw, 17px); }
+#app-shop-packs button small { font-size: .8em; opacity: .75; }
+#app-shop-pack-message { margin: 0; text-align: center; font-size: 13px; min-height: 1.2em; }
 #app-shop-empty { flex: 1; display: grid; place-content: center; margin: 0; text-align: center; font-size: 14px; opacity: .75; }
 html[data-app-menu="grid"] #app-custom-shop #shop-coins { padding: 0; font-size: 15px; background: none; line-height: 1.1; white-space: nowrap; }
 html[data-app-menu="grid"] #app-custom-shop #shop-when { margin: 0; opacity: .7; }

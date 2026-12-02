@@ -96,6 +96,8 @@ export function createAccount({ base, storage, request = (...args) => fetch(...a
     wallet: async () => (await asPlayer('GET', '/wallet')).body,
     buy: async id => (await asPlayer('POST', '/shop/buy', { body: { id } })).body,
     equip: async id => (await asPlayer('PUT', '/wallet/equip', { body: { id } })).body,
+    // A coin pack bought in the store: the proof goes to the server, which checks it with Apple or Google and pays the coins.
+    redeem: async proof => (await asPlayer('POST', '/shop/iap', { body: proof })).body,
     claimStage: async stage => (await asPlayer('POST', '/rewards/stage', { body: { stage } })).body,
     async report(date, rank) {
       return (await asPlayer('POST', '/report', { body: { date, rank } })).body;

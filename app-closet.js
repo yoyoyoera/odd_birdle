@@ -44,6 +44,8 @@ export function createCloset(storage, { account } = {}) {
       if (wallet?.ok) { apply(wallet); return true; }
       return false;
     },
+    // A wallet the server just sent (after a purchase), taken as it is.
+    accept(wallet) { if (signedIn && wallet?.ok) apply(wallet); },
     equip(id) {
       if (!load().owned.includes(id) || !racketById(id)) return false;
       state.equipped = id;

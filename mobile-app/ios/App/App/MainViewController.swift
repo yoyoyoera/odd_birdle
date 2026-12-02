@@ -49,6 +49,11 @@ class MainViewController: CAPBridgeViewController {
         print("Odd Birdle: page rendering is allowed above 60 fps.")
     }
 
+    /// The shop's coin packs (StoreKit 2): a plugin of our own, not one from npm.
+    override func capacitorDidLoad() {
+        bridge?.registerPluginInstance(CoinStorePlugin())
+    }
+
     override var supportedInterfaceOrientations: UIInterfaceOrientationMask { .landscape }
 
     override var preferredInterfaceOrientationForPresentation: UIInterfaceOrientation { .landscapeRight }
