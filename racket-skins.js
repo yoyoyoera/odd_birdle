@@ -82,8 +82,11 @@ function billiard(c, p) {
     c.fillStyle = '#2a3335';
     c.font = `800 ${(r * (n > 9 ? 0.68 : 0.88) * pop).toFixed(1)}px ${numberFont}`;
     c.textAlign = 'center';
-    c.textBaseline = 'middle';
-    c.fillText(String(n), x, y + r * 0.04);
+    c.textBaseline = 'alphabetic';
+    // Centre on the ink of the digits themselves (the font's own line box sits low).
+    const ink = c.measureText?.(String(n));
+    const rise = ink?.actualBoundingBoxAscent, drop = ink?.actualBoundingBoxDescent;
+    c.fillText(String(n), x, y + (Number.isFinite(rise) && Number.isFinite(drop) ? (rise - drop) / 2 : r * 0.3));
     c.restore();
   }
   // The shine.

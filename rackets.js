@@ -47,7 +47,7 @@ export function hslToHex({ h, s, l }) {
 // The same colour a step darker when it is light, lighter when it is dark: what to draw on top of a coloured racket.
 export function tone(hex, amount) {
   const { h, s, l } = hexToHsl(hex);
-  return hslToHex({ h, s: Math.max(s, 0.3), l: l > 0.55 ? l - amount : l + amount });
+  return hslToHex({ h, s: s < 0.06 ? s : Math.max(s, 0.3), l: l > 0.55 ? l - amount : l + amount });
 }
 // The same hue at another lightness.
 export const tint = (hex, l, scale = 1) => { const c = hexToHsl(hex); return hslToHex({ h: c.h, s: c.s * scale, l }); };
