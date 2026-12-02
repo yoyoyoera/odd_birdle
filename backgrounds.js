@@ -420,8 +420,42 @@ function vaultHoard(c, p) {
   c.restore();
 }
 
+// The back of the court under the stands: a tone-on-tone diamond lattice with thin gold lines and a gold rail, fading out downwards.
+function vaultBackWall(c, p) {
+  const m = moments(p);
+  const { x0, x1 } = p.area;
+  const top = 178, depth = 150, bands = 6;
+  for (let k = 0; k < bands; k++) {
+    const y = top + k * depth / bands;
+    const a = 0.2 * (1 - k / bands) * (0.7 + 0.3 * m.glow);
+    c.save();
+    c.beginPath(); c.rect(x0, y, x1 - x0, depth / bands + 0.5); c.clip();
+    c.fillStyle = `rgba(150, 120, 60, ${0.06 * (1 - k / bands)})`;
+    c.fillRect(x0, y, x1 - x0, depth / bands + 0.5);
+    c.strokeStyle = `rgba(190, 150, 60, ${a})`;
+    c.lineWidth = 1.1;
+    c.beginPath();
+    for (let x = x0 - 160; x < x1; x += 40) {
+      c.moveTo(x, top); c.lineTo(x + depth, top + depth);
+      c.moveTo(x + depth, top); c.lineTo(x, top + depth);
+    }
+    c.stroke();
+    c.fillStyle = `rgba(200, 160, 70, ${a * 1.6})`;
+    for (let x = Math.floor((x0 - 160) / 80) * 80; x < x1; x += 80) {
+      for (const dy of [0, 40, 80, 120]) { c.beginPath(); c.arc(x + 40 * ((dy / 40) % 2) + 40, top + dy, 2, 0, TAU); c.fill(); }
+    }
+    c.restore();
+  }
+  // the gold rail where the wall meets the stands' board
+  c.fillStyle = 'rgba(214, 174, 74, 0.55)';
+  c.fillRect(x0, top, x1 - x0, 3);
+  c.fillStyle = 'rgba(255, 244, 190, 0.35)';
+  c.fillRect(x0, top, x1 - x0, 1);
+}
+
 function vaultOverlay(c, p) {
   const m = moments(p);
+  vaultBackWall(c, p);
   if (p.edge) vaultHoard(c, p);
   const t = p.reduced ? 0 : p.t;
   const { x0, y0, x1, y1 } = p.area;
@@ -531,14 +565,21 @@ function vaultAdorn(c, p, person, gaze) {
       c.beginPath(); c.arc(x, drop + 2.6 * s, 1.4 * s, 0, TAU); c.stroke();
     }
   }
-  // some hold a fan of cash in one hand
+  // some hold a fan of cash up in one hand: a straight arm slanting out from the shoulder to the hand
   if (hashOf(person) % 3 === 0) {
     const side = person.x < 450 ? 1 : -1;
-    const hx = x + side * 1.7 * r, hy = headY + 1.4 * r;
+    const sx = x + side * 12 * s, sy = y + 4 * s;                   // shoulder
+    const hx = x + side * 25 * s, hy = y - 11 * s + Math.sin(t * 2.4 + person.x) * 0.8 * s;   // hand, up and out
+    c.strokeStyle = skinTone;
+    c.lineWidth = 3.6 * s;
+    c.beginPath();
+    c.moveTo(sx, sy);
+    c.lineTo(hx, hy);
+    c.stroke();
     for (let k = -1; k <= 1; k++) {
       c.save();
       c.translate(hx, hy);
-      c.rotate(k * 0.35 - side * 0.2 + Math.sin(t * 2 + k) * 0.04);
+      c.rotate(k * 0.4 + side * 0.15);
       c.fillStyle = '#6fa175';
       c.fillRect(-0.45 * r, -1.5 * r, 0.9 * r, 1.5 * r);
       c.fillStyle = '#a9cfa9';
@@ -547,7 +588,7 @@ function vaultAdorn(c, p, person, gaze) {
     }
     c.fillStyle = skinTone;
     c.beginPath();
-    c.arc(hx, hy, 0.26 * r, 0, TAU);
+    c.arc(hx, hy, 0.27 * r, 0, TAU);
     c.fill();
   }
   c.restore();
