@@ -73,7 +73,7 @@ const bodyBottom = 92;
 
 function drawPerson(ctx, p, tones, look) {
   const { x, y, s } = p;
-  const { raise, boo, droop, clock, lean, gaze, duck, clap = 0, hold = 0 } = look;
+  const { raise, boo, droop, clock, lean, gaze, duck, clap = 0, hold = 0, skipArm = 0 } = look;
   const headY = y - 15 * s, r = 11 * s, w = 18 * s;
   const torso = tones.torso[p.row][p.shade], face = tones.face[p.face], hair = tones.hair[p.hair];
   // The head and what sits on it turn together, around the neck.
@@ -95,7 +95,7 @@ function drawPerson(ctx, p, tones, look) {
     // Arms are pills: round at the ends and round at the elbow.
     ctx.lineJoin = 'round';
     ctx.fillStyle = face;
-    for (const d of protesting ? [x < 450 ? 1 : -1] : [-1, 1]) {
+    for (const d of (protesting ? [x < 450 ? 1 : -1] : [-1, 1]).filter(side => side !== skipArm)) {
       const fromX = x + d * w * 0.7, fromY = y + 8 * s;
       const toX = protesting ? fromX + d * (5 + 10 * boo) * s : fromX + d * Math.sin(swing) * 36 * s;
       const toY = protesting ? fromY + (17 - 23 * boo) * s : fromY + Math.cos(swing) * 36 * s;
@@ -180,7 +180,7 @@ function drawPerson(ctx, p, tones, look) {
     ctx.lineCap = 'round';
     // Arms are pills: round at the ends and round at the elbow.
     ctx.lineJoin = 'round';
-    for (const d of [-1, 1]) {
+    for (const d of [-1, 1].filter(side => side !== skipArm)) {
       const handX = x + d * (2.5 + 6 * open) * s, handY = y + (12 - 9 * clap) * s;
       ctx.beginPath();
       ctx.moveTo(x + d * 13 * s, y + 12 * s);
@@ -204,7 +204,7 @@ function drawPerson(ctx, p, tones, look) {
     ctx.lineCap = 'round';
     // Arms are pills: round at the ends and round at the elbow.
     ctx.lineJoin = 'round';
-    for (const side of [-1, 1]) {
+    for (const side of [-1, 1].filter(arm => arm !== skipArm)) {
       const elbowX = x + side * 17 * s;
       const handX = x + side * (17 - 7 * duck) * s;
       const handY = y + (8 - 26 * duck) * s;
@@ -300,7 +300,7 @@ function spectatorsForBoo(stands, boo) {
   return selected;
 }
 
-export function drawStands(ctx, stands, { gaze, gazes, palette, cheer: cheerNow, boo, now = 0, jolt = 0, mood = noMood, bombDuck, scenery, adorn, covers, skip, rowExtra }) {
+export function drawStands(ctx, stands, { gaze, gazes, palette, cheer: cheerNow, boo, now = 0, jolt = 0, mood = noMood, bombDuck, scenery, adorn, covers, skip, rowExtra, armUp }) {
   let tones = toneCache.get(palette);
   if (!tones) toneCache.set(palette, tones = tonesFor(palette));
   const { effect, effectAge, wind, standing, surprise, clock, tension = 0, wave } = mood;
@@ -369,12 +369,13 @@ export function drawStands(ctx, stands, { gaze, gazes, palette, cheer: cheerNow,
       ctx.translate(-p.x, -(y + 40 * s));
       // Someone zipped into a raincoat keeps their arms in: they only move up and down (jumping, ducking, drooping).
       const armsIn = coat > 0;
+      const skipArm = armUp?.(p) ?? 0;   // a raised arm drawn by a background replaces this one
       drawPerson(ctx, p, tones, armsIn ? {
         raise: 0, boo: 0, droop, clock, lean, gaze: look, duck: 0, clap: 0, hold: 0
       } : {
-        raise, boo: protest, droop, clock, lean, gaze: look, duck, clap, hold
+        raise, boo: protest, droop, clock, lean, gaze: look, duck, clap, hold, skipArm
       });
-      adorn?.(ctx, p, look);
+      adorn?.(ctx, p, look, { torso: tones.torso[p.row][p.shade], face: tones.face[p.face] });
       ctx.restore();
     }
     ctx.restore();

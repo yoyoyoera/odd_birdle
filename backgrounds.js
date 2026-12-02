@@ -329,6 +329,8 @@ function moments(p) {
 }
 const hashOf = person => Math.abs(Math.floor(person.x / 7) * 31 + person.row * 17 + person.hair * 5);
 const skinTone = '#dccbb6';
+// which side's arm a person holds cash up with (0: none): a third of the crowd, the arm nearer their own court edge
+const cashSide = person => (hashOf(person) % 3 === 0 ? (person.x < 450 ? 1 : -1) : 0);
 
 // --- Vault: a steel wall with a round vault door, fans in shades and gold chains, cash and coins raining on every point -----------
 // --- the hoard: flat treasure shelves on the player's own back edge, between the stands and the floor, running out to the screen's end ---
@@ -477,45 +479,10 @@ function vaultOverlay(c, p) {
     }
     c.globalAlpha = 1;
   }
-  const age = p.t - (m.popAt ?? -99);
-  if (age < 3.2 && !p.reduced) {
-    const fade = 1 - smooth((age - 2.5) / 0.7);
-    for (let i = 0; i < 46; i++) {
-      const delay = (i % 10) * 0.08, a = age - delay;
-      if (a < 0) continue;
-      const px = x0 + ((i * 0.6180339) % 1) * spanX + Math.sin(a * 2.2 + i) * 26;
-      const cash = i % 3 !== 0;
-      const py = y0 - 20 + a * (cash ? 150 + (i % 4) * 25 : 230 + (i % 5) * 30);
-      if (py > y1 + 10) continue;
-      c.save();
-      c.translate(px, py);
-      c.globalAlpha = fade;
-      if (cash) {
-        // a banknote tumbling down
-        c.rotate(Math.sin(a * 2 + i) * 0.9);
-        c.scale(1, 0.55 + 0.45 * Math.abs(Math.cos(a * 3 + i)));
-        c.fillStyle = '#6fa175';
-        c.fillRect(-11, -5.5, 22, 11);
-        c.strokeStyle = '#a9cfa9';
-        c.lineWidth = 1;
-        c.strokeRect(-9, -3.5, 18, 7);
-        c.fillStyle = '#a9cfa9';
-        c.beginPath(); c.arc(0, 0, 2.6, 0, TAU); c.fill();
-      } else {
-        // a coin spinning on its edge
-        c.scale(Math.abs(Math.cos(a * 5 + i)) * 0.85 + 0.15, 1);
-        c.fillStyle = '#e6bc44';
-        c.beginPath(); c.arc(0, 0, 5.5, 0, TAU); c.fill();
-        c.strokeStyle = '#fbe9a6';
-        c.lineWidth = 1.2;
-        c.beginPath(); c.arc(0, 0, 3.3, 0.6, 2.6); c.stroke();
-      }
-      c.restore();
-    }
-  }
+  // (the cash and coins fall once, when you win the match: the app's victory confetti turns into money on this background)
 }
 
-function vaultAdorn(c, p, person, gaze) {
+function vaultAdorn(c, p, person, gaze, tones) {
   const m = moments(p);
   const t = p.reduced ? 0 : p.t;
   const { x, y, s } = person;
@@ -565,30 +532,35 @@ function vaultAdorn(c, p, person, gaze) {
       c.beginPath(); c.arc(x, drop + 2.6 * s, 1.4 * s, 0, TAU); c.stroke();
     }
   }
-  // some hold a fan of cash up in one hand: a straight arm slanting out from the shoulder to the hand
-  if (hashOf(person) % 3 === 0) {
-    const side = person.x < 450 ? 1 : -1;
-    const sx = x + side * 12 * s, sy = y + 4 * s;                   // shoulder
-    const hx = x + side * 25 * s, hy = y - 11 * s + Math.sin(t * 2.4 + person.x) * 0.8 * s;   // hand, up and out
-    c.strokeStyle = skinTone;
-    c.lineWidth = 3.6 * s;
+  // some hold a fan of cash up in one raised arm, drawn like the crowd's own cheering arm (a round-ended pill from the shoulder,
+  // up and a little outward, with a round hand); the person's own arm on that side is left out so they never have three
+  const side = cashSide(person);
+  if (side) {
+    const w = 18 * s;
+    const fromX = x + side * w * 0.7, fromY = y + 8 * s;
+    const swing = 2.9 + (p.reduced ? 0 : Math.sin(t * 2.2 + person.x) * 0.07);
+    const toX = fromX + side * Math.sin(swing) * 36 * s, toY = fromY + Math.cos(swing) * 36 * s;
+    c.lineCap = 'round';
+    c.lineJoin = 'round';
+    c.strokeStyle = tones?.torso ?? '#a89f90';
+    c.lineWidth = 7 * s;
     c.beginPath();
-    c.moveTo(sx, sy);
-    c.lineTo(hx, hy);
+    c.moveTo(fromX, fromY);
+    c.lineTo(toX, toY);
     c.stroke();
     for (let k = -1; k <= 1; k++) {
       c.save();
-      c.translate(hx, hy);
-      c.rotate(k * 0.4 + side * 0.15);
+      c.translate(toX, toY - 2 * s);
+      c.rotate(k * 0.42);
       c.fillStyle = '#6fa175';
-      c.fillRect(-0.45 * r, -1.5 * r, 0.9 * r, 1.5 * r);
+      c.fillRect(-0.45 * r, -1.7 * r, 0.9 * r, 1.7 * r);
       c.fillStyle = '#a9cfa9';
-      c.fillRect(-0.3 * r, -1.3 * r, 0.6 * r, 0.25 * r);
+      c.fillRect(-0.3 * r, -1.5 * r, 0.6 * r, 0.25 * r);
       c.restore();
     }
-    c.fillStyle = skinTone;
+    c.fillStyle = tones?.face ?? skinTone;
     c.beginPath();
-    c.arc(hx, hy, 0.27 * r, 0, TAU);
+    c.arc(toX, toY - 2 * s, 4 * s, 0, TAU);
     c.fill();
   }
   c.restore();
@@ -600,11 +572,11 @@ const drawers = { vault: { overlay: vaultOverlay, adorn: vaultAdorn }, weather: 
 export const backdropIds = Object.keys(drawers);
 
 // Draws one layer of a background; false when the background has none (the plain stadium).
-export function drawBackdrop(c, id, p, layer, extra, more) {
+export function drawBackdrop(c, id, p, layer, extra, more, tones) {
   const draw = drawers[id]?.[layer];
   if (!draw) return false;
   c.save();
-  draw(c, p, extra, more);
+  draw(c, p, extra, more, tones);
   c.restore();
   return true;
 }
@@ -616,6 +588,11 @@ export function backdropCovers(id, p) {
 }
 
 // True when a background puts its own performers in the front row (the people sitting there are left out).
+// The arm a person holds up for the background (so the crowd's own arm on that side is left out), or 0.
+export function backdropArm(id, person) {
+  return id === 'vault' ? cashSide(person) : 0;
+}
+
 export function backdropHasFrontRow(id) {
   return !!drawers[id]?.frontRow;
 }

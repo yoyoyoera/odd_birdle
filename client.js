@@ -5,7 +5,7 @@ import {
   trampolineDent, threeTouchLimit, touchLimitReason, touchLimitFault, hittableBy } from './game.js';
 import { makeStands, drawStands, createBombCrowdMotion, standsBottom, standsWall, mix } from './stands.js';
 import { createCrowd } from './crowd.js';
-import { drawBackdrop, backdropIds, backdropCovers, backdropHasFrontRow } from './backgrounds.js';
+import { drawBackdrop, backdropIds, backdropCovers, backdropHasFrontRow, backdropArm } from './backgrounds.js';
 import { drawCard, cardWidth, cardHeight } from './card.js';
 import { bombRallyRules, bonusUnlocked, hotPotatoRules, visibleStages } from './stages.js';
 import { drawHotShuttle } from './hot-flame.js';
@@ -57,7 +57,8 @@ import {
 } from './portal.js';
 
 const court = document.querySelector('#court');
-const ctx = court.getContext('2d');
+let ctx = court.getContext('2d');
+const courtCtx = ctx;
 // A separate diagnostics ZIP enables this; release builds show no diagnostic UI.
 const frameDiagnostics = document.documentElement.dataset.gdDiagnostics === 'true';
 const frameMeter = frameDiagnostics ? createFrameMeter() : undefined;
@@ -298,12 +299,41 @@ function resize() {
   court.width = Math.round(bounds.width * ratio);
   court.height = Math.round(bounds.height * ratio);
   ctx.setTransform(court.width / width, 0, 0, court.height / height, 0, 0);
+  if (portal === 'app') sizeFront(bounds, ratio);
   // How much bigger than the old 940 wide court this one is: the words over the court grow with it (index.html).
   const grow = Math.min(Math.max(bounds.width / 940, 1), 1.4).toFixed(3);
   if (grow !== shownGrow) document.documentElement.style.setProperty('--grow', shownGrow = grow);
   if (portal === 'app') { courtBounds = bounds; sizeBleed(); paintAppBackground(bounds); }
 }
 let shownGrow;
+
+// The app: the racket, the shuttle and what flies around them are drawn on a canvas that sits just above the score and below the
+// banners, so the score never hides a racket; the court, the stands and a background's weather are underneath (on the court canvas).
+let frontCanvas, frontCtx;
+function sizeFront(bounds, ratio) {
+  if (!frontCanvas) {
+    frontCanvas = document.createElement('canvas');
+    frontCanvas.setAttribute('aria-hidden', 'true');
+    const score = document.querySelector('#score');
+    if (score?.after) score.after(frontCanvas); else court.parentNode?.append?.(frontCanvas);
+    frontCtx = frontCanvas.getContext('2d');
+  }
+  frontCanvas.style.cssText = `position:absolute;left:${court.offsetLeft}px;top:${court.offsetTop}px;width:${bounds.width}px;height:${bounds.height}px;aspect-ratio:auto;background:transparent;pointer-events:none`;
+  frontCanvas.width = court.width;
+  frontCanvas.height = court.height;
+  frontCtx.setTransform(court.width / width, 0, 0, court.height / height, 0, 0);
+}
+// the court's mirror and shake, for whichever canvas is being drawn on
+function viewTransform(c, view, scenery) {
+  if (!scenery && mirrored()) {
+    c.translate(width, 0);
+    c.scale(-1, 1);
+  }
+  if (view.shake && !reduceMotion.matches) {
+    const t = view.shake;
+    c.translate(Math.sin(t * 91) * 17 * t, Math.cos(t * 117) * 12 * t);
+  }
+}
 
 // The app: no dark margins. The page behind the court is painted in the court's own bands (wall behind the crowd, court,
 // floor), lined up with the canvas, so the court seems to run out to every edge of the screen, the notch sides and the
@@ -355,6 +385,16 @@ function sizeBackdropLayer() {
   }
   backdropCtx.setTransform(ratio, 0, 0, ratio, 0, 0);
   fadeCtx.setTransform(ratio, 0, 0, ratio, 0, 0);
+}
+// Copies the part of the background layer that lies over the court into the court canvas (under the rackets) and clears it here.
+function intoCourt() {
+  if (!backdropCanvas || !courtBounds || !overlayFx.backdrops) return;
+  const r = backdropCanvas.width / innerWidth, b = courtBounds;
+  ctx.save();
+  if (mirrored()) { ctx.translate(width, 0); ctx.scale(-1, 1); }
+  ctx.drawImage(backdropCanvas, b.left * r, b.top * r, b.width * r, b.height * r, 0, 0, width, height);
+  ctx.restore();
+  backdropCtx.clearRect(b.left, b.top, b.width, b.height);
 }
 function drawBackdropLayer() {
   const sides = overlayFx.backdrops;
@@ -1360,7 +1400,7 @@ function drawCourt(view) {
   if (backdrops) overlayFx.backdrops = backdrops;
   drawStands(ctx, standsFor(view), {
     scenery: backdrops ? backdropScenery(backdrops) : undefined, adorn: backdrops ? backdropAdorn(backdrops) : undefined, covers: backdrops ? backdropCoverage(backdrops) : undefined,
-    skip: backdrops ? backdropSkip(backdrops) : undefined, rowExtra: backdrops ? backdropRow(backdrops) : undefined,
+    skip: backdrops ? backdropSkip(backdrops) : undefined, armUp: backdrops ? backdropArmUp(backdrops) : undefined, rowExtra: backdrops ? backdropRow(backdrops) : undefined,
     gaze: view.gaze, gazes: view.gazes, palette, cheer: crowdNow.cheer, now, mood: crowdNow.mood,
     boo: reduceMotion.matches ? undefined : crowdNow.boo,
     jolt: reduceMotion.matches ? 0 : shockJolt(view.shake), bombDuck: reduceMotion.matches ? undefined : bombDuck
@@ -1456,16 +1496,21 @@ const backdropRow = sides => (c, row) => {
     if (facts && backdropHasFrontRow(facts.id)) drawBackdrop(c, facts.id, { ...facts, span: [from, to] }, 'row');
   }
 };
+const backdropArmUp = sides => person => {
+  const here = person.x < center ? 'left' : 'right';
+  const facts = sides[here];
+  return facts && person.team === (sides.fans === 'half' ? here : sides.fans) ? backdropArm(facts.id, person) : 0;
+};
 const backdropCoverage = sides => person => {
   const here = person.x < center ? 'left' : 'right';
   const facts = sides[here];
   return !!facts && person.team === (sides.fans === 'half' ? here : sides.fans) && backdropCovers(facts.id, facts);
 };
 // Only the people cheering for the player whose background it is wear what the weather calls for.
-const backdropAdorn = sides => (c, person, gaze) => {
+const backdropAdorn = sides => (c, person, gaze, tones) => {
   const here = person.x < center ? 'left' : 'right';
   const facts = sides[here];
-  if (facts && person.team === (sides.fans === 'half' ? here : sides.fans)) drawBackdrop(c, facts.id, facts, 'adorn', person, gaze);
+  if (facts && person.team === (sides.fans === 'half' ? here : sides.fans)) drawBackdrop(c, facts.id, facts, 'adorn', person, gaze, tones);
 };
 
 // TRAMPOLINE: each half of the floor swells into a dome; where the shuttle landed it dents in, then springs back.
@@ -1548,16 +1593,20 @@ function draw(view, scenery = false) {
   bleed.length = 0;
   overlayFx = {};
   ctx.save();
-  if (!scenery && mirrored()) {
-    ctx.translate(width, 0);
-    ctx.scale(-1, 1);
-  }
-  if (view.shake && !reduceMotion.matches) {
-    const t = view.shake;
-    ctx.translate(Math.sin(t * 91) * 17 * t, Math.cos(t * 117) * 12 * t);
-  }
+  viewTransform(ctx, view, scenery);
   drawCourt(view);
   if (view.force?.type === 'wind') drawWind(view.force);
+  const front = portal === 'app' && frontCtx;
+  if (front) {
+    // the background's weather goes into the court canvas here, under the rackets; the screen's side strips keep their own layer
+    drawBackdropLayer();
+    intoCourt();
+    ctx.restore();
+    frontCtx.clearRect(0, 0, width, height);
+    ctx = frontCtx;
+    ctx.save();
+    viewTransform(ctx, view, scenery);
+  }
   if (view.phase !== 'ready') {
     if (scenery) ctx.globalAlpha = demoAlpha.racket;
     if (view.turn && !scenery) drawDoublesRackets(view);
@@ -1598,6 +1647,7 @@ function draw(view, scenery = false) {
     }
   }
   ctx.restore();
+  ctx = courtCtx;
   // The app lays the shock veil and the bomb wash over the whole screen (the strips beside the court too), from drawOverlay.
   if (view.shake && !reduceMotion.matches && portal === 'app') overlayFx.veil = shockFlicker(view.shake);
   if (view.shake && !reduceMotion.matches && portal !== 'app') {
@@ -1610,7 +1660,7 @@ function draw(view, scenery = false) {
     }
     ctx.globalAlpha = 1;
   }
-  drawBackdropLayer();
+  if (!front) drawBackdropLayer();
   drawOverlay();
 }
 
@@ -1698,7 +1748,7 @@ linkView.addEventListener('pointerdown', () => { linkNumberUntil = performance.n
 
 let stands;
 let standsScore = -1;
-let confetti;
+let confetti, confettiSide;
 // A new crowd for every match: the score going back down means a new one began.
 // The deeper into the stages, the fuller the stands: nearly empty for stage 1, packed from the bosses on. (Practice
 // matches keep their random crowd.)
@@ -1718,7 +1768,7 @@ let crowdNow = { cues: [], mood: undefined };
 // At the end of a match, confetti drifts down over the winner's side.
 function startConfetti(view) {
   if (view.phase === 'finished' && view.winner) {
-    if (!confetti && !reduceMotion.matches) confetti = launchConfetti(view.winner, performance.now());
+    if (!confetti && !reduceMotion.matches) { confetti = launchConfetti(view.winner, performance.now()); confettiSide = view.winner; }
   } else if (view.phase !== 'finished') {
     confetti = undefined;
   }
@@ -1728,6 +1778,7 @@ function drawConfetti() {
   const pieces = confettiAt(confetti, performance.now());
   if (!pieces) return;
   const colorOf = color => color === 'ink' ? palette.ink : color === 'net' ? palette.net : color === 'line' ? palette.line : color;
+  const money = overlayFx.backdrops?.[confettiSide]?.id === 'vault';
   ctx.save();
   for (const piece of pieces) {
     ctx.fillStyle = colorOf(piece.color);
@@ -1736,13 +1787,26 @@ function drawConfetti() {
     ctx.translate(piece.x, piece.y);
     ctx.rotate(piece.angle);
     ctx.scale(piece.width, 1);
-    ctx.beginPath();
-    ctx.moveTo(0, -piece.size * 1.2);
-    ctx.lineTo(piece.size * 0.8, 0);
-    ctx.lineTo(0, piece.size * 1.2);
-    ctx.lineTo(-piece.size * 0.8, 0);
-    ctx.closePath();
-    ctx.fill();
+    if (money) {
+      // the vault background: banknotes and coins fall instead of confetti
+      if (Math.round(piece.size * 10) % 3) {
+        ctx.fillStyle = '#6fa175';
+        ctx.fillRect(-piece.size * 1.1, -piece.size * 0.55, piece.size * 2.2, piece.size * 1.1);
+        ctx.fillStyle = '#a9cfa9';
+        ctx.beginPath(); ctx.arc(0, 0, piece.size * 0.28, 0, Math.PI * 2); ctx.fill();
+      } else {
+        ctx.fillStyle = '#e6bc44';
+        ctx.beginPath(); ctx.arc(0, 0, piece.size * 0.7, 0, Math.PI * 2); ctx.fill();
+      }
+    } else {
+      ctx.beginPath();
+      ctx.moveTo(0, -piece.size * 1.2);
+      ctx.lineTo(piece.size * 0.8, 0);
+      ctx.lineTo(0, piece.size * 1.2);
+      ctx.lineTo(-piece.size * 0.8, 0);
+      ctx.closePath();
+      ctx.fill();
+    }
     ctx.restore();
   }
   ctx.restore();
@@ -2687,7 +2751,8 @@ function drawBackdropScene(context, id, { x, y, w, h, scale, t, lead, state }) {
   const facts = backdropIds.includes(id) ? { id, t, lead, state, reduced: false, half: 0, width: 900, floor: standsBottom + 30 } : undefined;
   drawStands(context, sampleStands, {
     palette, now: t * 1000, scenery: facts ? c => drawBackdrop(c, id, facts, 'scenery') : undefined,
-    adorn: facts ? (c, person, gaze) => person.team === 'left' && drawBackdrop(c, id, facts, 'adorn', person, gaze) : undefined,
+    adorn: facts ? (c, person, gaze, tones) => person.team === 'left' && drawBackdrop(c, id, facts, 'adorn', person, gaze, tones) : undefined,
+    armUp: facts ? person => (person.team === 'left' ? backdropArm(id, person) : 0) : undefined,
     skip: facts && backdropHasFrontRow(id) ? person => person.row === 3 : undefined,
     rowExtra: facts && backdropHasFrontRow(id) ? (c, row) => { if (row === 3) drawBackdrop(c, id, { ...facts, span: [0, 900] }, 'row'); } : undefined
   });
