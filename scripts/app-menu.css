@@ -252,6 +252,15 @@ html[data-app-menu="grid"] #app-equipped #ac-preview {
 #app-equipped .rk svg { width: 36px; height: 36px; }
 #app-equipped .rk[aria-selected="true"] { color: var(--court); background: var(--app-menu-strong); }
 #app-equipped #ac-rackets-note { margin: 4px 0 0; }
+#app-equipped #ac-colours { display: flex; gap: 8px; justify-content: center; padding: 2px 0; touch-action: manipulation; }
+#app-equipped #ac-colours[hidden] { display: none; }
+#app-equipped .rk-colour { flex: 0 0 28px; width: 28px; height: 28px; min-height: 0; padding: 0; border-radius: 50%; background: var(--swatch); border: 2px solid transparent; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 35%, transparent); }
+#app-equipped .rk-colour[aria-pressed="true"] { border-color: var(--ink); }
+/* The racket row slides sideways under a finger that starts on any racket (the rule for the whole side panel allows only up/down). */
+html[data-app-menu="grid"] #ac-side #ac-rackets, html[data-app-menu="grid"] #ac-side #ac-rackets * { touch-action: pan-x; }
+#ac-rackets { scroll-behavior: smooth; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; scroll-snap-type: x proximity; }
+#ac-rackets .rk { scroll-snap-align: start; }
+
 
 html[data-app-menu="grid"] #shop-panel header h2,
 html[data-app-menu="grid"] :is(#ac-card, #ac-side) {

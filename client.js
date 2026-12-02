@@ -1202,7 +1202,7 @@ function skinFacts(position, r, side) {
   const squash = squashes[side];
   const flash = skinRuntime.flash ? { mine: skinRuntime.flash.mine, age: (now - skinRuntime.flash.at) / 1000 } : undefined;
   return {
-    x: position.x, y: position.y, r, t: now / 1000, ink: palette.ink, score: drawnView?.score?.[side] ?? 0, toward,
+    x: position.x, y: position.y, r, t: now / 1000, ink: palette.ink, colour: closet?.colour(closet.equipped), score: drawnView?.score?.[side] ?? 0, toward,
     vx: skinRuntime.vx, vy: skinRuntime.vy, sinceHit: squash ? (now - squash.start) / 1000 : 9, flash, mirror: mirrored(),
     reduced: reduceMotion.matches, state: skinRuntime.state
   };
@@ -1218,6 +1218,8 @@ function drawRacket(position, fill, stroke, side) {
   const own = portal === 'app' && side !== undefined && (side === localSide || duo);
   const skin = own ? racketById(closet?.equipped) : undefined;
   const facts = skin && skin.id !== 'classic' ? skinFacts(position, r, side) : undefined;
+  // The plain racket takes the colour the player picked.
+  if (own && !facts && closet?.colour('classic')) fill = closet.colour('classic') + '77';
   ctx.beginPath();
   if (facts) {
     ctx.globalAlpha *= 0.94;
@@ -2423,24 +2425,25 @@ function stopShopClock() {
 // A skin as a small still picture for the shop and the racket row: drawn once with the skin's own code, then kept.
 const skinPictures = new Map();
 function racketIcon(racket, size) {
-  const key = racket.id + ':' + size;
+  const colour = closet?.colour(racket.id);
+  const key = racket.id + ':' + size + ':' + (colour ?? '');
   let url = skinPictures.get(key);
   if (!url) {
     const scale = 3;
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = size * scale;
     const context = canvas.getContext('2d');
-    const r = size * scale * (racket.id === 'wings' ? 0.22 : racket.id === 'flame' ? 0.3 : 0.4);
+    const r = size * scale * (racket.id === 'flame' ? 0.3 : 0.34);   // every circle the same size (the wings reach out of it)
     const centre = size * scale / 2;
     context.lineJoin = 'round';
     if (racket.id === 'classic') {
       context.beginPath();
       context.arc(centre, centre, r, 0, Math.PI * 2);
-      context.fillStyle = '#a9d67877';
+      context.fillStyle = (colour ?? '#a9d678') + '77';
       context.fill();
     } else {
       drawSkin(context, racket.id, {
-        x: centre, y: centre + (racket.id === 'flame' ? r * 0.35 : 0), r, t: 0.6, ink: palette.ink, score: 8, toward: { dx: 1, dy: -0.5, dist: 90 },
+        x: centre, y: centre + (racket.id === 'flame' ? r * 0.35 : 0), r, t: 0.6, ink: palette.ink, colour, score: 8, toward: { dx: 1, dy: -0.5, dist: 90 },
         vx: -260, vy: 180, sinceHit: 9, flash: racket.id === 'minicourt' ? { mine: true, age: 0.2 } : undefined, mirror: false, reduced: false, state: {}
       });
     }
@@ -2464,6 +2467,7 @@ function startPreview() {
   const still = reduceMotion.matches;
   const draw = now => {
     const racket = racketById(closet?.equipped) ?? racketById('classic');
+    const colour = closet?.colour(racket.id);
     const radius = racketRadius * 1.55;
     const period = 0.78;
     const u = ((now / 1000) % period) / period;
@@ -2481,18 +2485,18 @@ function startPreview() {
     if (racket.id === 'classic') {
       context.beginPath();
       context.arc(racketX, racketY + give, radius, 0, Math.PI * 2);
-      context.fillStyle = '#a9d67877';
+      context.fillStyle = (colour ?? '#a9d678') + '77';
       context.fill();
     } else {
       const seconds = now / 1000;
       drawSkin(context, racket.id, {
-        x: racketX, y: racketY + give, r: radius * (racket.id === 'wings' ? 0.8 : 1), t: seconds, ink: palette.ink, score: Math.floor(seconds / 1.2) % 21,
+        x: racketX, y: racketY + give, r: radius, t: seconds, ink: palette.ink, colour, score: Math.floor(seconds / 1.2) % 21,
         toward: { dx: 0, dy: ballY - racketY, dist: Math.abs(ballY - racketY) }, vx: 0, vy: 0, sinceHit: u < 0.06 ? u : 9,
         flash: racket.id === 'minicourt' && u < 0.3 ? { mine: true, age: u } : undefined, mirror: false, reduced: still, state: previewState
       });
     }
     context.beginPath();
-    context.arc(racketX, racketY + give, radius * (racket.id === 'wings' ? 0.8 : 1), 0, Math.PI * 2);
+    context.arc(racketX, racketY + give, radius, 0, Math.PI * 2);
     context.strokeStyle = palette.ink;
     context.stroke();
     // A shadow on the floor shrinks as the shuttle climbs.
@@ -2536,6 +2540,29 @@ function renderRackets() {
     return button;
   }));
   row.querySelector('[aria-selected="true"]')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+  renderColours();
+}
+
+// The colours of the racket in hand (a skin with a fixed look has none, and the row hides).
+function renderColours() {
+  const row = byId('ac-colours');
+  if (!row) return;
+  const racket = racketById(closet.equipped);
+  row.hidden = !racket?.colours;
+  if (!racket?.colours) { row.replaceChildren(); return; }
+  const chosen = closet.colour(racket.id);
+  row.replaceChildren(...racket.colours.map(value => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'rk-colour';
+    button.style.setProperty('--swatch', value);
+    button.setAttribute('aria-label', 'Colour ' + value);
+    button.setAttribute('aria-pressed', String(value === chosen));
+    button.addEventListener('click', () => {
+      if (closet.setColour(racket.id, value)) renderRackets();
+    });
+    return button;
+  }));
 }
 
 const shopHint = { picked: undefined, dropped: undefined };

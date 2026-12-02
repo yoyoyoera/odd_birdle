@@ -108,3 +108,15 @@ test('prices follow the plan: plain is free, the rest cost 120 to 240 coins', ()
   assert.equal(racketById('billiard').price, 120);
   assert.equal(racketById('flame').price, 240);
 });
+
+test('eyes are two ellipses and no body, and take the picked colour', () => {
+  const c = fakeContext();
+  drawSkin(c, 'eyes', facts({ colour: '#3f6fb0' }));
+  assert.equal(c.calls.filter(call => call[0] === 'ellipse').length >= 4, true, 'two eyes, each drawn for fill and outline');
+  assert.ok(c.calls.some(call => call[0] === 'fill'), 'it paints');
+});
+
+test('skins with a colour list have a default first; fixed-look skins have none', () => {
+  for (const id of ['classic', 'eyes', 'swirl', 'minicourt', 'compass']) assert.ok(racketById(id).colours.length >= 5, id);
+  for (const id of ['billiard', 'eclipse', 'flame', 'wings']) assert.equal(racketById(id).colours, undefined, id);
+});

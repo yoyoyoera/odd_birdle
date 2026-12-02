@@ -5,6 +5,7 @@
 //   x, y, r        where and how big (the plain racket's circle)
 //   t              seconds, for anything that moves by itself
 //   ink            the line colour of the game
+//   colour         the colour the player picked for this skin (only skins with a colour list read it)
 //   score          the player's own score (the billiard ball's number)
 //   toward         { dx, dy, dist } to the shuttle as the player sees it (screen directions), or undefined
 //   vx, vy         how fast the racket moves, as the player sees it
@@ -85,16 +86,13 @@ function billiard(c, p) {
   c.restore();
 }
 
-// --- 2. Eyes: the crowd watching the shuttle -------------------------------------------------------------------------
+// --- 2. Eyes: two eyes, like the crowd watching the shuttle (no body, just the two eyes) ------------------------------------
 function eyes(c, p) {
   const { x, y, r } = p;
   const { state, dt } = step(p);
-  disc(c, x, y, r);
-  c.fillStyle = '#e8efd4';
-  c.fill();
   // Wide open when the shuttle is close or a point was just won, half closed when it is far, shut for a blink or a hit.
   let open = p.toward ? clamp(1.15 - p.toward.dist / 420, 0.5, 1) : 0.62;
-  if (p.flash?.mine && p.flash.age < 0.7) open = 1.15;
+  if (p.flash?.mine && p.flash.age < 0.7) open = 1;
   if (p.sinceHit < 0.14) open = 0.1;
   if (!p.reduced && p.t % 4.3 < 0.12) open = 0.06;
   state.open = state.open === undefined ? open : state.open + (open - state.open) * Math.min(1, dt * 20);
@@ -102,28 +100,28 @@ function eyes(c, p) {
   const length = Math.hypot(look.x, look.y) || 1;
   state.gx = (state.gx ?? 0) + (look.x / length - (state.gx ?? 0)) * Math.min(1, dt * 9);
   state.gy = (state.gy ?? 0) + (look.y / length - (state.gy ?? 0)) * Math.min(1, dt * 9);
-  const eyeR = r * 0.36;
+  const rx = r * 0.46;
   for (const side of [-1, 1]) {
-    const ex = x + side * r * 0.43;
-    const ey = y - r * 0.02;
-    const ry = Math.max(eyeR * 0.1, eyeR * 1.2 * clamp(state.open, 0, 1.15));
+    const ex = x + side * r * 0.5;
+    const ry = Math.max(rx * 0.1, r * 0.8 * clamp(state.open, 0, 1));
     c.save();
     c.beginPath();
-    c.ellipse(ex, ey, eyeR, ry, 0, 0, TAU);
+    c.ellipse(ex, y, rx, ry, 0, 0, TAU);
     c.fillStyle = '#ffffff';
     c.fill();
     c.clip();
-    const pupil = eyeR * (0.4 + 0.14 * clamp(state.open - 0.5, 0, 0.65));
-    disc(c, ex + state.gx * eyeR * 0.5, ey + state.gy * eyeR * 0.5, pupil);
-    c.fillStyle = '#2a3335';
+    const pupil = rx * (0.5 + 0.12 * clamp(state.open - 0.5, 0, 0.5));
+    const px = ex + state.gx * (rx - pupil) * 0.9, py = y + state.gy * Math.max(0, ry - pupil) * 0.9;
+    disc(c, px, py, pupil);
+    c.fillStyle = p.colour ?? '#2a3335';
     c.fill();
-    disc(c, ex + state.gx * eyeR * 0.5 - pupil * 0.3, ey + state.gy * eyeR * 0.5 - pupil * 0.35, pupil * 0.25);
+    disc(c, px - pupil * 0.3, py - pupil * 0.35, pupil * 0.25);
     c.fillStyle = '#ffffff';
     c.fill();
     c.restore();
     c.beginPath();
-    c.ellipse(ex, ey, eyeR, ry, 0, 0, TAU);
-    c.lineWidth = r * 0.07;
+    c.ellipse(ex, y, rx, ry, 0, 0, TAU);
+    c.lineWidth = r * 0.08;
     c.strokeStyle = p.ink;
     c.stroke();
   }
@@ -139,7 +137,7 @@ function swirl(c, p) {
   disc(c, x, y, r);
   c.clip();
   const turn = p.reduced ? 0 : p.t * 1.3;
-  c.strokeStyle = '#5f8f78';
+  c.strokeStyle = p.colour ?? '#5f8f78';
   c.lineWidth = r * 0.34;
   c.lineCap = 'butt';
   for (let arm = 0; arm < 3; arm++) {
@@ -158,8 +156,9 @@ function swirl(c, p) {
 // --- 4. Mini Court: a point lights one half --------------------------------------------------------------------------
 function minicourt(c, p) {
   const { x, y, r } = p;
+  const green = p.colour ?? '#5f8f78';
   disc(c, x, y, r);
-  c.fillStyle = '#5f8f78';
+  c.fillStyle = green;
   c.fill();
   const w = r * 1.5, h = r * 1.05, left = x - w / 2, top = y - h / 2;
   c.fillStyle = '#e9ddb4';
@@ -171,7 +170,7 @@ function minicourt(c, p) {
     c.fillRect(p.flash.mine ? left : x, top, w / 2, h);
     c.globalAlpha = 1;
   }
-  c.strokeStyle = '#5f8f78';
+  c.strokeStyle = green;
   c.lineWidth = r * 0.06;
   c.strokeRect(left, top, w, h);
   c.beginPath();
@@ -214,7 +213,7 @@ function compass(c, p) {
   const { x, y, r } = p;
   const { state, dt } = step(p);
   disc(c, x, y, r);
-  c.fillStyle = '#ecdcb8';
+  c.fillStyle = p.colour ?? '#ecdcb8';
   c.fill();
   c.lineWidth = r * 0.12;
   c.strokeStyle = '#b89a68';
@@ -285,11 +284,11 @@ function wings(c, p) {
   c.save();
   c.globalAlpha *= 0.7;   // see-through, so they are never mistaken for the part that hits
   for (const side of [-1, 1]) {
-    for (const [reach, rise, colour] of [[2.05, -0.62, '#f3e0b0'], [1.8, -0.3, '#ead08e'], [1.55, 0.02, '#e0bf72']]) {
+    for (const [reach, rise, colour] of [[1.5, -0.55, '#f3e0b0'], [1.38, -0.27, '#ead08e'], [1.26, 0.02, '#e0bf72']]) {
       c.beginPath();
       c.moveTo(x + side * r * 0.85, y - r * 0.15);
       c.lineTo(x + side * r * reach, y + r * rise + beat);
-      c.lineTo(x + side * r * (reach - 0.28), y + r * (rise + 0.38) + beat * 0.6);
+      c.lineTo(x + side * r * (reach - 0.22), y + r * (rise + 0.38) + beat * 0.6);
       c.lineTo(x + side * r * 0.8, y + r * 0.22);
       c.closePath();
       c.fillStyle = colour;

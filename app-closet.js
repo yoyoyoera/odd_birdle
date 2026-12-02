@@ -1,7 +1,7 @@
 // The player's rackets: which ones they own, which one they hold, and the coins to buy more (the shop, section 14 of the plan).
 // The account's wallet on the server is the truth. This keeps a copy on the device so the screens work without waiting, and
 // a guest (no account) has only the plain racket and no coins.
-import { catalog, racketById, plainRacket } from './rackets.js';
+import { catalog, racketById, plainRacket, colourOf } from './rackets.js';
 
 export const closetKey = 'oddbirdle-closet';
 
@@ -9,12 +9,15 @@ export const closetKey = 'oddbirdle-closet';
 export function createCloset(storage, { account, demo = false } = {}) {
   let state;
   let signedIn = false;
-  const fresh = () => ({ owned: [plainRacket.id], equipped: plainRacket.id, coins: 0 });
+  const fresh = () => ({ owned: [plainRacket.id], equipped: plainRacket.id, coins: 0, colours: {} });
   function sane(saved) {
     if (!saved || !Array.isArray(saved.owned) || !Number.isFinite(saved.coins)) return fresh();
     const owned = saved.owned.filter(id => racketById(id));
     if (!owned.includes(plainRacket.id)) owned.unshift(plainRacket.id);
-    return { owned, equipped: owned.includes(saved.equipped) ? saved.equipped : plainRacket.id, coins: Math.max(0, saved.coins) };
+    // The colour picks live on the device only (they are not part of the wallet the server keeps).
+    const colours = {};
+    for (const [id, value] of Object.entries(saved.colours ?? {})) if (racketById(id)?.colours?.includes(value)) colours[id] = value;
+    return { owned, equipped: owned.includes(saved.equipped) ? saved.equipped : plainRacket.id, coins: Math.max(0, saved.coins), colours };
   }
   function load() {
     if (state) return state;
@@ -22,7 +25,7 @@ export function createCloset(storage, { account, demo = false } = {}) {
     return state;
   }
   const save = () => { try { storage?.setItem(closetKey, JSON.stringify(state)); } catch { /* kept for this visit */ } };
-  const apply = wallet => { state = sane(wallet); save(); };
+  const apply = wallet => { const colours = load().colours; state = sane({ ...wallet, colours }); save(); };
   // (the demo flag is kept inside the saved copy so a restart does not hand out the coins twice)
   const reasons = { coins: 'coins', owned: 'owned', 'not-for-sale': 'unknown', 'not-on-shelf': 'shelf', 'login-required': 'login' };
 
@@ -32,13 +35,21 @@ export function createCloset(storage, { account, demo = false } = {}) {
     get coins() { return load().coins; },
     get signedIn() { return signedIn; },
     has: id => load().owned.includes(id),
+    // The colour this skin is drawn in (undefined for a skin with only one colour).
+    colour: id => colourOf(racketById(id), load().colours[id]),
+    setColour(id, value) {
+      if (!racketById(id)?.colours?.includes(value)) return false;
+      load().colours[id] = value;
+      save();
+      return true;
+    },
     // Takes the server's word for what this player has. A guest, or no answer at all, leaves the device's copy as it is
     // (a guest's copy is the empty one).
     async sync(profile) {
       // A test build: every skin is already owned, so each can be tried on.
       if (demo) { signedIn = true; load(); state.owned = catalog.map(item => item.id); state.coins = Math.max(state.coins, 600); save(); return true; }
       signedIn = Boolean(profile?.account);
-      if (!signedIn) { state = fresh(); save(); return false; }
+      if (!signedIn) { state = { ...fresh(), colours: load().colours }; save(); return false; }
       const wallet = await account.wallet();
       if (wallet?.ok) { apply(wallet); return true; }
       return false;
