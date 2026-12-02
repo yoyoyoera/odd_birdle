@@ -40,9 +40,18 @@ export const ballSpecials = [
   { base: '#2a3335', mark: '#d9a441', how: 'ring' }
 ];
 
+// A round, wide face for the numbers (Century Gothic where there is one; Futura and Avenir Next are on every iPhone).
+const numberFont = "'Century Gothic', 'Futura', 'Avenir Next', 'Trebuchet MS', system-ui, sans-serif";
+
 function billiard(c, p) {
   const { x, y, r } = p;
+  const { state } = step(p);
   const n = clamp(Math.floor(p.score || 0), 0, 20);
+  // When the number changes, the number and its band swell and settle back, with a little wobble: tok.
+  if (state.n !== undefined && state.n !== n) state.popAt = p.t;
+  state.n = n;
+  const age = state.popAt === undefined || p.reduced ? 9 : p.t - state.popAt;
+  const pop = age < 0.9 ? 1 + 0.4 * Math.sin(age * 20) * Math.exp(-age * 6.5) : 1;
   c.save();
   disc(c, x, y, r);
   c.clip();
@@ -52,7 +61,8 @@ function billiard(c, p) {
     c.fillStyle = ballColours[0];
     c.fillRect(x - r, y - r, r * 2, r * 2);
     c.fillStyle = ballColours[n - 8];
-    c.fillRect(x - r, y - r * 0.5, r * 2, r);   // the stripe
+    const half = r * 0.62 * pop;   // the stripe
+    c.fillRect(x - r, y - half, r * 2, half * 2);
   } else {
     const look = ballSpecials[n - 16];
     c.fillStyle = look.base;
@@ -60,17 +70,17 @@ function billiard(c, p) {
     c.fillStyle = look.mark;
     if (look.how === 'diagonal') { c.beginPath(); c.moveTo(x - r, y + r); c.lineTo(x + r, y - r); c.lineTo(x + r, y + r); c.closePath(); c.fill(); }
     else if (look.how === 'quarters') { c.fillRect(x, y - r, r, r); c.fillRect(x - r, y, r, r); }
-    else if (look.how === 'band') c.fillRect(x - r, y - r * 0.22, r * 2, r * 0.44);
-    else { disc(c, x, y, r * 0.82); c.lineWidth = r * 0.14; c.strokeStyle = look.mark; c.stroke(); }
+    else if (look.how === 'band') { const half = r * 0.3 * pop; c.fillRect(x - r, y - half, r * 2, half * 2); }
+    else { disc(c, x, y, r * 0.82); c.lineWidth = r * 0.14 * pop; c.strokeStyle = look.mark; c.stroke(); }
   }
   c.restore();
   if (n > 0) {
     c.save();
-    disc(c, x, y, r * 0.44);
+    disc(c, x, y, r * 0.58 * pop);
     c.fillStyle = '#faf3df';
     c.fill();
     c.fillStyle = '#2a3335';
-    c.font = `700 ${(r * (n > 9 ? 0.5 : 0.62)).toFixed(1)}px system-ui, sans-serif`;
+    c.font = `800 ${(r * (n > 9 ? 0.68 : 0.88) * pop).toFixed(1)}px ${numberFont}`;
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     c.fillText(String(n), x, y + r * 0.04);
@@ -355,6 +365,39 @@ function flame(c, p) {
     x, y, rings: circleRings(r * 0.96), size: r * 0.95, vx: (p.vx || 0) * flip, vy: p.vy || 0,
     heat, t, ink: p.ink, move: state.move
   });
+  // Inside the disc: a flame of its own, short tongues around a glowing core, in the colours of the fire outside.
+  c.save();
+  disc(c, x, y, r * 0.93);
+  c.clip();
+  const glow = c.createRadialGradient(x, y, 0, x, y, r * 0.8);
+  glow.addColorStop(0, 'rgba(255, 224, 140, 0.95)');
+  glow.addColorStop(0.45, 'rgba(240, 154, 80, 0.55)');
+  glow.addColorStop(1, 'rgba(217, 98, 47, 0)');
+  c.fillStyle = glow;
+  c.fillRect(x - r, y - r, r * 2, r * 2);
+  const inner = 9;
+  for (const [colour, scale, phase] of [['#f09a50', 1, 0], ['#ffd27f', 0.6, 2.4]]) {
+    c.fillStyle = colour;
+    c.globalAlpha = alpha * 0.9;
+    for (let i = 0; i < inner; i++) {
+      const base = i * TAU / inner + 0.3 + (scale < 1 ? 0.35 : 0);
+      const nx = Math.cos(base), ny = Math.sin(base);
+      const flicker = 0.7 + 0.3 * Math.sin(t * (8 + (i % 3) * 3.7) + i * 2.1 + phase);
+      const length = r * (0.3 + 0.2 * heat) * flicker * scale;
+      const half = TAU / inner * 0.4 * (scale < 1 ? 0.8 : 1);
+      const from = r * 0.2;
+      const tx = nx + lean * 0.25, ty = ny + leanY * 0.25;
+      const tl = Math.hypot(tx, ty) || 1;
+      c.beginPath();
+      c.moveTo(x + Math.cos(base - half) * from, y + Math.sin(base - half) * from);
+      c.quadraticCurveTo(x + nx * (from + length * 0.5) + tx / tl * length * 0.2, y + ny * (from + length * 0.5) + ty / tl * length * 0.2, x + nx * (from + length) + tx / tl * length * 0.3, y + ny * (from + length) + ty / tl * length * 0.3);
+      c.quadraticCurveTo(x + nx * (from + length * 0.5) + tx / tl * length * 0.2, y + ny * (from + length * 0.5) + ty / tl * length * 0.2, x + Math.cos(base + half) * from, y + Math.sin(base + half) * from);
+      c.closePath();
+      c.fill();
+    }
+  }
+  c.restore();
+  c.globalAlpha = alpha;
 }
 
 // --- 8. Golden Wings: wings outside a golden racket ---------------------------------------------------------------------

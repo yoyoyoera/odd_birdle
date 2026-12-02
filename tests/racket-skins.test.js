@@ -12,6 +12,7 @@ function fakeContext() {
       if (name in object) return object[name];
       if (name === 'save') return () => { object.canvasStack++; calls.push('save'); };
       if (name === 'restore') return () => { object.canvasStack--; calls.push('restore'); };
+      if (name === 'createRadialGradient' || name === 'createLinearGradient') return () => ({ addColorStop() {} });
       return (...args) => { calls.push([name, ...args]); return undefined; };
     },
     set(object, name, value) { object[name] = value; return true; }

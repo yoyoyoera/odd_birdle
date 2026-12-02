@@ -2608,7 +2608,7 @@ function openColourWindow() {
   const values = [Math.round(now.h), Math.round(now.s * 100), Math.round(now.l * 100)];
   const bars = [['H', 360], ['S', 100], ['L', 100]];
   box.innerHTML = `<div class="cw-card"><h3>${racket.name} COLOUR</h3><div class="cw-swatch"></div><output class="cw-hex"></output>`
-    + bars.map(([name, max], i) => `<label class="cw-bar"><span>${name}</span><input type="range" min="0" max="${max}" step="1" value="${values[i]}" aria-label="${name}"><output></output></label>`).join('')
+    + bars.map(([name, max], i) => `<label class="cw-bar"><span>${name}</span><div class="cw-track"><input type="range" min="0" max="${max}" step="1" value="${values[i]}" aria-label="${name}" tabindex="-1"></div><output></output></label>`).join('')
     + '<div class="cw-buttons"><button type="button" data-cw="reset">RESET</button><button type="button" data-cw="done">DONE</button></div></div>';
   const sliders = [...box.querySelectorAll('input')];
   const show = () => {
@@ -2620,11 +2620,24 @@ function openColourWindow() {
     sliders[0].style.background = `linear-gradient(90deg, ${rainbow})`;
     sliders[1].style.background = `linear-gradient(90deg, hsl(${h} 0% ${l}%), hsl(${h} 100% ${l}%))`;
     sliders[2].style.background = `linear-gradient(90deg, hsl(${h} ${s}% 0%), hsl(${h} ${s}% 50%), hsl(${h} ${s}% 100%))`;
-    sliders.forEach((slider, i) => { slider.nextElementSibling.textContent = i ? slider.value + '%' : slider.value + '°'; });
+    sliders.forEach((slider, i) => { slider.parentElement.nextElementSibling.textContent = i ? slider.value + '%' : slider.value + '°'; });
     closet.setColour(racket.id, hex);
   };
   const close = () => { box.remove(); colourWindow = undefined; renderRackets(); };
-  sliders.forEach(slider => slider.addEventListener('input', show));
+  // A finger anywhere on a bar sets the value there and slides it: the bar itself is the handle, not just the small knob.
+  for (const slider of sliders) {
+    const track = slider.parentElement;
+    const setFrom = event => {
+      const box = track.getBoundingClientRect();
+      const share = Math.min(1, Math.max(0, (event.clientX - box.left) / box.width));
+      slider.value = Math.round(Number(slider.min) + share * (Number(slider.max) - Number(slider.min)));
+      show();
+    };
+    track.addEventListener('pointerdown', event => { event.preventDefault(); track.setPointerCapture(event.pointerId); track.dataset.held = ''; setFrom(event); });
+    track.addEventListener('pointermove', event => { if (track.hasPointerCapture(event.pointerId)) setFrom(event); });
+    track.addEventListener('pointerup', () => { delete track.dataset.held; });
+    track.addEventListener('pointercancel', () => { delete track.dataset.held; });
+  }
   box.addEventListener('click', event => {
     const action = event.target.closest?.('[data-cw]')?.dataset.cw;
     if (action === 'reset') {
