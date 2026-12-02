@@ -331,47 +331,6 @@ const hashOf = person => Math.abs(Math.floor(person.x / 7) * 31 + person.row * 1
 const skinTone = '#dccbb6';
 
 // --- Vault: a steel wall with a round vault door, fans in shades and gold chains, cash and coins raining on every point -----------
-function vaultScenery(c, p) {
-  const m = moments(p);
-  const t = p.reduced ? 0 : p.t;
-  const glow = clamp(0.3 + m.glow * 0.7, 0, 1);
-  // a rich wall: deep green with a gold diamond lattice, gold cornice on top and a gold rail along the bottom
-  const wall = c.createLinearGradient(0, 0, 0, 152);
-  wall.addColorStop(0, '#3f5a4b');
-  wall.addColorStop(1, '#2f4639');
-  c.fillStyle = wall;
-  c.fillRect(0, 0, 900, 152);
-  c.strokeStyle = `rgba(232, 196, 96, ${0.16 + 0.1 * glow})`;
-  c.lineWidth = 1.2;
-  c.beginPath();
-  for (let x = -150; x < 900; x += 38) {
-    c.moveTo(x, 0); c.lineTo(x + 152, 152);
-    c.moveTo(x + 152, 0); c.lineTo(x, 152);
-  }
-  c.stroke();
-  c.fillStyle = `rgba(240, 206, 110, ${0.22 + 0.12 * glow})`;
-  for (let x = 0; x < 900; x += 76) for (const y of [0, 76, 152]) { c.beginPath(); c.arc(x + (y === 76 ? 38 : 0), y, 3.2, 0, TAU); c.fill(); }
-  const trim = c.createLinearGradient(0, 0, 0, 9);
-  trim.addColorStop(0, '#f1d57c');
-  trim.addColorStop(1, '#c99a2e');
-  c.fillStyle = trim;
-  c.fillRect(0, 0, 900, 8);
-  c.fillRect(0, 144, 900, 8);
-  c.fillStyle = 'rgba(255, 244, 200, 0.5)';
-  c.fillRect(0, 2, 900, 1.5);
-  // warm lamps above the pillars
-  for (let k = 0; k < 7; k++) {
-    const lx = 43 + 130 * k, flick = 1 + Math.sin(t * 2.2 + k * 1.9) * 0.05;
-    const lamp = c.createRadialGradient(lx, 20, 2, lx, 20, 46 * flick);
-    lamp.addColorStop(0, `rgba(255, 226, 140, ${0.6 * glow})`);
-    lamp.addColorStop(1, 'rgba(255, 226, 140, 0)');
-    c.fillStyle = lamp;
-    c.fillRect(lx - 50, 0, 100, 76);
-    c.fillStyle = '#e8c458';
-    c.beginPath(); c.arc(lx, 18, 5, 0, TAU); c.fill();
-  }
-}
-
 // --- the hoard: flat treasure shelves on the player's own back edge, between the stands and the floor, running out to the screen's end ---
 // Everything is flat 2D shapes in the game's muted tones, a few things on each shelf.
 const gold = '#d6ae4a', goldLight = '#ecd58a', goldDark = '#a98b46', cashGreen = '#7fa585', chestBrown = '#8b6a4c';
@@ -532,7 +491,7 @@ function vaultAdorn(c, p, person, gaze) {
   c.lineCap = 'round';
   // a necklace resting at the base of the neck: a short curve from one side of the neck down over the collarbone, with a pendant
   const kind = hashOf(person) % 3;
-  const nx = 4.6 * s, ny = y - 5.5 * s, drop = y + 9 * s;
+  const nx = 4.4 * s, ny = y + 0.8 * s, drop = y + 6 * s;
   c.lineJoin = 'round';
   if (kind === 1) {
     // pearls
@@ -540,22 +499,22 @@ function vaultAdorn(c, p, person, gaze) {
     c.strokeStyle = 'rgba(120, 110, 100, 0.35)';
     c.lineWidth = 0.4 * s;
     for (let q = 0; q <= 8; q++) {
-      const u = q / 8, bx = x - nx + 2 * nx * u, by = (1 - u) * (1 - u) * ny + 2 * u * (1 - u) * (drop + 4 * s) + u * u * ny;
+      const u = q / 8, bx = x - nx + 2 * nx * u, by = (1 - u) * (1 - u) * ny + 2 * u * (1 - u) * (drop + 3 * s) + u * u * ny;
       c.beginPath(); c.arc(bx, by, 1.15 * s, 0, TAU); c.fill(); c.stroke();
     }
   } else {
     c.strokeStyle = '#e0b842';
-    c.lineWidth = 1.2 * s;
+    c.lineWidth = 0.9 * s;
     c.lineCap = 'round';
     c.beginPath();
     c.moveTo(x - nx, ny);
-    c.quadraticCurveTo(x, drop + 4 * s, x + nx, ny);
+    c.quadraticCurveTo(x, drop + 3 * s, x + nx, ny);
     c.stroke();
     c.strokeStyle = 'rgba(255, 244, 190, 0.7)';
     c.lineWidth = 0.4 * s;
     c.beginPath();
     c.moveTo(x - nx, ny - 0.4 * s);
-    c.quadraticCurveTo(x, drop + 3.4 * s, x + nx, ny - 0.4 * s);
+    c.quadraticCurveTo(x, drop + 2.4 * s, x + nx, ny - 0.4 * s);
     c.stroke();
     // pendant: a coin or a gem
     if (kind === 0) {
@@ -595,7 +554,7 @@ function vaultAdorn(c, p, person, gaze) {
   void m;
 }
 
-const drawers = { vault: { scenery: vaultScenery, overlay: vaultOverlay, adorn: vaultAdorn }, weather: { scenery: weatherScenery, overlay: weatherOverlay, adorn: weatherAdorn, covers: p => (ageOf(p, weatherNow(p) && p.state.coatAt) < 1.8 ? 2 : p.state.w.rain > 0.35 ? 1 : 0) } };
+const drawers = { vault: { overlay: vaultOverlay, adorn: vaultAdorn }, weather: { scenery: weatherScenery, overlay: weatherOverlay, adorn: weatherAdorn, covers: p => (ageOf(p, weatherNow(p) && p.state.coatAt) < 1.8 ? 2 : p.state.w.rain > 0.35 ? 1 : 0) } };
 
 export const backdropIds = Object.keys(drawers);
 

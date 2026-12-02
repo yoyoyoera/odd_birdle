@@ -31,7 +31,8 @@ test('backgrounds draw in every situation and leave the canvas balanced', () => 
     for (const layer of ['scenery', 'overlay', 'adorn']) {
       for (const extra of [{}, { lead: 2 }, { lead: -3 }, { reduced: true }, { t: 0 }]) {
         const c = fakeContext();
-        assert.equal(drawBackdrop(c, id, facts(extra), layer, { x: 100, y: 80, s: 1, row: 1, hair: 2 }), true);
+        const drew = drawBackdrop(c, id, facts(extra), layer, { x: 100, y: 80, s: 1, row: 1, hair: 2 });
+        assert.equal(drew, !(id === 'vault' && layer === 'scenery'));   // the vault has no wall of its own
         assert.equal(c.stack, 0, `${id} ${layer} leaves saves unbalanced`);
       }
     }
