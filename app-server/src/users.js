@@ -83,6 +83,9 @@ export async function setNickname(db, user, input, now = Date.now()) {
 // Everything about a player: used by "Delete my data" (from the app) and by the code on the web page.
 export async function deleteUser(db, userId) {
   await db.batch([
+    db.prepare('DELETE FROM wallets WHERE user_id = ?1').bind(userId),
+    db.prepare('DELETE FROM owned_rackets WHERE user_id = ?1').bind(userId),
+    db.prepare('DELETE FROM ledger WHERE user_id = ?1').bind(userId),
     db.prepare('DELETE FROM clears WHERE user_id = ?1').bind(userId),
     db.prepare('DELETE FROM attempts WHERE user_id = ?1').bind(userId),
     db.prepare('DELETE FROM tokens WHERE user_id = ?1').bind(userId),

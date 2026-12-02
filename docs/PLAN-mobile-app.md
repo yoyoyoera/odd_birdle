@@ -501,3 +501,11 @@ Mac 세션 분업 (2026-11-25, 사용자 지시):
 **구현:** `rackets.js`(라켓 6종: Classic 원, Oval 세로 타원, Wide 가로 타원, Square 둥근 네모, Hex 육각형, Egg 달걀. 처음 만든 땅콩·캡슐 모양은 모양이 어색해서 무난한 모양으로 바꿨다. 모두 기본 라켓과 넓이가 같고, 모양이 곧 히트박스(모양을 채우는 원 약 30개로 판정)), `game.js`(`setRacketShape`, 여러 원으로 된 라켓의 접촉 판정), `app-closet.js`(가진 라켓·끼고 있는 라켓·코인, 기기 저장), 계정 화면의 라켓 줄과 미리보기, 상점 화면(오늘의 3개, 코인으로 구매, 두 번 눌러 구매). DAILY와 ONLINE은 항상 기본 라켓, 2인 대전은 **두 사람 모두 계정에서 고른 라켓**(한 계정으로 둘이 하므로). 시작 소유 라켓 4개(Classic, Oval, Wide, Square)와 코인 340은 **서버 지갑이 생기기 전까지의 가짜 값**이고 "GET TEST COINS" 버튼도 시험용이다. **출시 빌드에는 `shop` 기능을 켜지 않는다**(켜려면 서버 지갑·결제가 먼저).
 **빌드:** `node scripts/build-portal.mjs app --features=stages,online,daily,shop`
 
+
+## 14. 상점 서버 지갑 (2026-12-02, Mac 세션)
+**결정(사용자):** 상점·결제까지 12월 출시에 포함. 상점은 로그인한 계정만 쓴다(손님은 지갑이 없고 코인도 못 받는다). 데일리·온라인은 기본 라켓만.
+**구현:** 서버(`app-server/src/wallet.js`, 표 `wallets`·`owned_rackets`·`ledger`): 지갑은 처음 조회할 때 만들어지고 기본 라켓만 갖는다. `ledger`의 키(`daily:날짜`, `stage:번호`, `buy:라켓`, 나중에 `iap:영수증번호`)가 플레이어마다 유일하므로 보상·구매·영수증이 두 번 세어지지 않는다. 코인과 장부는 한 트랜잭션. 구매는 오늘 진열대(`shelfFor`, 서버와 앱이 같은 날짜 시드)에 있는 라켓만 되고, 동시에 여러 번 눌러도 한 번만 산다. 계정 삭제 때 지갑도 지운다.
+**API:** `GET /wallet`, `POST /shop/buy {id}`, `PUT /wallet/equip {id}`, `POST /rewards/stage {stage}`(스테이지별 첫 클리어 한 번), 데일리 클리어는 `POST /daily/finish` 응답에 `reward.coins`가 붙는다.
+**보상(시험 값, `wallet.js`의 `rewards`에서만 바꾼다):** 스테이지 첫 클리어 20(보스 40), 데일리 클리어 30, 데일리 1·2·3등 보너스 50/30/20.
+**앱:** `app-closet.js`는 서버 지갑의 사본을 기기에 두고(화면이 바로 뜨도록) 로그인 상태가 아니면 비운다. 가짜 시작 라켓·가짜 코인·GET TEST COINS 버튼은 없앴다. 손님이 상점에서 사려 하면 "Sign in to buy rackets."
+**남은 일:** (1) 인앱 결제(코인 팩): 앱 안 결제 플러그인, Apple·Google 영수증 서버 검증, `ledger`에 `iap:` 키로 지급, 환불 처리. (2) 서버 배포(D1 스키마 적용 포함). (3) 코인 팩 상품 ID·가격 확정, 스토어 등록은 GPT/Aside.

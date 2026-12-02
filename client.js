@@ -786,6 +786,8 @@ function noteFinish(view) {
     const unlocked = !bonusUnlocked(cleared) && bonusUnlocked([...cleared, selectedStage.id]);
     recordText = unlocked ? 'SECRET STAGE UNLOCKED' : stageLabel(selectedStage) + ' CLEARED ✓';
     stageProgress?.record(selectedStage.id);
+    // First-clear coins (the server counts each stage once).
+    if (Number.isInteger(selectedStage.id)) closet?.claimStage(selectedStage.id).then(earned => { if (earned > 0) noteCoins(earned); });
   }
   matchEnded(result === 'win');
   track('game_finish', mode === 'solo'
@@ -2314,6 +2316,7 @@ async function reportDailyTry(view, won) {
   if (answer.ok && answer.cleared) {
     dailyResult = answer.record;
     recordText = `DAILY CLEARED · #${answer.record.rank} TO CLEAR`;
+    if (answer.reward?.coins > 0) { recordText += ` · +${answer.reward.coins} COINS`; closet?.sync(appAccount?.profile); }
     refreshDaily();
   } else if (answer.ok) {
     dailyState = answer.state;
@@ -2537,7 +2540,8 @@ function renderShop() {
     const slot = 'A' + (shelf.indexOf(picked) + 1);
     const owned = closet.has(picked.id);
     pick.textContent = owned ? `${slot} · YOURS` : `${slot} · ◎ ${picked.price}`;
-    buy.disabled = owned;
+    buy.disabled = owned || !closet.signedIn;
+    if (!closet.signedIn && !owned) byId('shop-message').textContent = 'Sign in to buy rackets.';
   }
   const tray = byId('shop-tray');
   const dropped = racketById(shopHint.dropped);
@@ -2545,12 +2549,15 @@ function renderShop() {
   tray.innerHTML = dropped ? racketIcon(dropped, 38) : '';
 }
 
-function buySelected() {
+const shopFailure = { coins: 'Not enough coins.', login: 'Sign in to buy rackets.', owned: 'You already have it.', shelf: 'It left the shelf. Look again.', offline: 'No connection.' };
+
+async function buySelected() {
   const racket = racketById(shopHint.picked);
   if (!racket) return;
-  const result = closet.buy(racket.id);
+  byId('shop-buy').disabled = true;
+  const result = await closet.buy(racket.id);
   const added = appGrid ? `${racket.name} added to your rackets.` : `${racket.name} dropped. Put it on in ACCOUNT.`;
-  byId('shop-message').textContent = result.ok ? added : result.reason === 'coins' ? 'Not enough coins.' : 'Could not buy it.';
+  byId('shop-message').textContent = result.ok ? added : shopFailure[result.reason] ?? 'Could not buy it.';
   shopHint.dropped = result.ok ? racket.id : undefined;
   renderShop();
   if (appGrid && result.ok) renderRackets();
@@ -2564,8 +2571,15 @@ function shopClockText() {
   return `TODAY · NEW IN ${two(Math.floor(left / 3600))}:${two(Math.floor(left % 3600 / 60))}:${two(left % 60)}`;
 }
 
+async function syncCloset() {
+  if (!closet || !appAccount) return;
+  const profile = (await appAccount.me()) ?? appAccount.profile;
+  await closet.sync(profile);
+}
+
 function openShop() {
   setMode('shop');
+  syncCloset().then(() => { if (mode === 'shop') { renderShop(); if (appGrid) renderRackets(); } });
   shopHint.picked = undefined;
   shopHint.dropped = undefined;
   byId('shop-message').textContent = '';
@@ -2623,6 +2637,7 @@ function renderAccountRecords() {
 async function renderAccount() {
   renderAccountRecords();
   const profile = (await appAccount.me()) ?? appAccount.profile;
+  if (closet) closet.sync(profile).then(() => renderRackets());
   const providers = appAccount.providers();
   byId('ac-name').textContent = profile?.name ?? '…';
   byId('ac-status').textContent = !profile ? 'No connection.' : profile.account ? 'Signed in' : 'Playing as a guest';
@@ -2648,13 +2663,24 @@ function openAccount() {
   if (closet && !appGrid) startPreview();
 }
 
+// The coins a stage clear just paid: shown with the result when there is room for it.
+function noteCoins(earned) {
+  if (/CLEARED/.test(recordText ?? '')) recordText += ` · +${earned} COINS`;
+  const label = byId('shop-coins');
+  if (label && !byId('shop-coins').closest('[hidden]')) renderShop();
+}
+
 function initAppShop(storage) {
-  closet = createCloset(storage);
+  // The account is made a little later, so the closet reaches it through the page's own variable.
+  closet = createCloset(storage, {
+    account: {
+      wallet: () => appAccount.wallet(), buy: id => appAccount.buy(id), equip: id => appAccount.equip(id), claimStage: stage => appAccount.claimStage(stage)
+    }
+  });
   byId('ac-shop').hidden = false;
   byId('ac-shop').addEventListener('click', openShop);
   byId('shop-account').addEventListener('click', openAccount);
   byId('shop-buy').addEventListener('click', buySelected);
-  byId('shop-coins-add').addEventListener('click', () => { closet.addCoins(100); renderShop(); });
 }
 
 function mountAppMenu() {

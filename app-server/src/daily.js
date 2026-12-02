@@ -1,6 +1,7 @@
 import { dailyFor, minimumSeconds, utcDate } from '../../daily-plan.js';
 import { randomToken } from './util.js';
 import { nameOf } from './users.js';
+import { grantDaily } from './wallet.js';
 
 export const boardSize = 10;
 const tokenMs = 3 * 60 * 60 * 1000;
@@ -98,5 +99,7 @@ export async function finishAttempt(db, user, { token, won, mine, theirs } = {},
     throw new Error('could not record the clear');
   }
   const made = await db.prepare('SELECT * FROM clears WHERE user_id = ?1 AND date = ?2').bind(user.id, plan.date).first();
-  return remember(db, token, now, { ok: true, cleared: true, record: await clearOf(db, made), fresh: true });
+  const record = await clearOf(db, made);
+  const reward = await grantDaily(db, user, plan.date, record.rank, now);
+  return remember(db, token, now, { ok: true, cleared: true, record, fresh: true, ...(reward.coins > 0 ? { reward } : {}) });
 }

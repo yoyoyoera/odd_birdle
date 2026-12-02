@@ -8,11 +8,12 @@ import { finishAttempt, getToday, startAttempt } from './daily.js';
 import { consumeNonce, issueNonce, signIn, verifyIdToken } from './login.js';
 import { exchangeCode, open, revokeToken, seal } from './apple.js';
 import { parseReport, recordError } from './errors.js';
+import { buyRacket, claimStage, equipRacket, walletOf } from './wallet.js';
 
 const base = '/api/app/v1';
 
 // Requests per hour from one address, by what they ask for.
-const limits = { guest: 20, login: 40, nonce: 80, delete: 10, report: 40, error: 30 };
+const limits = { guest: 20, login: 40, nonce: 80, delete: 10, report: 40, error: 30, shop: 120 };
 
 function corsHeaders(origin) {
   return origin && originSource(origin)
@@ -148,6 +149,19 @@ export function createHandler({ fetcher = fetch, now = () => Date.now() } = {}) 
           if (!data) return fail('bad-request');
           const result = await finishAttempt(db, user, data, now());
           return reply(result, result.ok ? 200 : 422);
+        }
+        case 'GET /wallet': {
+          const result = await walletOf(db, user, now());
+          return result.ok ? reply(result) : fail(result.reason, result.status);
+        }
+        case 'POST /shop/buy': case 'PUT /wallet/equip': case 'POST /rewards/stage': {
+          if (await limited('shop')) return fail('rate-limited', 429);
+          const data = await body(request);
+          if (!data) return fail('bad-request');
+          const result = route === 'POST /shop/buy' ? await buyRacket(db, user, data.id, now())
+            : route === 'PUT /wallet/equip' ? await equipRacket(db, user, data.id, now())
+              : await claimStage(db, user, data.stage, now());
+          return result.ok ? reply(result) : fail(result.reason, result.status);
         }
         case 'POST /report': {
           if (await limited('report')) return fail('rate-limited', 429);

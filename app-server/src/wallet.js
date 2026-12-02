@@ -1,0 +1,98 @@
+// The player's coins and rackets, kept on the server so they survive a new phone or a reinstall. Only accounts have one.
+import { catalog, racketById, shelfFor } from '../../rackets.js';
+import { utcDate } from '../../daily-plan.js';
+import { validClears, stages } from '../../stages.js';
+
+// Coins earned by playing. These are the first numbers to try, not final ones: change them here only.
+export const rewards = {
+  stage: 20,          // the first clear of a stage
+  bossStage: 40,      // the first clear of a boss stage
+  daily: 30,          // a DAILY clear
+  dailyPlace: [50, 30, 20]  // on top of that, for the first three clears of the day
+};
+
+const plain = 'classic';
+const bossIds = new Set(stages.filter(stage => stage.boss).map(stage => stage.id));
+
+// The wallet is made the first time it is looked at: nothing but the plain racket.
+async function ensure(db, userId, now) {
+  await db.batch([
+    db.prepare('INSERT OR IGNORE INTO wallets(user_id, coins, equipped) VALUES(?1, 0, ?2)').bind(userId, plain),
+    db.prepare('INSERT OR IGNORE INTO owned_rackets(user_id, racket_id, acquired_at) VALUES(?1, ?2, ?3)').bind(userId, plain, now)
+  ]);
+}
+
+export async function walletOf(db, user, now = Date.now()) {
+  if (!user.is_account) return { ok: false, reason: 'login-required', status: 403 };
+  await ensure(db, user.id, now);
+  const [wallet, owned] = await Promise.all([
+    db.prepare('SELECT coins, equipped FROM wallets WHERE user_id = ?1').bind(user.id).first(),
+    db.prepare('SELECT racket_id FROM owned_rackets WHERE user_id = ?1 ORDER BY acquired_at, racket_id').bind(user.id).all()
+  ]);
+  const date = utcDate(now);
+  return {
+    ok: true, coins: wallet.coins, equipped: wallet.equipped, owned: owned.results.map(row => row.racket_id),
+    shelf: shelfFor(date).map(item => ({ id: item.id, price: item.price })), date
+  };
+}
+
+// Coins in, once per key. The ledger row and the coins change together or not at all.
+export async function grant(db, userId, key, amount, reason, now = Date.now()) {
+  if (!Number.isInteger(amount) || amount <= 0) return false;
+  await ensure(db, userId, now);
+  const [added] = await db.batch([
+    db.prepare('INSERT OR IGNORE INTO ledger(user_id, key, amount, reason, created_at) VALUES(?1, ?2, ?3, ?4, ?5)').bind(userId, key, amount, reason, now),
+    db.prepare('UPDATE wallets SET coins = coins + ?3 WHERE user_id = ?1 AND changes() > 0').bind(userId, key, amount)
+  ]);
+  return added.meta.changes > 0;
+}
+
+// What a DAILY clear earns: the clear itself, and a bonus for the first three places of the day.
+export async function grantDaily(db, user, date, place, now = Date.now()) {
+  if (!user.is_account) return { coins: 0 };
+  let coins = 0;
+  if (await grant(db, user.id, 'daily:' + date, rewards.daily, 'daily', now)) coins += rewards.daily;
+  const bonus = rewards.dailyPlace[place - 1];
+  if (bonus && await grant(db, user.id, 'daily-place:' + date, bonus, 'daily-place', now)) coins += bonus;
+  return { coins };
+}
+
+// The first clear of a stage. The app tells us it happened; one claim per stage, and the stage must exist.
+export async function claimStage(db, user, stage, now = Date.now()) {
+  if (!user.is_account) return { ok: false, reason: 'login-required', status: 403 };
+  if (validClears([stage]).length !== 1) return { ok: false, reason: 'bad-request', status: 400 };
+  const amount = bossIds.has(stage) ? rewards.bossStage : rewards.stage;
+  const fresh = await grant(db, user.id, 'stage:' + stage, amount, 'stage', now);
+  return { ok: true, earned: fresh ? amount : 0, ...await walletOf(db, user, now) };
+}
+
+// One racket from today's shelf, for coins. Taking the coins and giving the racket is one transaction.
+export async function buyRacket(db, user, id, now = Date.now()) {
+  if (!user.is_account) return { ok: false, reason: 'login-required', status: 403 };
+  const racket = typeof id === 'string' ? racketById(id) : undefined;
+  if (!racket || racket.price <= 0) return { ok: false, reason: 'not-for-sale', status: 404 };
+  if (!shelfFor(utcDate(now)).some(item => item.id === racket.id)) return { ok: false, reason: 'not-on-shelf', status: 409 };
+  await ensure(db, user.id, now);
+  if (await db.prepare('SELECT 1 AS yes FROM owned_rackets WHERE user_id = ?1 AND racket_id = ?2').bind(user.id, racket.id).first()) {
+    return { ok: false, reason: 'owned', status: 409 };
+  }
+  const key = 'buy:' + racket.id;
+  const [paid] = await db.batch([
+    db.prepare('UPDATE wallets SET coins = coins - ?2 WHERE user_id = ?1 AND coins >= ?2').bind(user.id, racket.price),
+    db.prepare('INSERT INTO ledger(user_id, key, amount, reason, created_at) SELECT ?1, ?2, ?3, ?4, ?5 WHERE changes() > 0').bind(user.id, key, -racket.price, 'buy', now),
+    db.prepare('INSERT OR IGNORE INTO owned_rackets(user_id, racket_id, acquired_at) SELECT ?1, ?2, ?3 WHERE EXISTS (SELECT 1 FROM ledger WHERE user_id = ?1 AND key = ?4)').bind(user.id, racket.id, now, key)
+  ]);
+  if (paid.meta.changes === 0) return { ok: false, reason: 'coins', status: 402 };
+  return walletOf(db, user, now);
+}
+
+export async function equipRacket(db, user, id, now = Date.now()) {
+  if (!user.is_account) return { ok: false, reason: 'login-required', status: 403 };
+  if (typeof id !== 'string' || !racketById(id)) return { ok: false, reason: 'bad-request', status: 400 };
+  await ensure(db, user.id, now);
+  const done = await db.prepare('UPDATE wallets SET equipped = ?2 WHERE user_id = ?1 AND EXISTS (SELECT 1 FROM owned_rackets WHERE user_id = ?1 AND racket_id = ?2)').bind(user.id, id).run();
+  if (done.meta.changes === 0) return { ok: false, reason: 'not-owned', status: 409 };
+  return walletOf(db, user, now);
+}
+
+export const racketIds = catalog.map(item => item.id);

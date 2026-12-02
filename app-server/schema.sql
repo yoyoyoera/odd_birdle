@@ -98,3 +98,25 @@ CREATE TABLE IF NOT EXISTS errors (
   last_seen INTEGER NOT NULL,
   PRIMARY KEY (signature, platform, version)
 );
+
+-- The shop (docs/PLAN-mobile-app.md, section 14). Only accounts have a wallet. `ledger` holds one row per coin movement; its
+-- key is unique per player, so a reward, a purchase or a store receipt can never be counted twice.
+CREATE TABLE IF NOT EXISTS wallets (
+  user_id TEXT PRIMARY KEY,
+  coins INTEGER NOT NULL DEFAULT 0 CHECK (coins >= 0),
+  equipped TEXT NOT NULL DEFAULT 'classic'
+);
+CREATE TABLE IF NOT EXISTS owned_rackets (
+  user_id TEXT NOT NULL,
+  racket_id TEXT NOT NULL,
+  acquired_at INTEGER NOT NULL,
+  PRIMARY KEY (user_id, racket_id)
+);
+CREATE TABLE IF NOT EXISTS ledger (
+  user_id TEXT NOT NULL,
+  key TEXT NOT NULL,
+  amount INTEGER NOT NULL,
+  reason TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (user_id, key)
+);

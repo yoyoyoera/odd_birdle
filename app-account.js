@@ -92,6 +92,11 @@ export function createAccount({ base, storage, request = (...args) => fetch(...a
       if (answer.body.ok) profile = undefined;
       return answer.body;
     },
+    // The shop (accounts only): the wallet, a purchase, the racket in hand, a stage's first-clear coins.
+    wallet: async () => (await asPlayer('GET', '/wallet')).body,
+    buy: async id => (await asPlayer('POST', '/shop/buy', { body: { id } })).body,
+    equip: async id => (await asPlayer('PUT', '/wallet/equip', { body: { id } })).body,
+    claimStage: async stage => (await asPlayer('POST', '/rewards/stage', { body: { stage } })).body,
     async report(date, rank) {
       return (await asPlayer('POST', '/report', { body: { date, rank } })).body;
     },

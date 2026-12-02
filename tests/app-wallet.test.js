@@ -1,0 +1,145 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createTestDb } from '../app-server/test-db.js';
+import { createHandler } from '../app-server/src/index.js';
+import { rewards } from '../app-server/src/wallet.js';
+import { shelfFor } from '../rackets.js';
+import { utcDate, dailyFor, minimumSeconds } from '../daily-plan.js';
+
+const origin = 'https://app.oddbirdle';
+
+// An account the way the server sees one: a guest whose row is marked as signed in.
+async function setup() {
+  const db = createTestDb();
+  const clock = { now: Date.UTC(2026, 10, 26, 3, 0, 0) };
+  const handle = createHandler({ now: () => clock.now });
+  const env = { DB: db, DELETE_CODE_KEY: 'k', TOKEN_KEY: 't' };
+  let ip = 0;
+  const call = async (method, path, { auth, body } = {}) => {
+    const response = await handle(new Request('https://oddbirdle.pages.dev/api/app/v1' + path, {
+      method, headers: { origin, 'cf-connecting-ip': `10.1.0.${++ip % 250}`, ...(auth ? { authorization: `Bearer ${auth.userId}.${auth.secret}` } : {}) },
+      body: body === undefined ? undefined : JSON.stringify(body)
+    }), env);
+    return { status: response.status, body: await response.json().catch(() => undefined) };
+  };
+  const player = async ({ account = true } = {}) => {
+    const g = (await call('POST', '/guest')).body;
+    if (account) db.raw.prepare('UPDATE users SET is_account = 1 WHERE id = ?').run(g.userId);
+    return g;
+  };
+  return { db, clock, call, player };
+}
+
+const todays = ctx => shelfFor(utcDate(ctx.clock.now)).map(item => item.id);
+
+test('a guest has no wallet; an account starts with the plain racket and no coins', async () => {
+  const ctx = await setup();
+  const guest = await ctx.player({ account: false });
+  const refused = await ctx.call('GET', '/wallet', { auth: guest });
+  assert.equal(refused.status, 403);
+  assert.equal(refused.body.reason, 'login-required');
+  const me = await ctx.player();
+  const wallet = await ctx.call('GET', '/wallet', { auth: me });
+  assert.equal(wallet.status, 200);
+  assert.equal(wallet.body.coins, 0);
+  assert.deepEqual(wallet.body.owned, ['classic']);
+  assert.equal(wallet.body.equipped, 'classic');
+  assert.deepEqual(wallet.body.shelf.map(item => item.id), todays(ctx), 'the same shelf the app shows offline');
+});
+
+test('a stage pays once, a boss pays more, an unknown stage pays nothing', async () => {
+  const ctx = await setup();
+  const me = await ctx.player();
+  const first = await ctx.call('POST', '/rewards/stage', { auth: me, body: { stage: 3 } });
+  assert.equal(first.body.earned, rewards.stage);
+  assert.equal(first.body.coins, rewards.stage);
+  const again = await ctx.call('POST', '/rewards/stage', { auth: me, body: { stage: 3 } });
+  assert.equal(again.body.earned, 0);
+  assert.equal(again.body.coins, rewards.stage);
+  const boss = await ctx.call('POST', '/rewards/stage', { auth: me, body: { stage: 10 } });
+  assert.equal(boss.body.earned, rewards.bossStage);
+  for (const stage of [0, 99, 'x', 2.5, null]) {
+    assert.equal((await ctx.call('POST', '/rewards/stage', { auth: me, body: { stage } })).status, 400);
+  }
+  const guest = await ctx.player({ account: false });
+  assert.equal((await ctx.call('POST', '/rewards/stage', { auth: guest, body: { stage: 1 } })).status, 403);
+});
+
+test('a racket on today\'s shelf is bought once with coins; nothing else can be bought', async () => {
+  const ctx = await setup();
+  const me = await ctx.player();
+  const [id] = todays(ctx);
+  const poor = await ctx.call('POST', '/shop/buy', { auth: me, body: { id } });
+  assert.equal(poor.status, 402);
+  assert.equal(poor.body.reason, 'coins');
+  ctx.db.raw.prepare('UPDATE wallets SET coins = 1000 WHERE user_id = ?').run(me.userId);
+  const bought = await ctx.call('POST', '/shop/buy', { auth: me, body: { id } });
+  assert.equal(bought.body.ok, true);
+  assert.ok(bought.body.owned.includes(id));
+  const price = shelfFor(utcDate(ctx.clock.now)).find(item => item.id === id).price;
+  assert.equal(bought.body.coins, 1000 - price);
+  assert.equal((await ctx.call('POST', '/shop/buy', { auth: me, body: { id } })).body.reason, 'owned');
+  assert.equal((await ctx.call('GET', '/wallet', { auth: me })).body.coins, 1000 - price, 'a second try costs nothing');
+  assert.equal((await ctx.call('POST', '/shop/buy', { auth: me, body: { id: 'classic' } })).body.reason, 'not-for-sale');
+  assert.equal((await ctx.call('POST', '/shop/buy', { auth: me, body: { id: 'nope' } })).body.reason, 'not-for-sale');
+  const offShelf = ['oval', 'wide', 'square', 'hex', 'egg'].find(racket => !todays(ctx).includes(racket));
+  assert.equal((await ctx.call('POST', '/shop/buy', { auth: me, body: { id: offShelf } })).body.reason, 'not-on-shelf');
+});
+
+test('many buys at once take the coins and give the racket only once', async () => {
+  const ctx = await setup();
+  const me = await ctx.player();
+  const [id] = todays(ctx);
+  const price = shelfFor(utcDate(ctx.clock.now)).find(item => item.id === id).price;
+  ctx.db.raw.prepare('UPDATE wallets SET coins = 0 WHERE user_id = ?').run(me.userId);
+  await ctx.call('GET', '/wallet', { auth: me });
+  ctx.db.raw.prepare('UPDATE wallets SET coins = ? WHERE user_id = ?').run(price * 3, me.userId);
+  const answers = await Promise.all(Array.from({ length: 6 }, () => ctx.call('POST', '/shop/buy', { auth: me, body: { id } })));
+  assert.equal(answers.filter(answer => answer.body.ok).length, 1);
+  assert.equal((await ctx.call('GET', '/wallet', { auth: me })).body.coins, price * 2);
+});
+
+test('only an owned racket can be held', async () => {
+  const ctx = await setup();
+  const me = await ctx.player();
+  const [id] = todays(ctx);
+  assert.equal((await ctx.call('PUT', '/wallet/equip', { auth: me, body: { id } })).body.reason, 'not-owned');
+  ctx.db.raw.prepare('UPDATE wallets SET coins = 1000 WHERE user_id = ?').run(me.userId);
+  await ctx.call('POST', '/shop/buy', { auth: me, body: { id } });
+  const held = await ctx.call('PUT', '/wallet/equip', { auth: me, body: { id } });
+  assert.equal(held.body.equipped, id);
+  assert.equal((await ctx.call('PUT', '/wallet/equip', { auth: me, body: { id: 'classic' } })).body.equipped, 'classic');
+  assert.equal((await ctx.call('PUT', '/wallet/equip', { auth: me, body: { id: 'x' } })).status, 400);
+});
+
+test('a DAILY clear pays, with a bonus for the first three places, once', async () => {
+  const ctx = await setup();
+  const plan = dailyFor(utcDate(ctx.clock.now));
+  const clear = async who => {
+    const start = await ctx.call('POST', '/daily/start', { auth: who });
+    ctx.clock.now += (minimumSeconds(plan.points) + 5) * 1000;
+    return ctx.call('POST', '/daily/finish', { auth: who, body: { token: start.body.token, won: true, mine: plan.points, theirs: 1 } });
+  };
+  const players = [await ctx.player(), await ctx.player(), await ctx.player(), await ctx.player()];
+  const answers = [];
+  for (const who of players) answers.push(await clear(who));
+  const coins = await Promise.all(players.map(async who => (await ctx.call('GET', '/wallet', { auth: who })).body.coins));
+  assert.deepEqual(coins, [rewards.daily + 50, rewards.daily + 30, rewards.daily + 20, rewards.daily]);
+  assert.equal(answers[0].body.reward.coins, rewards.daily + 50);
+  // Asking again changes nothing.
+  assert.equal((await ctx.call('GET', '/wallet', { auth: players[0] })).body.coins, rewards.daily + 50);
+  // A guest clears and earns nothing, and has no wallet.
+  const guest = await ctx.player({ account: false });
+  const late = await clear(guest);
+  assert.equal(late.body.reward, undefined);
+});
+
+test('deleting the account deletes the wallet', async () => {
+  const ctx = await setup();
+  const me = await ctx.player();
+  await ctx.call('POST', '/rewards/stage', { auth: me, body: { stage: 1 } });
+  assert.equal((await ctx.call('DELETE', '/me', { auth: me })).body.ok, true);
+  for (const table of ['wallets', 'owned_rackets', 'ledger']) {
+    assert.equal(ctx.db.raw.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE user_id = ?`).get(me.userId).n, 0, table);
+  }
+});

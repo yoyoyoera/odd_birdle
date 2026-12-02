@@ -1,58 +1,75 @@
-// The player's rackets: which ones they own, which one they hold, and the coins to buy more (the shop, section 11 of the plan).
-// For now this lives on the device: the account's server wallet comes later, and the starting rackets and coins below stand in for it.
-import { racketById, plainRacket, starterOwned } from './rackets.js';
+// The player's rackets: which ones they own, which one they hold, and the coins to buy more (the shop, section 14 of the plan).
+// The account's wallet on the server is the truth. This keeps a copy on the device so the screens work without waiting, and
+// a guest (no account) has only the plain racket and no coins.
+import { racketById, plainRacket } from './rackets.js';
 
 export const closetKey = 'oddbirdle-closet';
-export const starterCoins = 340;
 
-export function createCloset(storage, { starting = starterOwned, coins = starterCoins } = {}) {
+export function createCloset(storage, { account } = {}) {
   let state;
+  let signedIn = false;
+  const fresh = () => ({ owned: [plainRacket.id], equipped: plainRacket.id, coins: 0 });
+  function sane(saved) {
+    if (!saved || !Array.isArray(saved.owned) || !Number.isFinite(saved.coins)) return fresh();
+    const owned = saved.owned.filter(id => racketById(id));
+    if (!owned.includes(plainRacket.id)) owned.unshift(plainRacket.id);
+    return { owned, equipped: owned.includes(saved.equipped) ? saved.equipped : plainRacket.id, coins: Math.max(0, saved.coins) };
+  }
   function load() {
     if (state) return state;
-    try {
-      const saved = JSON.parse(storage?.getItem(closetKey) ?? 'null');
-      if (saved && Array.isArray(saved.owned) && Number.isFinite(saved.coins)) {
-        state = { owned: saved.owned.filter(id => racketById(id)), equipped: racketById(saved.equipped) ? saved.equipped : plainRacket.id, coins: saved.coins };
-      }
-    } catch { /* a fresh closet */ }
-    state ??= { owned: [...starting], equipped: plainRacket.id, coins };
-    if (!state.owned.includes(plainRacket.id)) state.owned.unshift(plainRacket.id);
-    if (!state.owned.includes(state.equipped)) state.equipped = plainRacket.id;
+    try { state = sane(JSON.parse(storage?.getItem(closetKey) ?? 'null')); } catch { state = fresh(); }
     return state;
   }
   const save = () => { try { storage?.setItem(closetKey, JSON.stringify(state)); } catch { /* kept for this visit */ } };
+  const apply = wallet => { state = sane(wallet); save(); };
+  const reasons = { coins: 'coins', owned: 'owned', 'not-for-sale': 'unknown', 'not-on-shelf': 'shelf', 'login-required': 'login' };
+
   return {
     get owned() { return [...load().owned]; },
     get equipped() { return load().equipped; },
     get coins() { return load().coins; },
+    get signedIn() { return signedIn; },
     has: id => load().owned.includes(id),
     // The racket in hand, as the game wants it (the plain one is no shape at all).
     get shape() {
       const racket = racketById(load().equipped);
       return racket && racket.id !== plainRacket.id ? racket : undefined;
     },
+    // Takes the server's word for what this player has. A guest, or no answer at all, leaves the device's copy as it is
+    // (a guest's copy is the empty one).
+    async sync(profile) {
+      signedIn = Boolean(profile?.account);
+      if (!signedIn) { state = fresh(); save(); return false; }
+      const wallet = await account.wallet();
+      if (wallet?.ok) { apply(wallet); return true; }
+      return false;
+    },
     equip(id) {
       if (!load().owned.includes(id) || !racketById(id)) return false;
       state.equipped = id;
       save();
+      if (signedIn) account?.equip(id).then(answer => { if (answer?.ok) apply(answer); }, () => {});
       return true;
     },
-    // One racket for coins: only an unowned racket that is for sale, and only with enough coins.
-    buy(id) {
+    // One racket for coins: the server checks the shelf, the price and the coins and answers with the new wallet.
+    async buy(id) {
       const racket = racketById(id);
       load();
       if (!racket || racket.price <= 0) return { ok: false, reason: 'unknown' };
+      if (!signedIn) return { ok: false, reason: 'login' };
       if (state.owned.includes(id)) return { ok: false, reason: 'owned' };
-      if (state.coins < racket.price) return { ok: false, reason: 'coins' };
-      state.coins -= racket.price;
-      state.owned.push(id);
-      save();
-      return { ok: true };
+      const answer = await account.buy(id);
+      if (answer?.ok) { apply(answer); return { ok: true }; }
+      if (answer?.reason === 'offline') return { ok: false, reason: 'offline' };
+      return { ok: false, reason: reasons[answer?.reason] ?? 'failed' };
     },
-    // Test coins only (until real ones exist).
-    addCoins(amount) {
-      load().coins += amount;
-      save();
+    // Coins for the first clear of a stage. Returns how many were earned (0 when it was claimed before or the player is a guest).
+    async claimStage(stage) {
+      if (!signedIn) return 0;
+      const answer = await account.claimStage(stage);
+      if (!answer?.ok) return 0;
+      apply(answer);
+      return answer.earned ?? 0;
     }
   };
 }
