@@ -25,7 +25,9 @@ export const catalog = [
   skin('flame', 'Flame', 240, 'Burns all around, brighter the faster you swing.'),
   skin('wings', 'Golden Wings', 240, 'Wings flap outside a golden racket.'),
   backdrop('stadium', 'Stadium', 0, 'The usual stands.'),
-  backdrop('weather', 'Weather', 480, 'Sun when you lead, cloud when level, rain when behind.')
+  backdrop('weather', 'Weather', 480, 'Sun when you lead, grey when level, rain and raincoats when behind.'),
+  backdrop('cheer', 'Cheer Squad', 360, 'Flags and pom-poms from your fans; confetti on every point.'),
+  backdrop('vault', 'Vault', 600, 'A bank vault of gold; your fans wear shades and bling, cash rains on every point.')
 ];
 
 // Any #rrggbb the player picks, for a skin that has colours at all; otherwise (or when the saved value is damaged) its own first colour.

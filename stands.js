@@ -300,7 +300,7 @@ function spectatorsForBoo(stands, boo) {
   return selected;
 }
 
-export function drawStands(ctx, stands, { gaze, gazes, palette, cheer, boo, now = 0, jolt = 0, mood = noMood, bombDuck, scenery, adorn, covers }) {
+export function drawStands(ctx, stands, { gaze, gazes, palette, cheer: cheerNow, boo, now = 0, jolt = 0, mood = noMood, bombDuck, scenery, adorn, covers }) {
   let tones = toneCache.get(palette);
   if (!tones) toneCache.set(palette, tones = tonesFor(palette));
   const { effect, effectAge, wind, standing, surprise, clock, tension = 0, wave } = mood;
@@ -320,6 +320,9 @@ export function drawStands(ctx, stands, { gaze, gazes, palette, cheer, boo, now 
     ctx.clip();
     for (const p of stands.people) {
       if (p.row !== row) continue;
+      // A fan whose coat just went on or off (the point that changed the weather) takes no part in that point's reaction.
+      const coat = covers?.(p) ?? 0;
+      const cheer = coat === 2 ? undefined : cheerNow;
       // Each person backs a side (or nobody): their side's point is joy, the other side's is grief.
       const team = p.team ?? (p.x < 450 ? 'left' : 'right');
       const seconds = cheer ? (now - cheer.since) / 1000 - p.delay : 0;
@@ -365,7 +368,7 @@ export function drawStands(ctx, stands, { gaze, gazes, palette, cheer, boo, now 
       ctx.rotate(tilt);
       ctx.translate(-p.x, -(y + 40 * s));
       // Someone zipped into a raincoat keeps their arms in: they only move up and down (jumping, ducking, drooping).
-      const armsIn = covers?.(p);
+      const armsIn = coat > 0;
       drawPerson(ctx, p, tones, armsIn ? {
         raise: 0, boo: 0, droop, clock, lean, gaze: look, duck: 0, clap: 0, hold: 0
       } : {
