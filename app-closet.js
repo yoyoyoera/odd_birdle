@@ -1,7 +1,7 @@
 // The player's rackets: which ones they own, which one they hold, and the coins to buy more (the shop, section 14 of the plan).
 // The account's wallet on the server is the truth. This keeps a copy on the device so the screens work without waiting, and
 // a guest (no account) has only the plain racket and no coins.
-import { catalog, racketById, plainRacket, colourOf } from './rackets.js';
+import { catalog, racketById, plainRacket, colourOf, hexColour } from './rackets.js';
 
 export const closetKey = 'oddbirdle-closet';
 
@@ -16,7 +16,7 @@ export function createCloset(storage, { account, demo = false } = {}) {
     if (!owned.includes(plainRacket.id)) owned.unshift(plainRacket.id);
     // The colour picks live on the device only (they are not part of the wallet the server keeps).
     const colours = {};
-    for (const [id, value] of Object.entries(saved.colours ?? {})) if (racketById(id)?.colours?.includes(value)) colours[id] = value;
+    for (const [id, value] of Object.entries(saved.colours ?? {})) if (racketById(id)?.colours && hexColour.test(value)) colours[id] = value.toLowerCase();
     return { owned, equipped: owned.includes(saved.equipped) ? saved.equipped : plainRacket.id, coins: Math.max(0, saved.coins), colours };
   }
   function load() {
@@ -37,9 +37,10 @@ export function createCloset(storage, { account, demo = false } = {}) {
     has: id => load().owned.includes(id),
     // The colour this skin is drawn in (undefined for a skin with only one colour).
     colour: id => colourOf(racketById(id), load().colours[id]),
+    defaultColour: id => racketById(id)?.colours?.[0],
     setColour(id, value) {
-      if (!racketById(id)?.colours?.includes(value)) return false;
-      load().colours[id] = value;
+      if (!racketById(id)?.colours || !hexColour.test(value)) return false;
+      load().colours[id] = value.toLowerCase();
       save();
       return true;
     },

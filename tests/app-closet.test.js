@@ -85,13 +85,14 @@ test('damaged or odd saved data does not break the closet', () => {
   assert.equal(createCloset(storage, { account: account() }).coins, 0);
 });
 
-test('a colour pick is kept per skin, only from that skin\'s own colours, and survives a wallet from the server', async () => {
+test('a colour pick is kept per skin, any #rrggbb for skins that have colours, and survives a wallet from the server', async () => {
   const storage = memory();
   const closet = createCloset(storage, { account: account({ wallet: async () => wallet() }) });
   await closet.sync(member);
   assert.equal(closet.colour('classic'), '#a9d678', 'the first colour is the default');
-  assert.equal(closet.setColour('classic', '#7fb4d8'), true);
-  assert.equal(closet.setColour('classic', '#123456'), false);
+  assert.equal(closet.setColour('classic', '#7FB4D8'), true);
+  assert.equal(closet.colour('classic'), '#7fb4d8');
+  assert.equal(closet.setColour('classic', 'red'), false);
   assert.equal(closet.setColour('flame', '#ff0000'), false, 'fire has one colour');
   assert.equal(closet.colour('flame'), undefined);
   await closet.sync(member);

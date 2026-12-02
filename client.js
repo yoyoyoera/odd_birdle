@@ -1202,7 +1202,7 @@ function skinFacts(position, r, side) {
   const squash = squashes[side];
   const flash = skinRuntime.flash ? { mine: skinRuntime.flash.mine, age: (now - skinRuntime.flash.at) / 1000 } : undefined;
   return {
-    x: position.x, y: position.y, r, t: now / 1000, ink: palette.ink, colour: closet?.colour(closet.equipped), score: drawnView?.score?.[side] ?? 0, toward,
+    x: position.x, y: position.y, r, t: now / 1000, ink: palette.ink, colour: closet?.colour(closet.equipped), effect: drawnView?.effect, shake: drawnView?.shake ?? 0, score: drawnView?.score?.[side] ?? 0, toward,
     vx: skinRuntime.vx, vy: skinRuntime.vy, sinceHit: squash ? (now - squash.start) / 1000 : 9, flash, mirror: mirrored(),
     reduced: reduceMotion.matches, state: skinRuntime.state
   };
@@ -2433,7 +2433,7 @@ function racketIcon(racket, size) {
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = size * scale;
     const context = canvas.getContext('2d');
-    const r = size * scale * (racket.id === 'flame' ? 0.3 : 0.34);   // every circle the same size (the wings reach out of it)
+    const r = size * scale * (racket.id === 'flame' ? 0.27 : 0.34);   // every circle the same size (the wings reach out of it)
     const centre = size * scale / 2;
     context.lineJoin = 'round';
     if (racket.id === 'classic') {
@@ -2443,12 +2443,12 @@ function racketIcon(racket, size) {
       context.fill();
     } else {
       drawSkin(context, racket.id, {
-        x: centre, y: centre + (racket.id === 'flame' ? r * 0.35 : 0), r, t: 0.6, ink: palette.ink, colour, score: 8, toward: { dx: 1, dy: -0.5, dist: 90 },
+        x: centre, y: centre, r, t: 0.6, ink: palette.ink, colour, score: 8, toward: { dx: 1, dy: -0.5, dist: 90 },
         vx: -260, vy: 180, sinceHit: 9, flash: racket.id === 'minicourt' ? { mine: true, age: 0.2 } : undefined, mirror: false, reduced: false, state: {}
       });
     }
     context.beginPath();
-    context.arc(centre, centre + (racket.id === 'flame' ? r * 0.35 : 0), r, 0, Math.PI * 2);
+    context.arc(centre, centre, r, 0, Math.PI * 2);
     context.lineWidth = 2 * scale * 0.6;
     context.strokeStyle = palette.ink;
     context.stroke();
@@ -2525,6 +2525,9 @@ function renderRackets() {
   setText(byId('ac-rackets-note'), 'Skins change how your racket looks.');
   if (appGrid) setText(byId('app-equipped-name'), racketById(closet.equipped).name);
   const row = byId('ac-rackets');
+  const first = !row.dataset.ready;
+  const kept = row.scrollLeft;
+  if (first) { row.dataset.ready = '1'; dragScroll(row); }
   row.replaceChildren(...closet.owned.map(id => {
     const racket = racketById(id);
     const button = document.createElement('button');
@@ -2539,30 +2542,118 @@ function renderRackets() {
     });
     return button;
   }));
-  row.querySelector('[aria-selected="true"]')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+  // Choosing a racket must not throw the row back to the start (or jump it): it stays where the finger left it.
+  if (first) row.querySelector('[aria-selected="true"]')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+  else row.scrollLeft = kept;
   renderColours();
 }
 
-// The colours of the racket in hand (a skin with a fixed look has none, and the row hides).
-function renderColours() {
-  const row = byId('ac-colours');
-  if (!row) return;
+// A row that slides sideways under a finger. The browser's own scrolling kept losing to the buttons in the row, so the finger
+// drags the row itself (with a little glide after the lift), and a drag never counts as a press on a racket.
+function dragScroll(row) {
+  let touch, glide;
+  let suppress = false;
+  const stop = () => { if (glide) cancelAnimationFrame(glide); glide = undefined; };
+  row.addEventListener('pointerdown', event => {
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    stop();
+    touch = { id: event.pointerId, x: event.clientX, left: row.scrollLeft, moved: false, last: event.clientX, time: event.timeStamp, speed: 0 };
+  });
+  row.addEventListener('pointermove', event => {
+    if (!touch || event.pointerId !== touch.id) return;
+    const dx = event.clientX - touch.x;
+    if (!touch.moved && Math.abs(dx) > 6) { touch.moved = true; try { row.setPointerCapture(touch.id); } catch { /* the drag still works */ } }
+    if (!touch.moved) return;
+    row.scrollLeft = touch.left - dx;
+    const dt = event.timeStamp - touch.time;
+    if (dt > 0) touch.speed = touch.speed * 0.7 + ((touch.last - event.clientX) / dt) * 0.3;
+    touch.last = event.clientX;
+    touch.time = event.timeStamp;
+  });
+  const lift = event => {
+    if (!touch || event.pointerId !== touch.id) return;
+    const done = touch;
+    touch = undefined;
+    if (!done.moved) return;
+    suppress = true;
+    setTimeout(() => { suppress = false; }, 60);
+    let speed = done.speed * 16;
+    if (reduceMotion.matches) return;
+    const glideOn = () => {
+      row.scrollLeft += speed;
+      speed *= 0.94;
+      glide = Math.abs(speed) > 0.3 ? requestAnimationFrame(glideOn) : undefined;
+    };
+    glide = requestAnimationFrame(glideOn);
+  };
+  row.addEventListener('pointerup', lift);
+  row.addEventListener('pointercancel', lift);
+  row.addEventListener('click', event => { if (suppress) { event.stopPropagation(); event.preventDefault(); } }, true);
+  row.addEventListener('wheel', stop, { passive: true });
+}
+
+// The colour of the racket in hand: a button by the preview opens a window with three bars (red, green, blue) for any colour at all.
+// A skin with a fixed look (fire, the moon, gold, the balls) has no colour and the button hides.
+let colourWindow;
+const hexOf = (red, green, blue) => '#' + [red, green, blue].map(value => Math.round(value).toString(16).padStart(2, '0')).join('');
+const partsOf = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+
+function openColourWindow() {
   const racket = racketById(closet.equipped);
-  row.hidden = !racket?.colours;
-  if (!racket?.colours) { row.replaceChildren(); return; }
-  const chosen = closet.colour(racket.id);
-  row.replaceChildren(...racket.colours.map(value => {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'rk-colour';
-    button.style.setProperty('--swatch', value);
-    button.setAttribute('aria-label', 'Colour ' + value);
-    button.setAttribute('aria-pressed', String(value === chosen));
-    button.addEventListener('click', () => {
-      if (closet.setColour(racket.id, value)) renderRackets();
+  if (!racket?.colours) return;
+  colourWindow?.remove();
+  const box = document.createElement('div');
+  box.id = 'ac-colour-window';
+  box.setAttribute('role', 'dialog');
+  box.setAttribute('aria-label', 'Racket colour');
+  const parts = partsOf(closet.colour(racket.id));
+  const names = ['R', 'G', 'B'];
+  box.innerHTML = `<div class="cw-card"><h3>${racket.name} COLOUR</h3><div class="cw-swatch"></div><output class="cw-hex"></output>`
+    + names.map((name, i) => `<label class="cw-bar"><span>${name}</span><input type="range" min="0" max="255" step="1" value="${parts[i]}" data-channel="${i}" aria-label="${name}"><output>${parts[i]}</output></label>`).join('')
+    + '<div class="cw-buttons"><button type="button" data-cw="reset">RESET</button><button type="button" data-cw="done">DONE</button></div></div>';
+  const sliders = [...box.querySelectorAll('input')];
+  const show = () => {
+    const values = sliders.map(slider => Number(slider.value));
+    const hex = hexOf(...values);
+    box.querySelector('.cw-swatch').style.background = hex;
+    box.querySelector('.cw-hex').textContent = hex.toUpperCase();
+    sliders.forEach((slider, i) => {
+      const from = values.map((value, j) => (j === i ? 0 : value)), to = values.map((value, j) => (j === i ? 255 : value));
+      slider.style.setProperty('--from', hexOf(...from));
+      slider.style.setProperty('--to', hexOf(...to));
+      slider.nextElementSibling.textContent = values[i];
     });
-    return button;
-  }));
+    closet.setColour(racket.id, hex);
+  };
+  const close = () => { box.remove(); colourWindow = undefined; renderRackets(); };
+  sliders.forEach(slider => slider.addEventListener('input', show));
+  box.addEventListener('click', event => {
+    const action = event.target.closest?.('[data-cw]')?.dataset.cw;
+    if (action === 'reset') {
+      partsOf(closet.defaultColour(racket.id)).forEach((value, i) => { sliders[i].value = value; });
+      show();
+    } else if (action === 'done' || event.target === box) close();
+  });
+  document.body.append(box);
+  colourWindow = box;
+  show();
+}
+
+function renderColours() {
+  const holder = byId('app-equipped-preview') ?? byId('ac-colours');
+  if (!holder) return;
+  let button = byId('ac-colour-open');
+  if (!button) {
+    button = document.createElement('button');
+    button.id = 'ac-colour-open';
+    button.type = 'button';
+    button.setAttribute('aria-label', 'Change racket colour');
+    button.innerHTML = appIcon('palette');
+    button.addEventListener('click', openColourWindow);
+    holder.append(button);
+  }
+  const racket = racketById(closet.equipped);
+  button.hidden = !racket?.colours;
 }
 
 const shopHint = { picked: undefined, dropped: undefined };

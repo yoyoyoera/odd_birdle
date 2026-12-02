@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { catalog, shelfFor, racketById } from '../rackets.js';
-import { drawSkin, skinIds } from '../racket-skins.js';
+import { drawSkin, skinIds, eyesMood } from '../racket-skins.js';
 
 // A canvas that remembers what it was asked to draw and complains about nothing, so a skin can be run with no screen.
 function fakeContext() {
@@ -89,8 +89,10 @@ test('the flame skin keeps its own flame, apart from the shuttle\'s', () => {
     drawSkin(fakeContext(), 'flame', facts({ state: a, t: i / 60, vx: 400, vy: 0 }));
     drawSkin(fakeContext(), 'flame', facts({ state: b, t: i / 60, vx: -400, vy: 0 }));
   }
-  assert.ok(a.move && b.move && a.move !== b.move);
-  assert.ok(Math.abs(a.move.angle - b.move.angle) > 2, 'the two flames lean opposite ways');
+  assert.ok(a.dx < -0.2 && b.dx > 0.2, 'the fire leans away from the way the racket moves');
+  const mirrored = {};
+  for (let i = 0; i < 40; i++) drawSkin(fakeContext(), 'flame', facts({ state: mirrored, t: i / 60, vx: 400, vy: 0, mirror: true }));
+  assert.ok(mirrored.dx > 0.2, 'on a flipped court the screen-space lean is turned back');
   assert.ok(a.heat > 0.6, 'a fast racket burns brighter');
 });
 
@@ -109,14 +111,20 @@ test('prices follow the plan: plain is free, the rest cost 120 to 240 coins', ()
   assert.equal(racketById('flame').price, 240);
 });
 
-test('eyes are two ellipses and no body, and take the picked colour', () => {
+test('eyes draw two eyes, and the face follows the moment', () => {
   const c = fakeContext();
   drawSkin(c, 'eyes', facts({ colour: '#3f6fb0' }));
-  assert.equal(c.calls.filter(call => call[0] === 'ellipse').length >= 4, true, 'two eyes, each drawn for fill and outline');
-  assert.ok(c.calls.some(call => call[0] === 'fill'), 'it paints');
+  assert.ok(c.calls.filter(call => call[0] === 'ellipse').length >= 2, 'two eyes');
+  assert.equal(eyesMood(facts({ effect: 'shock' })).squeeze, 1);
+  assert.equal(eyesMood(facts({ effect: 'freeze' })).worry, 1);
+  assert.equal(eyesMood(facts({ effect: 'balloon' })).surprise, 1);
+  assert.equal(eyesMood(facts({ flash: { mine: true, age: 0.2 } })).happy, 1);
+  assert.equal(eyesMood(facts({ flash: { mine: false, age: 0.2 } })).worry, 1);
+  assert.equal(eyesMood(facts()).squeeze, 0);
+  for (const effect of [undefined, 'shock', 'freeze', 'invisible', 'decoy', 'balloon']) drawSkin(fakeContext(), 'eyes', facts({ effect, mirror: true }));
 });
 
 test('skins with a colour list have a default first; fixed-look skins have none', () => {
-  for (const id of ['classic', 'eyes', 'swirl', 'minicourt', 'compass']) assert.ok(racketById(id).colours.length >= 5, id);
+  for (const id of ['classic', 'eyes', 'swirl', 'minicourt', 'compass']) assert.match(racketById(id).colours[0], /^#[0-9a-f]{6}$/i, id);
   for (const id of ['billiard', 'eclipse', 'flame', 'wings']) assert.equal(racketById(id).colours, undefined, id);
 });
