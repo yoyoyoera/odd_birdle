@@ -79,7 +79,7 @@ if (name === 'app') {
   html = html
     .replace('    <section id="stage-panel"', menuMarkup + '    <section id="stage-panel"')
     .replace(/<button id="stage-(?:prev|next)"[^>]*>[\s\S]*?<\/button>/g, '')
-    .replace('<p id="teaser-rule"', '<p id="app-daily-description" hidden></p>\n        <p id="teaser-rule"')
+    .replace('<p id="teaser-rule"', '<p id="app-daily-description" hidden></p>\n        <p id="app-daily-reward" hidden></p>\n        <p id="teaser-rule"')
     .replace('</head>', '  <link rel="stylesheet" href="app-menu.css">\n</head>')
     .replace('</body>', `<svg width="0" height="0" style="position:absolute;top:0;left:0;overflow:hidden" aria-hidden="true">\n${symbols}</svg>\n</body>`);
   const gridIcons = {

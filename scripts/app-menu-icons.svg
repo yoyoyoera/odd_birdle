@@ -173,3 +173,7 @@ SOFTWARE.
     <path d="M11.5 7.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0" />
     <path d="M15.5 10.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0" />
   </symbol>
+  <symbol id="app-icon-plus" viewBox="0 0 24 24">
+    <path d="M12 5l0 14" />
+    <path d="M5 12l14 0" />
+  </symbol>

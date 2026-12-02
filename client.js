@@ -34,6 +34,7 @@ import { createCloset } from './app-closet.js';
 import { createCoinStore } from './app-coins.js';
 import { catalog, racketById, shelfFor, hexToHsl, hslToHex } from './rackets.js';
 import { drawSkin } from './racket-skins.js';
+import { rewards } from './rewards.js';
 // The phone app tells the server when something breaks (set up with the app shell below; empty elsewhere).
 var reportAppError = () => false;
 // The phone app's rackets (the shop): which one is in hand (created with the app's storage; empty in builds without the shop).
@@ -2126,6 +2127,14 @@ function renderStages(cleared, online) {
     const check = document.createElement('span'); check.className = 'stage-check';
     check.textContent = cleared.includes(challenge.id) ? '✓' : '';
     top.append(number, check);
+    // What the first clear pays (the app's shop only).
+    if (portal === 'app' && /\bshop\b/.test(document.documentElement.dataset.features ?? '') && Number.isInteger(challenge.id)) {
+      const pay = document.createElement('span');
+      pay.className = 'stage-coins';
+      pay.innerHTML = appIcon('coins') + (challenge.boss ? rewards.bossStage : rewards.stage);
+      pay.setAttribute('aria-label', `${challenge.boss ? rewards.bossStage : rewards.stage} coins for the first clear`);
+      top.insertBefore(pay, check);
+    }
     if (cleared.includes(challenge.id)) button.dataset.cleared = '';
     if (challenge.boss) {
       button.dataset.boss = '';
@@ -2246,6 +2255,11 @@ function renderTeaser() {
     const description = dailyEl('app-daily-description');
     description.hidden = !appGrid || !challenge;
     setText(description, challenge?.description ?? '');
+    const pay = dailyEl('app-daily-reward');
+    if (pay) {
+      pay.hidden = !appGrid || !/\bshop\b/.test(document.documentElement.dataset.features ?? '');
+      pay.innerHTML = `<span>${appIcon('coins')}${rewards.daily}</span><span>TOP 3 BONUS ${appIcon('coins')}+${rewards.dailyPlace.join(' / +')}</span>`;
+    }
   }
   const left = dailyTriesLeft();
   const streak = state ? currentStreak(state) : 0;
@@ -2676,6 +2690,7 @@ function showShopCategory(category) {
   for (const button of byId('app-shop-categories').querySelectorAll('[data-app-shop-category]')) {
     button.setAttribute('aria-pressed', String(button.dataset.appShopCategory === category));
   }
+  byId('app-shop-coins-open')?.setAttribute('aria-pressed', String(category === 'coins'));
   const coins = category === 'coins';
   for (const id of ['shop-when', 'shop-shelf', 'app-shop-actions', 'shop-message']) byId(id).hidden = !rackets;
   byId('app-shop-packs').hidden = !coins;
@@ -2722,6 +2737,25 @@ function shopAmount(element, amount) {
     element.innerHTML = appIcon('coins');
     element.append(' ' + amount);
   } else element.textContent = '◎ ' + amount;
+}
+
+// The coin count in the shop's header, with a + beside it: both open the coin packs (and a second tap goes back to the rackets).
+function mountCoinButton() {
+  const amount = byId('shop-coins');
+  if (!amount || byId('app-shop-coins-open')) return;
+  const group = document.createElement('span');
+  group.id = 'app-shop-coin-group';
+  const plus = document.createElement('button');
+  plus.id = 'app-shop-coins-open';
+  plus.type = 'button';
+  plus.setAttribute('aria-label', 'Buy coins');
+  plus.setAttribute('aria-pressed', 'false');
+  plus.innerHTML = appIcon('plus');
+  amount.before(group);
+  group.append(amount, plus);
+  const toggle = () => showShopCategory(appShopCategory === 'coins' ? 'racket' : 'coins');
+  plus.addEventListener('click', toggle);
+  amount.addEventListener('click', toggle);
 }
 
 function renderShop() {
@@ -2999,6 +3033,7 @@ function initAppMenu() {
   }
   byId('app-profile').addEventListener('click', openAccount);
   mountAppMenu();
+  mountCoinButton();
 }
 
 function initAppDeleteWarning(onDeleted) {

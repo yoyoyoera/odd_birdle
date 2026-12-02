@@ -3,13 +3,8 @@ import { catalog, racketById, shelfFor } from '../../rackets.js';
 import { utcDate } from '../../daily-plan.js';
 import { validClears, stages } from '../../stages.js';
 
-// Coins earned by playing. These are the first numbers to try, not final ones: change them here only.
-export const rewards = {
-  stage: 20,          // the first clear of a stage
-  bossStage: 40,      // the first clear of a boss stage
-  daily: 30,          // a DAILY clear
-  dailyPlace: [50, 30, 20]  // on top of that, for the first three clears of the day
-};
+import { rewards } from '../../rewards.js';
+export { rewards };
 
 const plain = 'classic';
 const bossIds = new Set(stages.filter(stage => stage.boss).map(stage => stage.id));
