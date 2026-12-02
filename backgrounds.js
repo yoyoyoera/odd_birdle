@@ -438,35 +438,56 @@ function hoardBars(c, x, y) {
     c.fillStyle = goldDark; c.fillRect(bx - 10, by - 1.4, 20, 1.4);
   }
 }
-function vaultFront(c, p) {
+// The hoard piled against the back edge of the player's own court (the phone's near edge): chests, cash, coins, gems and gold bars
+// stacked high, filling the strip beside the court too. `edge` says which screen edge is the player's.
+function vaultHoard(c, p) {
   const m = moments(p);
   const t = p.reduced ? 0 : p.t;
-  const base = 189;
+  const { x0, x1, y1 } = p.area;
+  const right = p.edge === 'right';
+  // work in "left edge" coordinates: for the right edge, flip the world
+  const ux0 = right ? 900 - x1 : x0;
+  const baseY = p.floor + 34;
+  c.save();
+  if (right) { c.translate(900, 0); c.scale(-1, 1); }
+  // a ground of loose coins under it all, down to the bottom of the screen
+  c.fillStyle = goldDark;
+  c.fillRect(ux0, baseY, 48 - ux0, Math.max(0, y1 - baseY));
+  c.fillStyle = gold;
+  for (let q = 0; q < 26; q++) {
+    const gx = ux0 + ((q * 37) % Math.max(60, 48 - ux0)), gy = baseY + 2 + ((q * 13) % Math.max(12, y1 - baseY));
+    c.beginPath(); c.ellipse(gx, gy, 5, 2.4, 0, 0, TAU); c.fill();
+  }
   const kinds = [hoardChest, hoardCash, hoardCoins, hoardGems, hoardBars, hoardCoins, hoardChest, hoardCash];
-  for (let k = 0; k < 15; k++) {
-    const x = 36 + 58.5 * k;
-    if (x < p.span[0] || x > p.span[1] || Math.abs(x - 450) < 20) continue;
-    const draw = kinds[(k * 5 + (k > 7 ? 3 : 0)) % kinds.length];
-    c.save();
-    c.translate(x, base - (k % 2) * 3);
-    c.scale(1.4, 1.4);
-    draw(c, 0, 0, t, k);
-    c.restore();
-    // a twinkle on some of the gold
-    const tw = Math.sin(t * 1.8 + k * 2.3);
-    if (tw > 0.6) {
-      const a = (tw - 0.6) / 0.4 * (0.55 + 0.45 * m.glow), sx = x + ((k * 7) % 17) - 8, sy = base - 18 - (k % 3) * 6;
-      c.fillStyle = `rgba(255, 252, 226, ${a})`;
-      c.beginPath();
-      c.moveTo(sx, sy - 6); c.lineTo(sx + 1.4, sy - 1.4); c.lineTo(sx + 6, sy); c.lineTo(sx + 1.4, sy + 1.4);
-      c.lineTo(sx, sy + 6); c.lineTo(sx - 1.4, sy + 1.4); c.lineTo(sx - 6, sy); c.lineTo(sx - 1.4, sy - 1.4);
-      c.closePath(); c.fill();
+  for (let tier = 6; tier >= 0; tier--) {
+    for (let col = 0; ; col++) {
+      const x = 22 - col * 62 + (tier % 2) * 30;
+      if (x < ux0 - 40) break;
+      const draw = kinds[(tier * 3 + col * 5) % kinds.length];
+      c.save();
+      c.translate(x, baseY - tier * 34 + (col % 2) * 3);
+      c.scale(1.35, 1.35);
+      draw(c, 0, 0, t, tier + col);
+      c.restore();
     }
   }
+  // twinkles on the gold
+  for (let i = 0; i < 9; i++) {
+    const tw = Math.sin(t * 1.7 + i * 2.4);
+    if (tw < 0.55) continue;
+    const a = (tw - 0.55) / 0.45 * (0.6 + 0.4 * m.glow), sx = 24 - (i * 41) % Math.max(60, 60 - ux0), sy = baseY - 16 - (i * 29) % 210;
+    c.fillStyle = `rgba(255, 252, 226, ${a})`;
+    c.beginPath();
+    c.moveTo(sx, sy - 7); c.lineTo(sx + 1.6, sy - 1.6); c.lineTo(sx + 7, sy); c.lineTo(sx + 1.6, sy + 1.6);
+    c.lineTo(sx, sy + 7); c.lineTo(sx - 1.6, sy + 1.6); c.lineTo(sx - 7, sy); c.lineTo(sx - 1.6, sy - 1.6);
+    c.closePath(); c.fill();
+  }
+  c.restore();
 }
 
 function vaultOverlay(c, p) {
   const m = moments(p);
+  if (p.edge) vaultHoard(c, p);
   const t = p.reduced ? 0 : p.t;
   const { x0, y0, x1, y1 } = p.area;
   const spanX = x1 - x0, spanY = y1 - y0;
@@ -598,7 +619,7 @@ function vaultAdorn(c, p, person, gaze) {
   void m;
 }
 
-const drawers = { vault: { scenery: vaultScenery, overlay: vaultOverlay, adorn: vaultAdorn, front: vaultFront }, weather: { scenery: weatherScenery, overlay: weatherOverlay, adorn: weatherAdorn, covers: p => (ageOf(p, weatherNow(p) && p.state.coatAt) < 1.8 ? 2 : p.state.w.rain > 0.35 ? 1 : 0) } };
+const drawers = { vault: { scenery: vaultScenery, overlay: vaultOverlay, adorn: vaultAdorn }, weather: { scenery: weatherScenery, overlay: weatherOverlay, adorn: weatherAdorn, covers: p => (ageOf(p, weatherNow(p) && p.state.coatAt) < 1.8 ? 2 : p.state.w.rain > 0.35 ? 1 : 0) } };
 
 export const backdropIds = Object.keys(drawers);
 

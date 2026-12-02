@@ -366,18 +366,19 @@ function drawBackdropLayer() {
   const b = courtBounds;
   const sx = b.width / width, sy = b.height / height;
   const mid = b.left + center * sx;
-  const paint = (target, facts, from, to) => {
+  // `edge` is the screen edge that is the player's own back edge (where a background may pile things up)
+  const paint = (target, facts, from, to, edge) => {
     target.save();
     target.beginPath();
     target.rect(from, 0, to - from, innerHeight);
     target.clip();
     target.translate(b.left, b.top);
     target.scale(sx, sy);
-    drawBackdrop(target, facts.id, { ...facts, area: { x0: (from - b.left) / sx, x1: (to - b.left) / sx, y0: -b.top / sy, y1: (innerHeight - b.top) / sy } }, 'overlay');
+    drawBackdrop(target, facts.id, { ...facts, edge, area: { x0: (from - b.left) / sx, x1: (to - b.left) / sx, y0: -b.top / sy, y1: (innerHeight - b.top) / sy } }, 'overlay');
     target.restore();
   };
   if (!sides.split) {
-    paint(backdropCtx, sides.left ?? sides.right, 0, innerWidth);
+    paint(backdropCtx, sides.left ?? sides.right, 0, innerWidth, mirrored() ? 'right' : 'left');
     return;
   }
   const reach = 90 * sx;   // how far each half's sky melts across the middle
@@ -386,7 +387,7 @@ function drawBackdropLayer() {
     if (!facts) continue;
     const onLeft = (side === 'left') !== mirrored();
     fadeCtx.clearRect(0, 0, innerWidth, innerHeight);
-    paint(fadeCtx, facts, 0, innerWidth);
+    paint(fadeCtx, facts, 0, innerWidth, onLeft ? 'left' : 'right');
     const mask = fadeCtx.createLinearGradient(mid - reach, 0, mid + reach, 0);
     mask.addColorStop(0, onLeft ? '#000' : '#0000');
     mask.addColorStop(1, onLeft ? '#0000' : '#000');
