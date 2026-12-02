@@ -18,7 +18,7 @@ function fakeContext() {
   });
 }
 
-const facts = (extra = {}) => ({ t: 3.2, lead: 0, state: {}, reduced: false, width: 900, floor: 480, ...extra });
+const facts = (extra = {}) => ({ t: 3.2, lead: 0, state: {}, reduced: false, width: 900, floor: 480, half: 0, area: { x0: -120, y0: -40, x1: 450, y1: 560 }, ...extra });
 
 test('every background in the shop but the plain stadium has a drawing, and every drawing is in the shop', () => {
   const shop = catalog.filter(item => item.kind === 'background' && item.id !== 'stadium').map(item => item.id);
@@ -28,10 +28,10 @@ test('every background in the shop but the plain stadium has a drawing, and ever
 
 test('backgrounds draw in every situation and leave the canvas balanced', () => {
   for (const id of backdropIds) {
-    for (const layer of ['scenery', 'overlay']) {
+    for (const layer of ['scenery', 'overlay', 'adorn']) {
       for (const extra of [{}, { lead: 2 }, { lead: -3 }, { reduced: true }, { t: 0 }]) {
         const c = fakeContext();
-        assert.equal(drawBackdrop(c, id, facts(extra), layer), true);
+        assert.equal(drawBackdrop(c, id, facts(extra), layer, { x: 100, y: 80, s: 1, row: 1, hair: 2 }), true);
         assert.equal(c.stack, 0, `${id} ${layer} leaves saves unbalanced`);
       }
     }
@@ -49,4 +49,36 @@ test('the weather follows the score: sun ahead, cloud level, rain behind, turnin
   assert.ok(w.sun > 0.8, 'one frame later it has barely moved');
   for (let i = 0; i < 60; i++) w = weights(-1);
   assert.ok(w.rain > 0.95, 'behind: rain');
+});
+
+test('a point for you and a point against you are noticed once each, and a comeback raises the rainbow', () => {
+  const state = {};
+  let t = 0;
+  const frame = lead => { t += 0.05; drawBackdrop(fakeContext(), 'weather', facts({ state, lead, t }), 'overlay'); };
+  frame(0); frame(1);
+  const first = state.sunAt;
+  assert.equal(first, t, 'the point for you');
+  frame(1);
+  assert.equal(state.sunAt, first, 'not again while nothing changes');
+  frame(0);
+  assert.equal(state.zapAt, t, 'the point against you');
+  frame(-1); frame(-1);
+  assert.equal(state.rainbowAt, undefined);
+  frame(1);
+  assert.equal(state.rainbowAt, t, 'sun after rain');
+});
+
+test('each half keeps its own weather, and the crowd opens umbrellas only in rain', () => {
+  const left = {}, right = {};
+  for (let i = 0; i < 60; i++) {
+    drawBackdrop(fakeContext(), 'weather', facts({ state: left, lead: 2, t: i * 0.05, half: 0 }), 'overlay');
+    drawBackdrop(fakeContext(), 'weather', facts({ state: right, lead: -2, t: i * 0.05, half: 1 }), 'overlay');
+  }
+  assert.ok(left.w.sun > 0.9 && right.w.rain > 0.9);
+  const person = { x: 100, y: 80, s: 1, row: 0, hair: 0 };
+  const dry = fakeContext(), wet = fakeContext();
+  drawBackdrop(dry, 'weather', facts({ state: left, lead: 2, t: 3.1 }), 'adorn', person);
+  drawBackdrop(wet, 'weather', facts({ state: right, lead: -2, t: 3.1 }), 'adorn', person);
+  assert.ok(dry.calls.some(call => call[0] === 'fillRect'), 'sunglasses in the sun');
+  assert.ok(wet.calls.some(call => call[0] === 'arc'), 'an umbrella in the rain');
 });

@@ -273,7 +273,7 @@ html[data-app-menu="grid"] #app-equipped #ac-preview {
 #ac-colour-window .cw-buttons button[data-cw="done"] { background: var(--app-menu-strong); color: var(--court); }
 #app-equipped #ac-rackets { touch-action: pan-y; }
 #app-equipped .rk { padding: 0; box-sizing: border-box; }
-#app-equipped .rk img { display: block; width: 100%; height: 100%; }
+#app-equipped .rk img, #app-equipped .rk canvas { display: block; width: 100%; height: 100%; }
 
 
 html[data-app-menu="grid"] #shop-panel header h2,
@@ -409,3 +409,5 @@ html[data-portal="app"] #app-customize-panel, html[data-portal="app"] #app-custo
 #app-equipped-empty[hidden] { display: none; }
 #app-equipped[data-category="background"] #ac-colour-open,
 #app-equipped[data-category="sound"] :is(#ac-preview, #app-equipped-name, #ac-rackets-wrap, #ac-colour-open) { display: none !important; }
+
+html[data-portal="app"] canvas.live-icon { pointer-events: none; display: block; }

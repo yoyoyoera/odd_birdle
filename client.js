@@ -339,10 +339,30 @@ function sizeBleed() {
 let overlayFx = {};
 function drawOverlay() {
   if (!bleedCtx || !courtBounds) return;
-  if (!bleed.length && !overlayFx.bomb && !overlayFx.veil && !bleedDirty) return;
+  if (!bleed.length && !overlayFx.bomb && !overlayFx.veil && !overlayFx.backdrops && !bleedDirty) return;
   bleedCtx.clearRect(0, 0, innerWidth, innerHeight);
   bleedDirty = false;
   const b = courtBounds;
+  if (overlayFx.backdrops) {
+    // Each half's light and weather fill its half of the whole screen, the strips beside the court included.
+    const sx = b.width / width, sy = b.height / height;
+    const mid = b.left + center * sx;
+    for (const side of ['left', 'right']) {
+      const facts = overlayFx.backdrops[side];
+      if (!facts) continue;
+      const onLeft = (side === 'left') !== mirrored();
+      const from = onLeft ? 0 : mid, to = onLeft ? mid : innerWidth;
+      bleedCtx.save();
+      bleedCtx.beginPath();
+      bleedCtx.rect(from, 0, to - from, innerHeight);
+      bleedCtx.clip();
+      bleedCtx.translate(b.left, b.top);
+      bleedCtx.scale(sx, sy);
+      drawBackdrop(bleedCtx, facts.id, { ...facts, area: { x0: (from - b.left) / sx, x1: (to - b.left) / sx, y0: -b.top / sy, y1: (innerHeight - b.top) / sy } }, 'overlay');
+      bleedCtx.restore();
+    }
+    bleedDirty = true;
+  }
   if (overlayFx.bomb) {
     const mid = b.left + center * (b.width / width), floorY = b.top + floor * (b.height / height);
     const red = bleedCtx.createLinearGradient(0, 0, 0, floorY);
@@ -567,6 +587,7 @@ function connect(request, via = request.type === 'join' ? 'code' : 'create') {
   // Builds without ONLINE (the first Android app) never open a connection.
   if (socket || gamePaused || !features.online) return;
   joinVia = via;
+  opponentLook = undefined;
   // Quick match connects quietly while the CPU game keeps going.
   if (!queueing) setMode(join ? 'join' : 'connecting');
   quick.queued = false;
@@ -580,6 +601,8 @@ function connect(request, via = request.type === 'join' ? 'code' : 'create') {
     if (socket !== connection) return;
     if (queueing) updateQueue();
     else send({ ...request, restartBarrier: coordinatedBreak, touchLimit: threeTouchLimit });
+    // Tell the other player which background is on, so each half of the court shows its owner's.
+    if (portal === 'app' && closet?.background) send({ type: 'look', background: closet.background });
   });
   connection.addEventListener('message', ({ data }) => {
     if (socket !== connection) return;
@@ -595,6 +618,10 @@ function connect(request, via = request.type === 'join' ? 'code' : 'create') {
         setMode('waiting');
         roomOpen(message.code);
         track('room_create');
+        break;
+      case 'look':
+        // What the other player has on (checked: a plain id of something we know, or nothing).
+        opponentLook = typeof message.background === 'string' && backdropIds.includes(message.background) ? { background: message.background } : undefined;
         break;
       case 'queued':
         quick.queued = true;
@@ -1284,9 +1311,11 @@ function drawCourt(view) {
   }
   const now = performance.now();
   const bombDuck = bombCrowdMotion.update(now, reduceMotion.matches ? undefined : liveBomb?.x);
-  const backdrop = backdropFacts(view);
+  const backdrops = backdropSides(view);
+  // The light and weather over the whole screen are drawn on the full-screen layer (the strips beside the court too).
+  if (backdrops) overlayFx.backdrops = backdrops;
   drawStands(ctx, standsFor(view), {
-    scenery: backdrop ? c => drawBackdrop(c, backdrop.id, backdrop, 'scenery') : undefined,
+    scenery: backdrops ? backdropScenery(backdrops) : undefined, adorn: backdrops ? backdropAdorn(backdrops) : undefined,
     gaze: view.gaze, gazes: view.gazes, palette, cheer: crowdNow.cheer, now, mood: crowdNow.mood,
     boo: reduceMotion.matches ? undefined : crowdNow.boo,
     jolt: reduceMotion.matches ? 0 : shockJolt(view.shake), bombDuck: reduceMotion.matches ? undefined : bombDuck
@@ -1315,22 +1344,43 @@ function drawCourt(view) {
   ctx.fillRect(center - 9, top + dip, 18, 4);
   ctx.fillStyle = '#f7f6e9';
   for (const x of [leftLine, center, rightLine]) ctx.fillRect(x - 2, floor, 4, 8);
-  // The background's light and weather over the court, under the rackets and the shuttle.
-  if (backdrop) drawBackdrop(ctx, backdrop.id, backdrop, 'overlay');
 }
 
-// The background the player has on (the app only): what it needs to know about the match right now.
-const backdropRuntime = { state: {} };
-function backdropFacts(view) {
-  const id = portal === 'app' ? closet?.background : undefined;
-  if (!id || !backdropIds.includes(id)) return undefined;
+// The backgrounds on each half of the court (the app only): mine on my half, the opponent's on theirs (the plain stadium when they
+// have none, as the CPU does). Each reads the score from its own player's side.
+const backdropRuntime = { left: {}, right: {} };
+let opponentLook;   // { background } the other player sent
+function backdropSides(view) {
+  if (portal !== 'app' || !closet) return undefined;
   const mine = mode === 'online' ? localSide : 'left';
+  const own = closet.background;
+  const other = mode === 'online' ? opponentLook?.background : duo ? own : undefined;
   const score = view.score ?? { left: 0, right: 0 };
-  return {
-    id, t: performance.now() / 1000, lead: score[mine] - score[mine === 'left' ? 'right' : 'left'], state: backdropRuntime.state,
-    reduced: reduceMotion.matches, width, floor
-  };
+  const t = performance.now() / 1000;
+  const make = (side, id) => (id && backdropIds.includes(id) ? {
+    id, t, lead: score[side] - score[side === 'left' ? 'right' : 'left'], state: backdropRuntime[side], reduced: reduceMotion.matches,
+    half: side === 'left' ? 0 : 1, width, floor
+  } : undefined);
+  const sides = { left: make('left', mine === 'left' ? own : other), right: make('right', mine === 'right' ? own : other) };
+  return sides.left || sides.right ? sides : undefined;
 }
+// The scenery inside the stands: each half has its own.
+const backdropScenery = sides => c => {
+  for (const [name, [from, to]] of [['left', [0, center]], ['right', [center, width]]]) {
+    const facts = sides[name];
+    if (!facts) continue;
+    c.save();
+    c.beginPath();
+    c.rect(from, 0, to - from, standsBottom);
+    c.clip();
+    drawBackdrop(c, facts.id, facts, 'scenery');
+    c.restore();
+  }
+};
+const backdropAdorn = sides => (c, person) => {
+  const facts = person.x < center ? sides.left : sides.right;
+  if (facts) drawBackdrop(c, facts.id, facts, 'adorn', person);
+};
 
 // TRAMPOLINE: each half of the floor swells into a dome; where the shuttle landed it dents in, then springs back.
 function drawTrampoline({ swell, press }) {
@@ -2456,39 +2506,83 @@ function stopShopClock() {
 
 // A skin as a small still picture for the shop and the racket row: drawn once with the skin's own code, then kept.
 const skinPictures = new Map();
+function paintSkinIcon(context, racket, size, t, colour) {
+  const scale = 3;
+  context.clearRect(0, 0, size * scale, size * scale);
+  const r = size * scale * (racket.id === 'flame' ? 0.27 : 0.34);   // every circle the same size (the wings reach out of it)
+  const centre = size * scale / 2;
+  context.lineJoin = 'round';
+  if (racket.id === 'classic') {
+    context.beginPath();
+    context.arc(centre, centre, r, 0, Math.PI * 2);
+    context.fillStyle = (colour ?? '#a9d678') + '77';
+    context.fill();
+  } else {
+    // No shuttle here: the skin is shown "looking around" — a pretend shuttle circles it so eyes roam, the compass swings,
+    // the flame trails, the billiard number changes.
+    const a = t * 1.7;
+    drawSkin(context, racket.id, {
+      x: centre, y: centre, r, t, ink: palette.ink, colour, score: 1 + Math.floor(t / 1.4) % 15,
+      toward: racket.id === 'eyes' ? { dx: Math.cos(a), dy: Math.sin(a * 0.8) * 0.8, dist: 90 } : { dx: Math.cos(a), dy: Math.sin(a), dist: 90 },
+      vx: Math.cos(a + 1.5) * 260, vy: Math.sin(a + 1.5) * 200, sinceHit: 9,
+      flash: racket.id === 'minicourt' ? { mine: true, age: (t % 1.6) / 1.6 * 0.5 } : undefined, mirror: false, reduced: false, state: iconStates.get(racket.id) ?? iconStates.set(racket.id, {}).get(racket.id)
+    });
+  }
+  context.beginPath();
+  context.arc(centre, centre, r, 0, Math.PI * 2);
+  context.lineWidth = 2 * scale * 0.6;
+  context.strokeStyle = palette.ink;
+  context.stroke();
+}
+const iconStates = new Map();
 function racketIcon(racket, size) {
   if (racket.kind === 'background') return backdropIcon(racket, size);
   const colour = closet?.colour(racket.id);
+  if (racket.id !== 'classic' && !reduceMotion.matches) {
+    // Moving skins move in the lists too, so their charm shows; one shared timer paints all of them (see runLiveIcons).
+    queueMicrotask(runLiveIcons);
+    return `<canvas class="live-icon" data-kind="racket" data-id="${racket.id}" data-size="${size}" data-colour="${colour ?? ''}" width="${size * 3}" height="${size * 3}" style="width:${size}px;height:${size}px" aria-hidden="true"></canvas>`;
+  }
   const key = racket.id + ':' + size + ':' + (colour ?? '');
   let url = skinPictures.get(key);
   if (!url) {
-    const scale = 3;
     const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = size * scale;
-    const context = canvas.getContext('2d');
-    const r = size * scale * (racket.id === 'flame' ? 0.27 : 0.34);   // every circle the same size (the wings reach out of it)
-    const centre = size * scale / 2;
-    context.lineJoin = 'round';
-    if (racket.id === 'classic') {
-      context.beginPath();
-      context.arc(centre, centre, r, 0, Math.PI * 2);
-      context.fillStyle = (colour ?? '#a9d678') + '77';
-      context.fill();
-    } else {
-      drawSkin(context, racket.id, {
-        x: centre, y: centre, r, t: 0.6, ink: palette.ink, colour, score: 8, toward: { dx: 1, dy: -0.5, dist: 90 },
-        vx: -260, vy: 180, sinceHit: 9, flash: racket.id === 'minicourt' ? { mine: true, age: 0.2 } : undefined, mirror: false, reduced: false, state: {}
-      });
-    }
-    context.beginPath();
-    context.arc(centre, centre, r, 0, Math.PI * 2);
-    context.lineWidth = 2 * scale * 0.6;
-    context.strokeStyle = palette.ink;
-    context.stroke();
+    canvas.width = canvas.height = size * 3;
+    paintSkinIcon(canvas.getContext('2d'), racket, size, 0.6, colour);
     url = canvas.toDataURL();
     skinPictures.set(key, url);
   }
   return `<img src="${url}" width="${size}" height="${size}" alt="" aria-hidden="true" draggable="false">`;
+}
+let liveIconTimer;
+function runLiveIcons() {
+  if (liveIconTimer) return;
+  let last = 0;
+  const frame = now => {
+    liveIconTimer = undefined;
+    const icons = document.querySelectorAll('canvas.live-icon');
+    if (!icons.length) return;   // restarts the next time a list is drawn
+    if (now - last > 33 && !document.hidden) {
+      last = now;
+      for (const canvas of icons) {
+        if (!canvas.offsetParent) continue;
+        const item = racketById(canvas.dataset.id);
+        if (!item) continue;
+        const size = Number(canvas.dataset.size);
+        const context = canvas.getContext('2d');
+        if (item.kind === 'background') {
+          const view = size * 3, seconds = now / 1000;
+          context.clearRect(0, 0, view, view);
+          drawBackdropScene(context, item.id, { x: 0, y: 0, w: view, h: view, scale: view / 190, t: seconds, lead: Math.floor(seconds / 3) % 3 - 1, state: iconStates.get('bg:' + item.id) ?? iconStates.set('bg:' + item.id, {}).get('bg:' + item.id) });
+          context.lineWidth = 2 * 3 * 0.6;
+          context.strokeStyle = palette.ink;
+          context.strokeRect(1, 1, view - 2, view - 2);
+        } else paintSkinIcon(context, item, size, now / 1000 + (canvas.dataset.id.length % 5), canvas.dataset.colour || undefined);
+      }
+    }
+    liveIconTimer = requestAnimationFrame(frame);
+  };
+  liveIconTimer = requestAnimationFrame(frame);
 }
 
 // A background as a small still picture: a slice of the stands in that setting (weather ones show their fine weather).
@@ -2503,14 +2597,19 @@ function drawBackdropScene(context, id, { x, y, w, h, scale, t, lead, state }) {
   context.scale(scale, scale);
   context.fillStyle = palette.court;
   context.fillRect(0, 0, 900, standsBottom + 40);
-  const facts = backdropIds.includes(id) ? { id, t, lead, state, reduced: false, width: 900, floor: standsBottom + 30 } : undefined;
+  const facts = backdropIds.includes(id) ? { id, t, lead, state, reduced: false, half: 0, width: 900, floor: standsBottom + 30 } : undefined;
   drawStands(context, sampleStands, {
-    palette, now: t * 1000, scenery: facts ? c => drawBackdrop(c, id, facts, 'scenery') : undefined
+    palette, now: t * 1000, scenery: facts ? c => drawBackdrop(c, id, facts, 'scenery') : undefined,
+    adorn: facts ? (c, person) => drawBackdrop(c, id, facts, 'adorn', person) : undefined
   });
-  if (facts) drawBackdrop(context, id, facts, 'overlay');
+  if (facts) drawBackdrop(context, id, { ...facts, half: 0, area: { x0: 0, y0: 0, x1: 900, y1: standsBottom + 40 } }, 'overlay');
   context.restore();
 }
 function backdropIcon(item, size) {
+  if (backdropIds.includes(item.id) && !reduceMotion.matches) {
+    queueMicrotask(runLiveIcons);
+    return `<canvas class="live-icon" data-kind="background" data-id="${item.id}" data-size="${size}" width="${size * 3}" height="${size * 3}" style="width:${size}px;height:${size}px" aria-hidden="true"></canvas>`;
+  }
   let url = backdropPictures.get(item.id + ':' + size);
   if (!url) {
     const scale = 3;

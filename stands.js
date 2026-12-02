@@ -300,7 +300,7 @@ function spectatorsForBoo(stands, boo) {
   return selected;
 }
 
-export function drawStands(ctx, stands, { gaze, gazes, palette, cheer, boo, now = 0, jolt = 0, mood = noMood, bombDuck, scenery }) {
+export function drawStands(ctx, stands, { gaze, gazes, palette, cheer, boo, now = 0, jolt = 0, mood = noMood, bombDuck, scenery, adorn }) {
   let tones = toneCache.get(palette);
   if (!tones) toneCache.set(palette, tones = tonesFor(palette));
   const { effect, effectAge, wind, standing, surprise, clock, tension = 0, wave } = mood;
@@ -367,6 +367,7 @@ export function drawStands(ctx, stands, { gaze, gazes, palette, cheer, boo, now 
       drawPerson(ctx, p, tones, {
         raise, boo: protest, droop, clock, lean, gaze: look, duck, clap, hold
       });
+      adorn?.(ctx, p);
       ctx.restore();
     }
     ctx.restore();
