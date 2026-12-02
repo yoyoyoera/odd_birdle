@@ -300,7 +300,7 @@ function spectatorsForBoo(stands, boo) {
   return selected;
 }
 
-export function drawStands(ctx, stands, { gaze, gazes, palette, cheer: cheerNow, boo, now = 0, jolt = 0, mood = noMood, bombDuck, scenery, adorn, covers }) {
+export function drawStands(ctx, stands, { gaze, gazes, palette, cheer: cheerNow, boo, now = 0, jolt = 0, mood = noMood, bombDuck, scenery, adorn, covers, skip, rowExtra }) {
   let tones = toneCache.get(palette);
   if (!tones) toneCache.set(palette, tones = tonesFor(palette));
   const { effect, effectAge, wind, standing, surprise, clock, tension = 0, wave } = mood;
@@ -319,7 +319,7 @@ export function drawStands(ctx, stands, { gaze, gazes, palette, cheer: cheerNow,
     ctx.rect(0, 0, 900, y + 26 * s);
     ctx.clip();
     for (const p of stands.people) {
-      if (p.row !== row) continue;
+      if (p.row !== row || skip?.(p)) continue;
       // A fan whose coat just went on or off (the point that changed the weather) takes no part in that point's reaction.
       const coat = covers?.(p) ?? 0;
       const cheer = coat === 2 ? undefined : cheerNow;
@@ -378,6 +378,7 @@ export function drawStands(ctx, stands, { gaze, gazes, palette, cheer: cheerNow,
       ctx.restore();
     }
     ctx.restore();
+    rowExtra?.(ctx, row, y, s);   // a background's own row of performers, standing on this step
     const top = y + 26 * s;
     ctx.fillStyle = tones.step[row];
     ctx.fillRect(30, top, 840, row < 3 ? 30 : 24);

@@ -5,7 +5,7 @@ import {
   trampolineDent, threeTouchLimit, touchLimitReason, touchLimitFault, hittableBy } from './game.js';
 import { makeStands, drawStands, createBombCrowdMotion, standsBottom, standsWall, mix } from './stands.js';
 import { createCrowd } from './crowd.js';
-import { drawBackdrop, backdropIds, backdropCovers } from './backgrounds.js';
+import { drawBackdrop, backdropIds, backdropCovers, backdropHasFrontRow } from './backgrounds.js';
 import { drawCard, cardWidth, cardHeight } from './card.js';
 import { bombRallyRules, bonusUnlocked, hotPotatoRules, visibleStages } from './stages.js';
 import { drawHotShuttle } from './hot-flame.js';
@@ -1359,10 +1359,12 @@ function drawCourt(view) {
   if (backdrops) overlayFx.backdrops = backdrops;
   drawStands(ctx, standsFor(view), {
     scenery: backdrops ? backdropScenery(backdrops) : undefined, adorn: backdrops ? backdropAdorn(backdrops) : undefined, covers: backdrops ? backdropCoverage(backdrops) : undefined,
+    skip: backdrops ? backdropSkip(backdrops) : undefined, rowExtra: backdrops ? backdropRow(backdrops) : undefined,
     gaze: view.gaze, gazes: view.gazes, palette, cheer: crowdNow.cheer, now, mood: crowdNow.mood,
     boo: reduceMotion.matches ? undefined : crowdNow.boo,
     jolt: reduceMotion.matches ? 0 : shockJolt(view.shake), bombDuck: reduceMotion.matches ? undefined : bombDuck
   });
+  if (backdrops) backdropFront(backdrops);
   if (bombWash) {
     const left = liveBomb.x < center ? 0 : center;
     const red = ctx.createLinearGradient(0, 0, 0, floor);
@@ -1425,6 +1427,32 @@ const backdropScenery = sides => c => {
     c.clip();
     drawBackdrop(c, facts.id, facts, 'scenery');
     c.restore();
+  }
+};
+// What a background draws in front of the stands and over the court's top, under the rackets and the shuttle (the cheer squad's
+// long banners), and its own row of people in the stands' front row.
+const halves = [['left', [0, center]], ['right', [center, width]]];
+function backdropFront(sides) {
+  for (const [name, [from, to]] of halves) {
+    const facts = sides[name];
+    if (!facts) continue;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(from, 0, to - from, height);
+    ctx.clip();
+    drawBackdrop(ctx, facts.id, { ...facts, span: [from, to] }, 'front');
+    ctx.restore();
+  }
+}
+const backdropSkip = sides => person => {
+  const facts = sides[person.x < center ? 'left' : 'right'];
+  return person.row === 3 && !!facts && backdropHasFrontRow(facts.id);
+};
+const backdropRow = sides => (c, row) => {
+  if (row !== 3) return;
+  for (const [name, [from, to]] of halves) {
+    const facts = sides[name];
+    if (facts && backdropHasFrontRow(facts.id)) drawBackdrop(c, facts.id, { ...facts, span: [from, to] }, 'row');
   }
 };
 const backdropCoverage = sides => person => {
@@ -2658,8 +2686,11 @@ function drawBackdropScene(context, id, { x, y, w, h, scale, t, lead, state }) {
   const facts = backdropIds.includes(id) ? { id, t, lead, state, reduced: false, half: 0, width: 900, floor: standsBottom + 30 } : undefined;
   drawStands(context, sampleStands, {
     palette, now: t * 1000, scenery: facts ? c => drawBackdrop(c, id, facts, 'scenery') : undefined,
-    adorn: facts ? (c, person, gaze) => person.team === 'left' && drawBackdrop(c, id, facts, 'adorn', person, gaze) : undefined
+    adorn: facts ? (c, person, gaze) => person.team === 'left' && drawBackdrop(c, id, facts, 'adorn', person, gaze) : undefined,
+    skip: facts && backdropHasFrontRow(id) ? person => person.row === 3 : undefined,
+    rowExtra: facts && backdropHasFrontRow(id) ? (c, row) => { if (row === 3) drawBackdrop(c, id, { ...facts, span: [0, 900] }, 'row'); } : undefined
   });
+  if (facts && backdropHasFrontRow(id)) drawBackdrop(context, id, { ...facts, span: [0, 900] }, 'front');
   if (facts) drawBackdrop(context, id, { ...facts, half: 0, area: { x0: 0, y0: 0, x1: 900, y1: standsBottom + 40 } }, 'overlay');
   context.restore();
 }

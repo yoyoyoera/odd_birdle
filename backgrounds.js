@@ -362,27 +362,6 @@ function cheerScenery(c, p) {
       c.fill();
     }
   }
-  // two big banners hanging between the pillars, each with a star
-  for (const [bx, col] of [[46 + 130 * 1 + 62, '#d9695c'], [46 + 130 * 4 + 62, '#5b8fc4']]) {
-    const sway = Math.sin(t * 1.1 + bx) * 2 * lift;
-    c.fillStyle = col;
-    c.beginPath();
-    c.moveTo(bx - 32 + sway * 0.3, 40);
-    c.lineTo(bx + 32 + sway * 0.3, 40);
-    c.lineTo(bx + 32 + sway, 122);
-    c.lineTo(bx + sway, 112);
-    c.lineTo(bx - 32 + sway, 122);
-    c.closePath();
-    c.fill();
-    c.fillStyle = '#fff4cf';
-    c.beginPath();
-    for (let k = 0; k < 10; k++) {
-      const a = -Math.PI / 2 + k * Math.PI / 5, rr = k % 2 ? 6 : 14;
-      c.lineTo(bx + sway * 0.6 + Math.cos(a) * rr, 72 + Math.sin(a) * rr);
-    }
-    c.closePath();
-    c.fill();
-  }
   void m;
 }
 
@@ -412,6 +391,166 @@ function cheerOverlay(c, p) {
   }
 }
 
+
+// Long straight banners hang from the top of the stands over the pillars, down past the board toward the court, all the time.
+function cheerFront(c, p) {
+  for (let k = 0; k < 7; k++) {
+    const x = 43 + 130 * k;
+    if (x < p.span[0] || x > p.span[1]) continue;
+    const top = 2, len = 214 + (k % 2) * 26, w = 22;
+    c.fillStyle = cheerColours[(k * 2) % cheerColours.length];
+    c.beginPath();
+    c.moveTo(x - w / 2, top);
+    c.lineTo(x + w / 2, top);
+    c.lineTo(x + w / 2, top + len);
+    c.lineTo(x, top + len - 15);
+    c.lineTo(x - w / 2, top + len);
+    c.closePath();
+    c.fill();
+    c.fillStyle = 'rgba(255, 255, 255, 0.28)';
+    c.fillRect(x - w / 2 + 3, top, 3, len - 6);
+    c.fillStyle = '#fff4cf';
+    c.beginPath();
+    for (let q = 0; q < 10; q++) {
+      const a = -Math.PI / 2 + q * Math.PI / 5, rr = q % 2 ? 3.2 : 7.5;
+      c.lineTo(x + Math.cos(a) * rr, 70 + Math.sin(a) * rr);
+    }
+    c.closePath();
+    c.fill();
+    c.fillStyle = '#6e5d47';
+    c.fillRect(x - w / 2 - 3, top - 2, w + 6, 5);
+  }
+}
+
+// The front row of the stands is the squad: white uniforms, ponytails, pom-poms, all moving together (more when you score).
+const uniform = { skin: '#f2d7c0', white: '#fdfcf8', whiteS: '#e2dccd', coral: '#d9695c', navy: '#35506b', hair: '#4a372e', ink: '#2f2a26' };
+function limb(c, points, width, colour) {
+  c.strokeStyle = colour;
+  c.lineWidth = width;
+  c.lineCap = 'round';
+  c.lineJoin = 'round';
+  c.beginPath();
+  points.forEach(([px, py], i) => (i ? c.lineTo(px, py) : c.moveTo(px, py)));
+  c.stroke();
+}
+function pomPom(c, x, y, r) {
+  for (let k = 0; k < 10; k++) {
+    const a = k / 10 * TAU;
+    c.fillStyle = k % 2 ? uniform.coral : '#f0a79a';
+    c.beginPath();
+    c.arc(x + Math.cos(a) * r * 0.85, y + Math.sin(a) * r * 0.85, r * 0.62, 0, TAU);
+    c.fill();
+  }
+  c.fillStyle = uniform.coral;
+  c.beginPath(); c.arc(x, y, r * 0.8, 0, TAU); c.fill();
+  c.fillStyle = '#f6c3b9';
+  c.beginPath(); c.arc(x - r * 0.15, y - r * 0.15, r * 0.42, 0, TAU); c.fill();
+}
+function cheerleader(c, x, footY, sc, pose, t, vigor, flip) {
+  const U = uniform;
+  const hop = Math.abs(Math.sin(t * 4.2 + pose.phase)) * (1.5 + 8 * vigor);
+  const swing = Math.sin(t * 8.4 + pose.phase) * (1 + 3.5 * vigor);
+  c.save();
+  c.translate(x, footY - hop * sc);
+  c.scale(sc * flip, sc);
+  // shadow stays on the step
+  c.fillStyle = 'rgba(60, 50, 40, 0.16)';
+  c.beginPath(); c.ellipse(0, hop + 2, 20, 4.5, 0, 0, TAU); c.fill();
+  // arms by pose: 0 = both up in a V, 1 = one up and one out, 2 = megaphone
+  const up = (d, k) => [[d * 6, -88], [d * (17 + swing * 0.2), -97 - swing * 0.3], [d * (26 + swing * 0.4), -118 + k]];
+  const armL = pose.kind === 2 ? [[-6, -88], [-17, -80], [-10, -66]] : up(-1, 0);
+  const armR = pose.kind === 0 ? up(1, 0) : pose.kind === 1 ? [[6, -88], [18, -90], [30, -82 + swing * 0.4]] : [[6, -88], [14, -88], [9, -99]];
+  // ponytail first, behind everything
+  const sway = Math.sin(t * 4.2 + pose.phase - 0.8) * 3;
+  limb(c, [[6, -113], [22 + sway, -118], [24 + sway, -102], [15 + sway * 0.5, -94]], 7.5, U.hair);
+  // legs, straight, under the skirt
+  const stance = pose.kind === 1 ? 7 : 3;
+  limb(c, [[-3, -58], [-6 - stance * 0.4, -30], [-8 - stance, 0]], 5.6, U.skin);
+  limb(c, [[3, -58], [6 + stance * 0.4, -30], [8 + stance, 0]], 5.6, U.skin);
+  for (const d of [-1, 1]) {
+    const fx = d * (8 + stance);
+    c.fillStyle = U.white; c.fillRect(fx - 3.3, -13, 6.6, 12);
+    c.fillStyle = U.navy; c.fillRect(fx - 3.3, -9, 6.6, 1.8);
+    c.fillStyle = U.white;
+    c.beginPath(); c.moveTo(fx - 3.4, -2); c.lineTo(fx - 3.4, 4); c.quadraticCurveTo(fx - 3.4, 7, fx, 7); c.lineTo(fx + 8, 7); c.quadraticCurveTo(fx + 10, 7, fx + 10, 4.5); c.quadraticCurveTo(fx + 10, 2, fx + 7, 1.6); c.lineTo(fx + 3.4, 0.6); c.lineTo(fx + 3.4, -2); c.closePath(); c.fill();
+    c.fillStyle = U.coral; c.fillRect(fx + 1, 2.4, 6, 1.2);
+  }
+  limb(c, [[-6, -88], ...armL.slice(1)].slice(0, 3), 4.6, U.skin);
+  // pleated skirt with coral and navy hem bands
+  c.fillStyle = U.white;
+  c.beginPath(); c.moveTo(-8.5, -62); c.lineTo(8.5, -62); c.lineTo(17, -42); c.quadraticCurveTo(0, -37, -17, -42); c.closePath(); c.fill();
+  c.strokeStyle = U.whiteS; c.lineWidth = 1.1;
+  for (const q of [-12, -6, 0, 6, 12]) { c.beginPath(); c.moveTo(q * 0.55, -62); c.lineTo(q * 1.3, -40); c.stroke(); }
+  c.fillStyle = U.coral;
+  c.beginPath(); c.moveTo(-15.8, -45.5); c.quadraticCurveTo(0, -40.5, 15.8, -45.5); c.lineTo(17, -42); c.quadraticCurveTo(0, -37, -17, -42); c.closePath(); c.fill();
+  c.fillStyle = U.navy;
+  c.beginPath(); c.moveTo(-16.6, -43); c.quadraticCurveTo(0, -38, 16.6, -43); c.lineTo(17.2, -41); c.quadraticCurveTo(0, -36, -17.2, -41); c.closePath(); c.fill();
+  // midriff and crop top with a V neck and a star
+  c.fillStyle = U.skin;
+  c.fillRect(-7.2, -70, 14.4, 8);
+  c.fillStyle = U.white;
+  c.beginPath(); c.moveTo(-6.4, -89); c.quadraticCurveTo(0, -92, 6.4, -89); c.lineTo(8, -72); c.quadraticCurveTo(0, -69.5, -8, -72); c.closePath(); c.fill();
+  c.fillStyle = U.navy;
+  c.beginPath(); c.moveTo(-8, -72); c.quadraticCurveTo(0, -69.5, 8, -72); c.lineTo(8.2, -70); c.quadraticCurveTo(0, -67.5, -8.2, -70); c.closePath(); c.fill();
+  c.strokeStyle = U.navy; c.lineWidth = 1.5; c.lineJoin = 'round';
+  c.beginPath(); c.moveTo(-4.2, -89.5); c.lineTo(0, -83); c.lineTo(4.2, -89.5); c.stroke();
+  c.fillStyle = U.coral;
+  c.beginPath();
+  for (let q = 0; q < 10; q++) { const a = -Math.PI / 2 + q * Math.PI / 5, rr = q % 2 ? 1.9 : 4.3; c.lineTo(Math.cos(a) * rr, -78 + Math.sin(a) * rr); }
+  c.closePath(); c.fill();
+  limb(c, [[6, -88], ...armR.slice(1)], 4.6, U.skin);
+  // hands, pom-poms, megaphone
+  c.fillStyle = U.skin;
+  for (const h of [armL[2], armR[2]]) { c.beginPath(); c.arc(h[0], h[1], 2.8, 0, TAU); c.fill(); }
+  if (pose.kind !== 2) pomPom(c, armL[2][0] - 1, armL[2][1] - 4, 7);
+  if (pose.kind === 0) pomPom(c, armR[2][0] + 1, armR[2][1] - 4, 7);
+  if (pose.kind === 1) pomPom(c, armR[2][0] + 1, armR[2][1] - 3, 7);
+  // neck, head, hair, bow, face: eyes and blush, no mouth
+  c.fillStyle = U.skin;
+  c.fillRect(-2.4, -95, 4.8, 7);
+  c.beginPath(); c.arc(0, -103, 11, 0, TAU); c.fill();
+  c.fillStyle = U.hair;
+  c.beginPath(); c.moveTo(-11.4, -104); c.quadraticCurveTo(-12, -116, 0, -116.5); c.quadraticCurveTo(12, -116, 11.4, -104); c.quadraticCurveTo(8, -108.5, 2, -109); c.quadraticCurveTo(-6, -109, -11.4, -104); c.closePath(); c.fill();
+  c.save(); c.translate(6, -113);
+  c.fillStyle = U.coral;
+  c.beginPath(); c.moveTo(0, 0); c.lineTo(-9, -6); c.lineTo(-9, 6); c.closePath(); c.fill();
+  c.beginPath(); c.moveTo(0, 0); c.lineTo(9, -6); c.lineTo(9, 6); c.closePath(); c.fill();
+  c.fillStyle = '#b9524a'; c.beginPath(); c.arc(0, 0, 2.4, 0, TAU); c.fill();
+  c.restore();
+  c.fillStyle = U.ink;
+  for (const d of [-1, 1]) { c.beginPath(); c.arc(d * 4.2, -103, 1.7, 0, TAU); c.fill(); }
+  c.fillStyle = 'rgba(239, 179, 164, 0.7)';
+  for (const d of [-1, 1]) { c.beginPath(); c.arc(d * 7, -98.8, 2, 0, TAU); c.fill(); }
+  if (pose.kind === 2) {
+    c.save(); c.translate(armR[2][0] + 1, armR[2][1] + 1); c.rotate(-0.14);
+    c.fillStyle = '#e8b94a';
+    c.beginPath(); c.moveTo(0, -4); c.lineTo(22, -11); c.lineTo(22, 11); c.lineTo(0, 4); c.closePath(); c.fill();
+    c.fillStyle = '#c99a2e'; c.beginPath(); c.ellipse(22, 0, 3, 11, 0, 0, TAU); c.fill();
+    c.restore();
+    c.fillStyle = U.skin; c.beginPath(); c.arc(armR[2][0], armR[2][1] + 1, 2.8, 0, TAU); c.fill();
+  }
+  c.restore();
+}
+
+// The row itself: two squad members in every gap between pillars on the owner's half.
+function cheerRow(c, p) {
+  const m = moments(p);
+  const t = p.reduced ? 0 : p.t;
+  const popAge = p.t - (m.popAt ?? -99);
+  const vigor = p.lead < 0 ? 0.05 : clamp(0.25 + 0.2 * p.lead, 0, 0.6) + clamp(1 - popAge / 1.8, 0, 1) * 0.8;
+  let n = 0;
+  for (let gap = 0; gap < 6; gap++) {
+    const mid = 108 + 130 * gap;
+    for (const off of [-29, 29]) {
+      const x = mid + off;
+      if (x < p.span[0] || x > p.span[1]) continue;
+      const kind = (n + (off > 0 ? 1 : 0)) % 3 === 2 ? 2 : (n % 2);
+      cheerleader(c, x, 152, 0.8, { kind, phase: n * 0.35 }, t, Math.min(1, vigor), off < 0 ? 1 : -1);
+      n++;
+    }
+  }
+}
+
 function cheerAdorn(c, p, person) {
   const m = moments(p);
   const t = p.reduced ? 0 : p.t;
@@ -426,41 +565,10 @@ function cheerAdorn(c, p, person) {
   c.save();
   c.lineCap = 'round';
   c.lineJoin = 'round';
-  if (kind === 0) {
-    // a cheerleader: a bow on the head and a pom-pom in each hand, shaken
+  if (kind === 0 || kind === 3) {
+    // a team headband
     c.fillStyle = colour;
-    for (const d of [-1, 1]) {
-      c.beginPath();
-      c.ellipse(x + d * 1.1 * r, headY - 0.95 * r, 0.7 * r, 0.42 * r, d * 0.5, 0, TAU);
-      c.fill();
-    }
-    c.beginPath();
-    c.arc(x, headY - 0.9 * r, 0.3 * r, 0, TAU);
-    c.fill();
-    for (const d of [-1, 1]) {
-      const shake = Math.sin(t * (9 + 8 * fever) + d) * (0.25 + 0.75 * fever) * 0.55 * r * mood;
-      const hx = x + d * 1.75 * r, hy = headY + 0.9 * r - (0.5 + 0.9 * fever * mood) * r;
-      c.strokeStyle = '#6b6f73';
-      c.lineWidth = 0.14 * r;
-      c.beginPath();
-      c.moveTo(hx, hy + 0.5 * r);
-      c.lineTo(hx + shake * 0.4, hy - 0.2 * r);
-      c.stroke();
-      c.fillStyle = skinTone;
-      c.beginPath();
-      c.arc(hx, hy + 0.55 * r, 0.22 * r, 0, TAU);
-      c.fill();
-      c.fillStyle = colour;
-      for (let k = 0; k < 7; k++) {
-        const a = k / 7 * TAU;
-        c.beginPath();
-        c.arc(hx + shake + Math.cos(a) * 0.5 * r, hy - 0.45 * r + Math.sin(a) * 0.5 * r, 0.32 * r, 0, TAU);
-        c.fill();
-      }
-      c.beginPath();
-      c.arc(hx + shake, hy - 0.45 * r, 0.4 * r, 0, TAU);
-      c.fill();
-    }
+    c.fillRect(x - r * 0.98, headY - 0.55 * r, r * 1.96, 0.28 * r);
   } else if (kind === 1 || kind === 2) {
     // a flag on a pole in one hand, waving
     const px = x + side * 1.5 * r, handY = headY + 1.2 * r, top = headY - (1.7 + 0.5 * fever) * r * (mood < 1 ? 0.7 : 1);
@@ -487,10 +595,6 @@ function cheerAdorn(c, p, person) {
     c.beginPath();
     c.arc(px, handY, 0.26 * r, 0, TAU);
     c.fill();
-  } else {
-    // a team headband
-    c.fillStyle = colour;
-    c.fillRect(x - r * 0.98, headY - 0.55 * r, r * 1.96, 0.28 * r);
   }
   c.restore();
 }
@@ -668,7 +772,7 @@ function vaultAdorn(c, p, person, gaze) {
   void m;
 }
 
-const drawers = { cheer: { scenery: cheerScenery, overlay: cheerOverlay, adorn: cheerAdorn }, vault: { scenery: vaultScenery, overlay: vaultOverlay, adorn: vaultAdorn }, weather: { scenery: weatherScenery, overlay: weatherOverlay, adorn: weatherAdorn, covers: p => (ageOf(p, weatherNow(p) && p.state.coatAt) < 1.8 ? 2 : p.state.w.rain > 0.35 ? 1 : 0) } };
+const drawers = { cheer: { scenery: cheerScenery, overlay: cheerOverlay, adorn: cheerAdorn, front: cheerFront, row: cheerRow, frontRow: true }, vault: { scenery: vaultScenery, overlay: vaultOverlay, adorn: vaultAdorn }, weather: { scenery: weatherScenery, overlay: weatherOverlay, adorn: weatherAdorn, covers: p => (ageOf(p, weatherNow(p) && p.state.coatAt) < 1.8 ? 2 : p.state.w.rain > 0.35 ? 1 : 0) } };
 
 export const backdropIds = Object.keys(drawers);
 
@@ -686,4 +790,9 @@ export function drawBackdrop(c, id, p, layer, extra, more) {
 // 1 while a coat keeps their arms in, 2 for a moment when it has just gone on or off (they sit that point out), else 0.
 export function backdropCovers(id, p) {
   return drawers[id]?.covers?.(p) ?? 0;
+}
+
+// True when a background puts its own performers in the front row (the people sitting there are left out).
+export function backdropHasFrontRow(id) {
+  return !!drawers[id]?.frontRow;
 }
