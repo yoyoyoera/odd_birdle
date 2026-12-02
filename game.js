@@ -383,6 +383,11 @@ export function pickShot({ high, flat, playerX, last, smashing = 1 }, random = M
   return 'rally';
 }
 
+// How tall the net is (a multiple of the plain one) in free matches: Lv.1-2 get the plain one, Lv.3 a middle one, Lv.4-5 and
+// matches against a person the highest. Stages choose their own.
+export const cpuNetScales = [1, 1, 1.2, 1.4, 1.4];
+export const highestNetScale = 1.4;
+
 export const hittableBy = (shuttle, side) => Boolean(shuttle.canHit) || (shuttle.heldSide !== undefined && shuttle.heldSide !== side);
 
 export function createGame({ withCpu = false, quickEvents = false, rules: initialRules, externallyDrivenCpu = false } = {}) {
@@ -586,6 +591,11 @@ export function createGame({ withCpu = false, quickEvents = false, rules: initia
     const wantedCpuLevel = rules?.cpuLevel ?? selectedCpuLevel;
     if (withCpu) cpuLevel = Number.isInteger(wantedCpuLevel) && wantedCpuLevel >= 1 && wantedCpuLevel <= 5
       ? wantedCpuLevel : 1 + Math.floor(Math.random() * cpuLevels.length);
+    if (!rules || ((rules.bomb || rules.hotPotato) && !Number.isInteger(rules.points))) {
+      matchNetTop = Math.round(floor - (floor - netTop) * (withCpu ? cpuNetScales[cpuLevel - 1] : highestNetScale));
+      baseNetTop = matchNetTop;
+      netStart.y = matchNetTop;
+    }
     const config = withCpu && rules?.doubles;
     const levels = Array.isArray(config?.opponents) ? config.opponents : [config?.opponents, config?.opponents];
     doubles = config ? {
