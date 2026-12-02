@@ -2690,7 +2690,7 @@ function drawBackdropScene(context, id, { x, y, w, h, scale, t, lead, state }) {
     skip: facts && backdropHasFrontRow(id) ? person => person.row === 3 : undefined,
     rowExtra: facts && backdropHasFrontRow(id) ? (c, row) => { if (row === 3) drawBackdrop(c, id, { ...facts, span: [0, 900] }, 'row'); } : undefined
   });
-  if (facts && backdropHasFrontRow(id)) drawBackdrop(context, id, { ...facts, span: [0, 900] }, 'front');
+  if (facts) drawBackdrop(context, id, { ...facts, span: [0, 900] }, 'front');
   if (facts) drawBackdrop(context, id, { ...facts, half: 0, area: { x0: 0, y0: 0, x1: 900, y1: standsBottom + 40 } }, 'overlay');
   context.restore();
 }

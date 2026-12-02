@@ -334,59 +334,133 @@ const skinTone = '#dccbb6';
 function vaultScenery(c, p) {
   const m = moments(p);
   const t = p.reduced ? 0 : p.t;
-  const glow = clamp(0.25 + m.glow * 0.75, 0, 1);
-  const steel = c.createLinearGradient(0, 0, 0, 152);
-  steel.addColorStop(0, '#9aa3a9');
-  steel.addColorStop(1, '#7c868d');
-  c.fillStyle = steel;
+  const glow = clamp(0.3 + m.glow * 0.7, 0, 1);
+  // a rich wall: deep green with a gold diamond lattice, gold cornice on top and a gold rail along the bottom
+  const wall = c.createLinearGradient(0, 0, 0, 152);
+  wall.addColorStop(0, '#3f5a4b');
+  wall.addColorStop(1, '#2f4639');
+  c.fillStyle = wall;
   c.fillRect(0, 0, 900, 152);
-  // rivets along panel seams
-  c.fillStyle = 'rgba(40, 48, 54, 0.28)';
-  for (let x = 40; x < 880; x += 26) for (const y of [8, 144]) { c.beginPath(); c.arc(x, y, 2, 0, TAU); c.fill(); }
-  // a round vault door in each half: heavy rings, bolts, a spoked wheel, gold light leaking from behind it
-  for (const cx of [225, 675]) {
-    const cy = 74;
-    const halo = c.createRadialGradient(cx, cy, 30, cx, cy, 86);
-    halo.addColorStop(0, `rgba(240, 196, 74, ${0.5 * glow})`);
-    halo.addColorStop(1, 'rgba(240, 196, 74, 0)');
-    c.fillStyle = halo;
-    c.fillRect(cx - 90, cy - 90, 180, 180);
-    c.fillStyle = '#5d676e';
-    c.beginPath(); c.arc(cx, cy, 66, 0, TAU); c.fill();
-    c.fillStyle = '#aeb6bb';
-    c.beginPath(); c.arc(cx, cy, 60, 0, TAU); c.fill();
-    c.fillStyle = '#8a949a';
-    c.beginPath(); c.arc(cx, cy, 46, 0, TAU); c.fill();
-    c.fillStyle = '#5d676e';
-    for (let k = 0; k < 12; k++) {
-      const a = k * TAU / 12;
-      c.beginPath(); c.arc(cx + Math.cos(a) * 53, cy + Math.sin(a) * 53, 3, 0, TAU); c.fill();
-    }
-    // the wheel, turning a little
-    const turn = Math.sin(t * 0.3) * 0.15;
-    c.strokeStyle = '#4b555b';
-    c.lineWidth = 5;
-    c.lineCap = 'round';
-    for (let k = 0; k < 3; k++) {
-      const a = turn + k * Math.PI / 3;
-      c.beginPath();
-      c.moveTo(cx + Math.cos(a) * 34, cy + Math.sin(a) * 34);
-      c.lineTo(cx - Math.cos(a) * 34, cy - Math.sin(a) * 34);
-      c.stroke();
-    }
-    c.fillStyle = '#e1b94a';
-    c.beginPath(); c.arc(cx, cy, 11, 0, TAU); c.fill();
-    c.fillStyle = '#fbe9a6';
-    c.beginPath(); c.arc(cx - 3, cy - 3, 3.5, 0, TAU); c.fill();
+  c.strokeStyle = `rgba(232, 196, 96, ${0.16 + 0.1 * glow})`;
+  c.lineWidth = 1.2;
+  c.beginPath();
+  for (let x = -150; x < 900; x += 38) {
+    c.moveTo(x, 0); c.lineTo(x + 152, 152);
+    c.moveTo(x + 152, 0); c.lineTo(x, 152);
   }
-  // gold bars stacked in the corners
-  for (const [bx, rowsN] of [[56, 3], [844, 3]]) {
-    for (let row = 0; row < rowsN; row++) for (let k = 0; k <= row; k++) {
-      const gx = bx + (k - row / 2) * 22 - 10, gy = 140 - row * 11;
-      c.fillStyle = '#d9ab3b';
-      c.fillRect(gx, gy, 20, 10);
-      c.fillStyle = '#f3d77a';
-      c.fillRect(gx + 2, gy + 1.5, 16, 2.5);
+  c.stroke();
+  c.fillStyle = `rgba(240, 206, 110, ${0.22 + 0.12 * glow})`;
+  for (let x = 0; x < 900; x += 76) for (const y of [0, 76, 152]) { c.beginPath(); c.arc(x + (y === 76 ? 38 : 0), y, 3.2, 0, TAU); c.fill(); }
+  const trim = c.createLinearGradient(0, 0, 0, 9);
+  trim.addColorStop(0, '#f1d57c');
+  trim.addColorStop(1, '#c99a2e');
+  c.fillStyle = trim;
+  c.fillRect(0, 0, 900, 8);
+  c.fillRect(0, 144, 900, 8);
+  c.fillStyle = 'rgba(255, 244, 200, 0.5)';
+  c.fillRect(0, 2, 900, 1.5);
+  // warm lamps above the pillars
+  for (let k = 0; k < 7; k++) {
+    const lx = 43 + 130 * k, flick = 1 + Math.sin(t * 2.2 + k * 1.9) * 0.05;
+    const lamp = c.createRadialGradient(lx, 20, 2, lx, 20, 46 * flick);
+    lamp.addColorStop(0, `rgba(255, 226, 140, ${0.6 * glow})`);
+    lamp.addColorStop(1, 'rgba(255, 226, 140, 0)');
+    c.fillStyle = lamp;
+    c.fillRect(lx - 50, 0, 100, 76);
+    c.fillStyle = '#e8c458';
+    c.beginPath(); c.arc(lx, 18, 5, 0, TAU); c.fill();
+  }
+}
+
+// --- the hoard behind the court: chests, cash, coins, gems and gold bars piled along the back, in front of the stands' board ---
+const gold = '#e6bc44', goldLight = '#fbe9a6', goldDark = '#b98a24';
+function hoardChest(c, x, y, t, k) {
+  c.fillStyle = gold;   // overflowing coins
+  c.beginPath(); c.moveTo(x - 17, y - 14); c.quadraticCurveTo(x, y - 40, x + 17, y - 14); c.closePath(); c.fill();
+  c.fillStyle = goldLight;
+  for (const [dx, dy] of [[-8, -24], [0, -30], [8, -23], [-3, -20], [11, -18]]) { c.beginPath(); c.arc(x + dx, y + dy, 2.6, 0, TAU); c.fill(); }
+  const gem = ['#e7746e', '#6fc6e6', '#9be08f'][k % 3];
+  c.fillStyle = gem;
+  c.beginPath(); c.moveTo(x + 2, y - 29); c.lineTo(x + 6, y - 25); c.lineTo(x + 2, y - 20); c.lineTo(x - 2, y - 25); c.closePath(); c.fill();
+  c.fillStyle = '#8a5a3a';   // box
+  c.fillRect(x - 20, y - 16, 40, 16);
+  c.fillStyle = '#a06c46';
+  c.fillRect(x - 20, y - 16, 40, 4);
+  c.fillStyle = goldDark;
+  c.fillRect(x - 20, y - 9, 40, 2.5);
+  c.fillRect(x - 15, y - 16, 4, 16); c.fillRect(x + 11, y - 16, 4, 16);
+  c.fillStyle = gold;
+  c.fillRect(x - 3.5, y - 12, 7, 8);
+  c.fillStyle = '#5a3a24';
+  c.beginPath(); c.arc(x, y - 8.5, 1.4, 0, TAU); c.fill();
+}
+function hoardCash(c, x, y) {
+  for (const [dx, level, tilt] of [[-14, 0, 0], [3, 0, 0], [-6, 1, 0.05], [12, 0, 0]]) {
+    const bx = x + dx, by = y - level * 11;
+    c.save(); c.translate(bx, by); c.rotate(tilt);
+    c.fillStyle = '#6fa175'; c.fillRect(-8, -11, 16, 11);
+    c.fillStyle = '#8fbf8f'; c.fillRect(-8, -11, 16, 2.5);
+    c.fillStyle = '#e8dfc0'; c.fillRect(-2.5, -11, 5, 11);
+    c.fillStyle = '#4f7a58'; c.fillRect(-8, -3, 16, 1.4);
+    c.restore();
+  }
+  c.fillStyle = '#6fa175';
+  c.save(); c.translate(x - 4, y - 26); c.rotate(-0.28); c.fillRect(-9, -3, 18, 6); c.restore();
+}
+function hoardCoins(c, x, y, t, k) {
+  c.fillStyle = gold;
+  c.beginPath(); c.moveTo(x - 24, y); c.quadraticCurveTo(x - 10, y - 30, x, y - 31); c.quadraticCurveTo(x + 10, y - 30, x + 24, y); c.closePath(); c.fill();
+  c.fillStyle = goldDark;
+  c.beginPath(); c.moveTo(x - 24, y); c.quadraticCurveTo(x, y - 6, x + 24, y); c.lineTo(x + 24, y + 1); c.lineTo(x - 24, y + 1); c.closePath(); c.fill();
+  c.strokeStyle = goldLight; c.lineWidth = 1.2;
+  for (const [dx, dy] of [[-12, -8], [-3, -17], [8, -10], [14, -4], [-16, -3], [2, -6]]) { c.beginPath(); c.ellipse(x + dx, y + dy, 4.2, 2.2, 0.3, 0, TAU); c.stroke(); }
+  c.fillStyle = gold;
+  for (const dx of [-30, 30]) { c.beginPath(); c.ellipse(x + dx, y - 1.5, 3.8, 2, 0, 0, TAU); c.fill(); }
+}
+function hoardGems(c, x, y, t, k) {
+  const cols = ['#e7746e', '#6fc6e6', '#9be08f', '#f4f1ea', '#c493e8'];
+  c.fillStyle = '#2b3d33';
+  c.beginPath(); c.ellipse(x, y - 2, 25, 5, 0, 0, TAU); c.fill();
+  [[-14, 8], [-5, 11], [5, 10], [14, 7], [-9, 18], [3, 20], [-1, 5]].forEach(([dx, h], i) => {
+    const gx = x + dx, gy = y - 3 - (i > 3 ? 8 : 0);
+    c.fillStyle = cols[(i + k) % cols.length];
+    c.beginPath(); c.moveTo(gx, gy - h * 0.8); c.lineTo(gx + 6, gy - h * 0.35); c.lineTo(gx, gy); c.lineTo(gx - 6, gy - h * 0.35); c.closePath(); c.fill();
+    c.fillStyle = 'rgba(255, 255, 255, 0.55)';
+    c.beginPath(); c.moveTo(gx, gy - h * 0.8); c.lineTo(gx + 6, gy - h * 0.35); c.lineTo(gx, gy - h * 0.45); c.closePath(); c.fill();
+  });
+}
+function hoardBars(c, x, y) {
+  for (const [dx, dy] of [[-22, 0], [0, 0], [22, 0], [-11, -9], [11, -9], [0, -18]]) {
+    const bx = x + dx, by = y + dy;
+    c.fillStyle = gold;
+    c.beginPath(); c.moveTo(bx - 10, by); c.lineTo(bx + 10, by); c.lineTo(bx + 8, by - 8); c.lineTo(bx - 8, by - 8); c.closePath(); c.fill();
+    c.fillStyle = goldLight; c.fillRect(bx - 7, by - 7, 14, 2.2);
+    c.fillStyle = goldDark; c.fillRect(bx - 10, by - 1.4, 20, 1.4);
+  }
+}
+function vaultFront(c, p) {
+  const m = moments(p);
+  const t = p.reduced ? 0 : p.t;
+  const base = 189;
+  const kinds = [hoardChest, hoardCash, hoardCoins, hoardGems, hoardBars, hoardCoins, hoardChest, hoardCash];
+  for (let k = 0; k < 15; k++) {
+    const x = 36 + 58.5 * k;
+    if (x < p.span[0] || x > p.span[1] || Math.abs(x - 450) < 20) continue;
+    const draw = kinds[(k * 5 + (k > 7 ? 3 : 0)) % kinds.length];
+    c.save();
+    c.translate(x, base - (k % 2) * 3);
+    c.scale(1.4, 1.4);
+    draw(c, 0, 0, t, k);
+    c.restore();
+    // a twinkle on some of the gold
+    const tw = Math.sin(t * 1.8 + k * 2.3);
+    if (tw > 0.6) {
+      const a = (tw - 0.6) / 0.4 * (0.55 + 0.45 * m.glow), sx = x + ((k * 7) % 17) - 8, sy = base - 18 - (k % 3) * 6;
+      c.fillStyle = `rgba(255, 252, 226, ${a})`;
+      c.beginPath();
+      c.moveTo(sx, sy - 6); c.lineTo(sx + 1.4, sy - 1.4); c.lineTo(sx + 6, sy); c.lineTo(sx + 1.4, sy + 1.4);
+      c.lineTo(sx, sy + 6); c.lineTo(sx - 1.4, sy + 1.4); c.lineTo(sx - 6, sy); c.lineTo(sx - 1.4, sy - 1.4);
+      c.closePath(); c.fill();
     }
   }
 }
@@ -459,26 +533,47 @@ function vaultAdorn(c, p, person, gaze) {
   drawShades(c, person, gaze, 1, p, 'rgba(255, 233, 160, 0.8)');
   c.save();
   c.lineCap = 'round';
-  // a gold chain round the neck with a gem
-  c.strokeStyle = '#e0b842';
-  c.lineWidth = 0.2 * r;
-  c.beginPath();
-  c.moveTo(x - 0.8 * r, headY + 0.95 * r);
-  c.quadraticCurveTo(x, headY + 2.05 * r, x + 0.8 * r, headY + 0.95 * r);
-  c.stroke();
-  const gem = ['#6fc6e6', '#e7746e', '#9be08f'][hashOf(person) % 3];
-  c.fillStyle = gem;
-  c.beginPath();
-  c.moveTo(x, headY + 1.45 * r);
-  c.lineTo(x + 0.28 * r, headY + 1.72 * r);
-  c.lineTo(x, headY + 2.02 * r);
-  c.lineTo(x - 0.28 * r, headY + 1.72 * r);
-  c.closePath();
-  c.fill();
-  const flash = Math.max(0, Math.sin(t * 2.3 + person.x));
-  if (flash > 0.85) {
-    c.fillStyle = 'rgba(255, 255, 255, 0.9)';
-    c.fillRect(x - 0.05 * r, headY + 1.45 * r, 0.1 * r, 0.5 * r);
+  // a necklace resting at the base of the neck: a short curve from one side of the neck down over the collarbone, with a pendant
+  const kind = hashOf(person) % 3;
+  const nx = 4.6 * s, ny = y - 5.5 * s, drop = y + 9 * s;
+  c.lineJoin = 'round';
+  if (kind === 1) {
+    // pearls
+    c.fillStyle = '#f6f1e6';
+    c.strokeStyle = 'rgba(120, 110, 100, 0.35)';
+    c.lineWidth = 0.4 * s;
+    for (let q = 0; q <= 8; q++) {
+      const u = q / 8, bx = x - nx + 2 * nx * u, by = (1 - u) * (1 - u) * ny + 2 * u * (1 - u) * (drop + 4 * s) + u * u * ny;
+      c.beginPath(); c.arc(bx, by, 1.15 * s, 0, TAU); c.fill(); c.stroke();
+    }
+  } else {
+    c.strokeStyle = '#e0b842';
+    c.lineWidth = 1.2 * s;
+    c.lineCap = 'round';
+    c.beginPath();
+    c.moveTo(x - nx, ny);
+    c.quadraticCurveTo(x, drop + 4 * s, x + nx, ny);
+    c.stroke();
+    c.strokeStyle = 'rgba(255, 244, 190, 0.7)';
+    c.lineWidth = 0.4 * s;
+    c.beginPath();
+    c.moveTo(x - nx, ny - 0.4 * s);
+    c.quadraticCurveTo(x, drop + 3.4 * s, x + nx, ny - 0.4 * s);
+    c.stroke();
+    // pendant: a coin or a gem
+    if (kind === 0) {
+      c.fillStyle = ['#6fc6e6', '#e7746e', '#9be08f'][hashOf(person) % 3];
+      c.beginPath();
+      c.moveTo(x, drop - 0.2 * s); c.lineTo(x + 2.2 * s, drop + 2.2 * s); c.lineTo(x, drop + 5 * s); c.lineTo(x - 2.2 * s, drop + 2.2 * s);
+      c.closePath(); c.fill();
+      c.fillStyle = 'rgba(255, 255, 255, 0.6)';
+      c.beginPath(); c.moveTo(x, drop - 0.2 * s); c.lineTo(x + 2.2 * s, drop + 2.2 * s); c.lineTo(x, drop + 1.8 * s); c.closePath(); c.fill();
+    } else {
+      c.fillStyle = '#e6bc44';
+      c.beginPath(); c.arc(x, drop + 2.6 * s, 2.3 * s, 0, TAU); c.fill();
+      c.strokeStyle = '#b98a24'; c.lineWidth = 0.4 * s;
+      c.beginPath(); c.arc(x, drop + 2.6 * s, 1.4 * s, 0, TAU); c.stroke();
+    }
   }
   // some hold a fan of cash in one hand
   if (hashOf(person) % 3 === 0) {
@@ -503,7 +598,7 @@ function vaultAdorn(c, p, person, gaze) {
   void m;
 }
 
-const drawers = { vault: { scenery: vaultScenery, overlay: vaultOverlay, adorn: vaultAdorn }, weather: { scenery: weatherScenery, overlay: weatherOverlay, adorn: weatherAdorn, covers: p => (ageOf(p, weatherNow(p) && p.state.coatAt) < 1.8 ? 2 : p.state.w.rain > 0.35 ? 1 : 0) } };
+const drawers = { vault: { scenery: vaultScenery, overlay: vaultOverlay, adorn: vaultAdorn, front: vaultFront }, weather: { scenery: weatherScenery, overlay: weatherOverlay, adorn: weatherAdorn, covers: p => (ageOf(p, weatherNow(p) && p.state.coatAt) < 1.8 ? 2 : p.state.w.rain > 0.35 ? 1 : 0) } };
 
 export const backdropIds = Object.keys(drawers);
 
