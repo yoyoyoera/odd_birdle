@@ -1,7 +1,7 @@
 // The player's rackets: which ones they own, which one they hold, and the coins to buy more (the shop, section 14 of the plan).
 // The account's wallet on the server is the truth. This keeps a copy on the device so the screens work without waiting, and
 // a guest (no account) has only the plain racket and no coins.
-import { racketById, plainRacket } from './rackets.js';
+import { catalog, racketById, plainRacket } from './rackets.js';
 
 export const closetKey = 'oddbirdle-closet';
 
@@ -35,7 +35,8 @@ export function createCloset(storage, { account, demo = false } = {}) {
     // Takes the server's word for what this player has. A guest, or no answer at all, leaves the device's copy as it is
     // (a guest's copy is the empty one).
     async sync(profile) {
-      if (demo) { signedIn = true; if (!load().demoSeeded) { state.demoSeeded = true; state.coins = Math.max(state.coins, 600); save(); } return true; }
+      // A test build: every skin is already owned, so each can be tried on.
+      if (demo) { signedIn = true; load(); state.owned = catalog.map(item => item.id); state.coins = Math.max(state.coins, 600); save(); return true; }
       signedIn = Boolean(profile?.account);
       if (!signedIn) { state = fresh(); save(); return false; }
       const wallet = await account.wallet();
