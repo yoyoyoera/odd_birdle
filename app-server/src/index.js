@@ -9,6 +9,7 @@ import { consumeNonce, issueNonce, signIn, verifyIdToken } from './login.js';
 import { exchangeCode, open, revokeToken, seal } from './apple.js';
 import { parseReport, recordError } from './errors.js';
 import { buyRacket, claimStage, equipRacket, walletOf } from './wallet.js';
+import { redeemApple, redeemGoogle } from './iap.js';
 
 const base = '/api/app/v1';
 
@@ -47,7 +48,8 @@ async function eraseUser(env, db, userId, fetcher) {
   await deleteUser(db, userId);
 }
 
-export function createHandler({ fetcher = fetch, now = () => Date.now() } = {}) {
+// `appleRoot` is only for tests (a made-up chain); in production it stays Apple's own root.
+export function createHandler({ fetcher = fetch, now = () => Date.now(), appleRoot } = {}) {
   return async function handle(request, env) {
     const url = new URL(request.url);
     const origin = request.headers.get('origin');
@@ -161,6 +163,16 @@ export function createHandler({ fetcher = fetch, now = () => Date.now() } = {}) 
           const result = route === 'POST /shop/buy' ? await buyRacket(db, user, data.id, now())
             : route === 'PUT /wallet/equip' ? await equipRacket(db, user, data.id, now())
               : await claimStage(db, user, data.stage, now());
+          return result.ok ? reply(result) : fail(result.reason, result.status);
+        }
+        case 'POST /shop/iap': {
+          if (await limited('shop')) return fail('rate-limited', 429);
+          if (!user.is_account) return fail('login-required', 403);
+          const data = await body(request);
+          if (!data) return fail('bad-request');
+          const result = data.platform === 'ios' ? await redeemApple(db, env, user, data.signedTransaction, now(), { root: appleRoot })
+            : data.platform === 'android' ? await redeemGoogle(db, env, user, data, now(), fetcher)
+              : { ok: false, reason: 'bad-request', status: 400 };
           return result.ok ? reply(result) : fail(result.reason, result.status);
         }
         case 'POST /report': {
