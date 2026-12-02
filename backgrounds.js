@@ -431,39 +431,27 @@ function vaultHoard(c, p) {
   const { x0, x1 } = p.area;
   const right = p.edge === 'right';
   const ux0 = right ? 900 - x1 : x0;          // work in "left edge" coordinates: for the right edge, flip the world
-  const top = 200, bottom = p.floor, edgeX = 58;
+  const edgeX = 58;
   c.save();
   if (right) { c.translate(900, 0); c.scale(-1, 1); }
-  // the wall unit: the stands' green with a gold lattice, a gold cap on top and a gold edge towards the court
-  c.fillStyle = '#35503f';
-  c.fillRect(ux0, top, edgeX - ux0, bottom - top);
-  c.save();
-  c.beginPath(); c.rect(ux0, top, edgeX - ux0, bottom - top); c.clip();
-  c.strokeStyle = 'rgba(232, 196, 96, 0.14)'; c.lineWidth = 1;
-  c.beginPath();
-  for (let x = ux0 - 260; x < edgeX; x += 34) { c.moveTo(x, top); c.lineTo(x + 252, bottom); c.moveTo(x + 252, top); c.lineTo(x, bottom); }
-  c.stroke();
-  c.restore();
-  c.fillStyle = gold; c.fillRect(ux0, top - 5, edgeX - ux0 + 3, 6);
-  c.fillRect(edgeX, top - 5, 3, bottom - top + 5);
-  // three shelves with a few things on each
-  const boards = [top + 62, top + 132, top + 202];
-  boards.forEach((by, row) => {
-    for (let i = 0, x = edgeX - 30; x > ux0 - 24 && i < 8; i++, x -= 56) {
-      const kind = shelfPlan[row][i % shelfPlan[row].length];
+  // no wall, no shelves: the things lie right on the floor at the player's edge, in two staggered rows (the far one first)
+  const rows = [[p.floor + 12, 0, ['bars', 'bag', 'coins', 'chest', 'gems']], [p.floor + 40, 26, ['cash', 'chest', 'gems', 'bars', 'coins']]];
+  const spots = [];
+  for (const [by, shift, kinds] of rows) {
+    for (let i = 0, x = edgeX - 26 - shift; x > ux0 - 24 && i < 9; i++, x -= 56) {
+      const kind = kinds[i % kinds.length];
       c.save();
       c.translate(x, by);
       c.scale(1.3, 1.3);
       shelfItems[kind](c, 0, 0);
       c.restore();
+      spots.push([x, by]);
     }
-    c.fillStyle = goldDark; c.fillRect(ux0, by, edgeX - ux0, 5);
-    c.fillStyle = 'rgba(0, 0, 0, 0.14)'; c.fillRect(ux0, by + 5, edgeX - ux0, 2);
-  });
+  }
   // one slow twinkle
   const tw = Math.sin(t * 1.3);
-  if (tw > 0.7) {
-    const sx = edgeX - 30 - 56 * (Math.floor(t / 4.8) % 3), sy = boards[Math.floor(t / 14.4) % 3] - 18, a = (tw - 0.7) / 0.3 * (0.5 + 0.5 * m.glow);
+  if (tw > 0.7 && spots.length) {
+    const [px, py] = spots[Math.floor(t / 4.8) % spots.length], sx = px, sy = py - 24, a = (tw - 0.7) / 0.3 * (0.5 + 0.5 * m.glow);
     c.fillStyle = `rgba(255, 252, 226, ${a})`;
     c.beginPath();
     c.moveTo(sx, sy - 7); c.lineTo(sx + 1.6, sy - 1.6); c.lineTo(sx + 7, sy); c.lineTo(sx + 1.6, sy + 1.6);
