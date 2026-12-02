@@ -414,6 +414,10 @@ export function pickShot({ high, flat, playerX, last, smashing = 1 }, random = M
   return 'rally';
 }
 
+// How tall the net is (a multiple of the plain one): Lv.1-2 get the lowest, Lv.3 the middle one, Lv.4-5 and online matches the highest.
+export const cpuNetScales = [1, 1, 1.2, 1.4, 1.4];
+export const highestNetScale = 1.4;
+
 export const hittableBy = (shuttle, side) => Boolean(shuttle.canHit) || (shuttle.heldSide !== undefined && shuttle.heldSide !== side);
 
 export function createGame({ withCpu = false, quickEvents = false, bombEffects = false, touchLimit } = {}) {
@@ -534,11 +538,12 @@ export function createGame({ withCpu = false, quickEvents = false, bombEffects =
     score = { left: 0, right: 0 };
     pointsToWin = 5 + Math.floor(Math.random() * 11);
     cordFlash = 0;
-    matchNetTop = Math.round(floor - (floor - netTop) * [1, 1.2, 1.4][Math.floor(Math.random() * 3)]);
-    baseNetTop = matchNetTop;
-    netStart.y = matchNetTop;
     if (withCpu) cpuLevel = Number.isInteger(selectedCpuLevel) && selectedCpuLevel >= 1 && selectedCpuLevel <= 5
       ? selectedCpuLevel : 1 + Math.floor(Math.random() * cpuLevels.length);
+    // The net: low for the beginner CPUs, higher as they get stronger, and always the highest against a person.
+    matchNetTop = Math.round(floor - (floor - netTop) * (withCpu ? cpuNetScales[cpuLevel - 1] : highestNetScale));
+    baseNetTop = matchNetTop;
+    netStart.y = matchNetTop;
     useFreePlayCpu = freePlayCpu;
     rackets.left = rackets.right = undefined;
     server = 'left';
