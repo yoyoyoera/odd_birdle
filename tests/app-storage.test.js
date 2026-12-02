@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createAppStorage } from '../app-storage.js';
+import { createMatchRecord } from '../match-stats.js';
 
 function fakePreferences(initial = {}) {
   const data = { ...initial };
@@ -43,4 +44,22 @@ test('with no Capacitor it uses the browser storage', async () => {
   assert.equal(storage.getItem('oddbirdle-a'), '1');
   storage.setItem('oddbirdle-b', '3');
   assert.equal(items.get('oddbirdle-b'), '3');
+});
+
+test('device match records count CPU and online results separately and survive reopening the app', async () => {
+  const preferences = fakePreferences({ 'oddbirdle-stages:guest': '{"cleared":[1]}' });
+  const record = createMatchRecord(await createAppStorage({ preferences }));
+  assert.equal(record.summary.matches, 0);
+  record.finish('cpu', true);
+  record.finish('cpu', false);
+  record.finish('online', true);
+
+  const reloaded = createMatchRecord(await createAppStorage({ preferences }));
+  assert.deepEqual(reloaded.summary, {
+    matches: 3, wins: 2, cpu: { matches: 2, wins: 1 }, online: { matches: 1, wins: 1 }
+  });
+  reloaded.clear();
+  assert.equal(reloaded.summary.matches, 0);
+  assert.equal(createMatchRecord(await createAppStorage({ preferences })).summary.matches, 0);
+  assert.equal(preferences.data['oddbirdle-stages:guest'], '{"cleared":[1]}');
 });

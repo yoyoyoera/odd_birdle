@@ -170,7 +170,7 @@ test('iOS: no back button listener and never exitApp; the background pause and t
   assert.deepEqual(log, []);
 });
 
-test('the app page is a game: zoom, double tap, long-press selection and the context menu are all cancelled', () => {
+test('game gestures are blocked while the room code permits text selection and paste', () => {
   const listeners = {};
   const doc = { addEventListener: (type, fn) => { (listeners[type] ??= []).push(fn); }, hidden: false };
   startAppShell({ plugins: undefined, platform: 'ios', doc, state: () => ({ mode: 'menu', phase: 'ready' }), setPaused() {}, toMenu() {} });
@@ -179,6 +179,10 @@ test('the app page is a game: zoom, double tap, long-press selection and the con
     let prevented = false;
     listeners[type][0]({ preventDefault: () => { prevented = true; } });
     assert.ok(prevented, type + ' is cancelled');
+  }
+  const codeInput = { closest: selector => selector === '#code-input' ? codeInput : null };
+  for (const type of ['contextmenu', 'selectstart']) {
+    listeners[type][0]({ target: codeInput, preventDefault: () => assert.fail(type + ' is available in the room code field') });
   }
 });
 

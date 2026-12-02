@@ -2,7 +2,7 @@ import { dailyFor, minimumSeconds, utcDate } from '../../daily-plan.js';
 import { randomToken } from './util.js';
 import { nameOf } from './users.js';
 
-export const boardSize = 5;
+export const boardSize = 10;
 const tokenMs = 3 * 60 * 60 * 1000;
 
 // `rank` is stored as the order in which the day's clears happened, and it can have gaps (someone deleted their data). What
@@ -18,7 +18,7 @@ async function clearOf(db, row) {
 
 export async function getBoard(db, date) {
   const { results } = await db.prepare(
-    'SELECT c.rank, c.seconds, u.nickname, u.alias FROM clears c JOIN users u ON u.id = c.user_id WHERE c.date = ?1 AND c.rank <= ?2 ORDER BY c.rank'
+    'SELECT c.rank, c.seconds, u.nickname, u.alias FROM clears c JOIN users u ON u.id = c.user_id WHERE c.date = ?1 ORDER BY c.rank LIMIT ?2'
   ).bind(date, boardSize).all();
   return results.map((row, index) => ({ rank: index + 1, name: nameOf(row), seconds: row.seconds }));
 }

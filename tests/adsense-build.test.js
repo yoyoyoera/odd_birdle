@@ -21,14 +21,25 @@ test('standalone site has the connection tag, while every portal build excludes 
 });
 
 // The Android app build. Kept in this file so its builds never run alongside the ones above (both rewrite dist/).
-test('app build: marked, offline, no ads or analytics, STAGES, ONLINE and DAILY on, the rest off unless asked for', () => {
+test('app build: marked, offline, no ads or analytics, with the full mobile menu by default', () => {
   const root = fileURLToPath(new URL('../', import.meta.url));
   const run = args => execFileSync(process.execPath, args, { cwd: root, stdio: 'pipe' });
   const out = new URL('../portal/app/', import.meta.url);
   run(['scripts/build-portal.mjs', 'app']);
   const html = readFileSync(new URL('index.html', out), 'utf8');
   // Landscape only (touch-layout.js): the column beside the court whatever the window's shape, never the upright pad.
-  assert.match(html, /<html lang="en" data-portal="app" data-orientation="landscape" data-features="stages online daily">/);
+  assert.match(html, /<html lang="en" data-portal="app" data-orientation="landscape" data-app-menu="classic" data-features="stages online daily shop">/);
+  assert.match(html, /<nav id="app-main-menu"[^>]*hidden>/);
+  assert.match(html, /data-app-open="stages" hidden><svg[^>]*><use href="#app-icon-stairs"\/><\/svg>STAGES/);
+  const disabledHotPotato = /<button type="button"[^>]* disabled><svg[^>]*><use href="#app-icon-flame"\/><\/svg>\s*<span[^>]*>HOT POTATO<\/span>/g;
+  assert.equal([...html.matchAll(disabledHotPotato)].length, 1); // the CPU one is playable; room mode is not yet
+  assert.doesNotMatch(html, /id="app-menu-layout"/);
+  assert.doesNotMatch(html, /id="stage-(?:prev|next)"/);
+  assert.match(html, /<button id="copy-link"[^>]*><svg[^>]*><use href="#app-icon-share-2"/);
+  assert.match(html, /<p id="app-create-message" role="status" hidden>/);
+  assert.match(html, /<button id="app-profile"[^>]*><svg[^>]*><use href="#app-icon-user"/);
+  assert.doesNotMatch(html, /data-app-icon=/);
+  assert.ok(existsSync(new URL('app-menu.css', out)));
   // The court fills the screen's height; the icon column floats over the side strip.
   assert.match(html, /html\[data-portal="app"\]\[data-orientation="landscape"\] main \{ display: block;/);
   assert.match(html, /html\[data-portal="app"\]\[data-orientation="landscape"\] #studio-links \{ position: fixed;/);
@@ -50,7 +61,7 @@ test('app build: marked, offline, no ads or analytics, STAGES, ONLINE and DAILY 
   assert.deepEqual(addresses, ['portal.js https://oddbirdle.pages.dev/']);
 
   run(['scripts/build-portal.mjs', 'app', '--features=online,stages']);
-  assert.match(readFileSync(new URL('index.html', out), 'utf8'), /data-portal="app" data-orientation="landscape" data-features="online stages"/);
+  assert.match(readFileSync(new URL('index.html', out), 'utf8'), /data-features="online stages"/);
   assert.throws(() => run(['scripts/build-portal.mjs', 'app', '--features=bogus']));
   run(['scripts/build-portal.mjs', 'app']);
 
@@ -59,6 +70,7 @@ test('app build: marked, offline, no ads or analytics, STAGES, ONLINE and DAILY 
   const itch = readFileSync(new URL('../portal/itch/index.html', import.meta.url), 'utf8');
   assert.ok(!/data-features|data-orientation|viewport-fit|safe-area/.test(itch));
   assert.equal(existsSync(new URL('../portal/itch/app-shell.js', import.meta.url)), false);
+  assert.equal(existsSync(new URL('../portal/itch/app-menu.css', import.meta.url)), false);
   const site = readFileSync(new URL('../dist/index.html', import.meta.url), 'utf8');
   assert.ok(!/data-features|data-orientation|viewport-fit|safe-area/.test(site));
   assert.equal(existsSync(new URL('../dist/app-shell.js', import.meta.url)), false);

@@ -54,3 +54,37 @@ export function createMatchStats() {
     }
   };
 }
+
+const matchRecordKey = 'oddbirdle-app-match-record';
+
+function matchCounts(value) {
+  const matches = Number.isSafeInteger(value?.matches) && value.matches > 0 ? value.matches : 0;
+  const wins = Number.isSafeInteger(value?.wins) && value.wins > 0 ? Math.min(value.wins, matches) : 0;
+  return { matches, wins };
+}
+
+export function createMatchRecord(storage) {
+  let saved;
+  try {
+    saved = JSON.parse(storage.getItem(matchRecordKey));
+  } catch { /* No usable record has been saved yet. */ }
+  const record = { cpu: matchCounts(saved?.cpu), online: matchCounts(saved?.online) };
+
+  return {
+    get summary() {
+      const { cpu, online } = record;
+      return { matches: cpu.matches + online.matches, wins: cpu.wins + online.wins, cpu: { ...cpu }, online: { ...online } };
+    },
+    finish(mode, won) {
+      const counts = record[mode];
+      counts.matches++;
+      if (won) counts.wins++;
+      storage.setItem(matchRecordKey, JSON.stringify(record));
+    },
+    clear() {
+      record.cpu = matchCounts();
+      record.online = matchCounts();
+      storage.removeItem(matchRecordKey);
+    }
+  };
+}

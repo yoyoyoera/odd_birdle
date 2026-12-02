@@ -2,15 +2,15 @@ import {
   center, clamp, createGame, createTwinShuttleGame, floor, height, leftLine, netTop, racketRadius, rightLine, setMirroredShapes, shuttleOutline,
   step, width, contactMotion, isSwing, projectStrike, forceAt, effectIds, shapeCount, shuttleSizeOptions, racketTouches,
   posesBetween, sweptTouch, supportedShuttleY, swingMotion, trialEffectIds, trialEffectLabels, trampolineLift,
-  trampolineDent, threeTouchLimit, touchLimitReason, touchLimitFault
-} from './game.js';
+  trampolineDent, threeTouchLimit, touchLimitReason, touchLimitFault, hittableBy } from './game.js';
 import { makeStands, drawStands, createBombCrowdMotion, standsBottom, standsWall, mix } from './stands.js';
 import { createCrowd } from './crowd.js';
 import { drawCard, cardWidth, cardHeight } from './card.js';
-import { bonusUnlocked, visibleStages } from './stages.js';
+import { bombRallyRules, bonusUnlocked, hotPotatoRules, visibleStages } from './stages.js';
+import { drawHotShuttle } from './hot-flame.js';
 import { createStageProgress } from './stage-progress.js';
 import { verdictFor } from './card-lines.js';
-import { createMatchStats } from './match-stats.js';
+import { createMatchRecord, createMatchStats } from './match-stats.js';
 import { createDailyClient, streakOf } from './daily-client.js';
 import { playableDaily } from './daily.js';
 import { dayLabel } from './card-rank.js';
@@ -70,6 +70,10 @@ const scoreboard = document.querySelector('#score');
 const touchRule = document.querySelector('#touch-rule');
 const sideLabel = document.querySelector('#side-label');
 const cpuLabel = document.querySelector('#cpu-label');
+const healthBars = ['you', 'cpu'].map(who => {
+  const element = document.querySelector('#hp-' + who);
+  return { who, element, fill: element?.querySelector('i') };
+}).filter(bar => bar.element);
 const shuttleLights = [
   { element: document.querySelector('#you-shuttle-lights'), side: 'left', label: 'You' },
   { element: document.querySelector('#cpu-shuttle-lights'), side: 'right', label: 'CPU' }
@@ -104,6 +108,12 @@ const stageProgressLabel = document.querySelector('#stage-progress');
 const accountPanel = document.querySelector('#account-panel');
 const shopPanel = document.querySelector('#shop-panel');
 const byId = id => document.querySelector('#' + id);
+const appMenuAvailable = portal === 'app' && document.documentElement.dataset.appMenu !== undefined;
+let appGrid = false;
+let appCpuMode = 'normal';
+let appRoomMode = 'normal';
+let appShopCategory = 'racket';
+const appIcon = name => `<svg class="app-menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#app-icon-${name}"/></svg>`;
 const stageCount = document.querySelector('#stage-count');
 const stageScore = document.querySelector('#stage-score');
 const stageBar = document.querySelector('#stage-bar i');
@@ -132,6 +142,7 @@ function showNotice(text, ms = 5000) {
   noticeTimer = setTimeout(() => { notice.hidden = true; }, ms);
 }
 const copyLink = document.querySelector('#copy-link');
+const copyLinkLabel = copyLink.querySelector('span');
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 const palettes = [
@@ -234,8 +245,10 @@ async function afterMatchBreak(action, options) {
 }
 let joinVia = 'create';
 let finishedNoted = false;
+let appMatchRecord;
 let selectedCpuLevel;
 let freePlayCpu = false;
+let cpuMatchRules;
 let selectedStage;
 let stageIntroRemaining = 0;
 let localSide = 'left';
@@ -364,6 +377,7 @@ function drawOverlay() {
       bleedCtx.lineWidth = 2;
       bleedCtx.strokeStyle = racket.stroke;
       bleedCtx.stroke();
+      drawRacketSkin(bleedCtx, cx, cy, racket.r * sx, racket.skin, racket.stroke);
       bleedCtx.restore();
     }
   }
@@ -432,24 +446,61 @@ function setText(element, text) {
   if (element.textContent !== text) element.textContent = text;
 }
 
-function setMode(next, message = '') {
+const appPanels = {
+  'app-cpu': 'app-cpu-panel', multiplay: 'app-multiplay-panel',
+  'app-daily': 'app-daily-panel', shop: 'app-customize-panel'
+};
+
+const hostingAppRoom = (screen = mode) => appGrid && (screen === 'connecting' || screen === 'waiting');
+
+function setAppRoomStatus(action, message) {
+  const status = byId(`app-${action}-message`);
+  status.hidden = !message;
+  setText(status, message);
+}
+
+function syncAppMenu(next, message, roomAction) {
+  const hosting = hostingAppRoom(next);
+  const panel = appGrid && appPanels[next === 'join' || hosting ? 'multiplay' : next];
+  for (const id of Object.values(appPanels)) byId(id).hidden = id !== panel;
+  byId('app-main-menu').hidden = !appGrid || next !== 'menu';
+  byId('app-profile').hidden = !appGrid || !features.daily || next !== 'menu';
+  byId('create').hidden = !features.online || (hosting && next === 'waiting');
+  byId('create').disabled = hosting && next === 'connecting';
+  byId('app-room-refresh').hidden = !hosting || next !== 'waiting';
+  for (const choice of byId('app-room-modes').querySelectorAll('[data-app-room-mode]')) choice.disabled = hosting;
+  stage.toggleAttribute('data-app-panel', Boolean(panel));
+  const multiplayer = panel === 'app-multiplay-panel';
+  for (const action of ['join', 'create']) {
+    setAppRoomStatus(action, multiplayer && action === roomAction ? message : '');
+  }
+  return multiplayer;
+}
+
+function setMode(next, message = '', roomAction = next === 'join' ? 'join' : 'create') {
   if (next !== mode) soundCues.reset();
   mode = next;
-  menu.hidden = next !== 'menu';
+  menu.hidden = next !== 'menu' || appGrid;
   stagePanel.hidden = next !== 'stages';
   accountPanel.hidden = next !== 'account';
   // Behind the account screen the title steps aside and the demo match keeps playing.
-  shopPanel.hidden = next !== 'shop';
+  shopPanel.hidden = next !== 'shop' || appGrid;
   stage.toggleAttribute('data-account', next === 'account' || next === 'shop');
-  if (next !== 'account') stopPreview();
+  if (next !== 'account' && !(appGrid && next === 'shop')) stopPreview();
   if (next !== 'shop') stopShopClock();
   if (next === 'menu' && (portal === 'reddit' || portal === 'app') && typeof refreshDaily === 'function' && dailyReady) refreshDaily();
   roomDisplay.hidden = next !== 'waiting';
-  joinForm.hidden = next !== 'join';
+  const multiplayer = appMenuAvailable && syncAppMenu(next, message, roomAction);
+  joinForm.hidden = next !== 'join' && !multiplayer;
   back.hidden = next === 'menu';
+  if (appMenuAvailable) {
+    const label = appGrid ? 'Back' : 'Main menu';
+    back.setAttribute('aria-label', label);
+    back.title = label;
+  }
   if (typeof layoutPad === 'function') layoutPad();
   if (typeof updateViewToggle === 'function') updateViewToggle();
-  lobbyMessage.hidden = !message;
+  lobbyMessage.hidden = !message || multiplayer;
   setText(lobbyMessage, message);
   showPauseState();
   if (touchReady) layoutTouch();
@@ -525,6 +576,11 @@ function connect(request, via = request.type === 'join' ? 'code' : 'create') {
     const message = JSON.parse(data);
     switch (message.type) {
       case 'room':
+        if (request.roomMode === 'bomb' && message.roomMode !== 'bomb') {
+          leave('', true);
+          setMode('multiplay', 'Bomb rooms require a server update.');
+          return;
+        }
         roomCode.value = message.code;
         setMode('waiting');
         roomOpen(message.code);
@@ -589,7 +645,7 @@ function connect(request, via = request.type === 'join' ? 'code' : 'create') {
       case 'error':
         if (/away too long/i.test(message.message ?? '')) showNotice('YOU WERE AWAY TOO LONG');
         leave();
-        setMode(join ? 'join' : 'menu', message.message);
+        setMode(join ? 'join' : appGrid && !queueing ? 'multiplay' : 'menu', message.message);
         if (join) codeInput.focus();
         break;
       case 'left':
@@ -615,7 +671,9 @@ function connect(request, via = request.type === 'join' ? 'code' : 'create') {
       }
       return;
     }
+    const appLobby = hostingAppRoom() || (appGrid && mode === 'join');
     leave(wasPlaying ? 'Connection lost.' : 'Could not connect.');
+    if (appLobby) setMode('multiplay', 'Could not connect.', join ? 'join' : 'create');
   });
 }
 
@@ -624,11 +682,24 @@ function updateHud(view) {
   if (mode === 'solo') matchStats.update(view);
   const { phase, score, eventText = '', eventWind = false, winner, message = '' } = view;
   if (stage.dataset.phase !== phase) stage.dataset.phase = phase;
+  // HOT POTATO: a thin health line under each name.
   scoreboard.hidden = !score;
+  const hotShown = !!view.hot && (mode === 'solo' || mode === 'online');
+  for (const bar of healthBars) {
+    bar.element.hidden = !hotShown;
+    if (!hotShown) continue;
+    const mine = mode === 'online' ? localSide : 'left';
+    const health = view.hot[bar.who === 'you' ? mine : mine === 'left' ? 'right' : 'left'];
+    bar.element.dataset.side = bar.who === 'you' ? shownSide() : shownSide() === 'left' ? 'right' : 'left';
+    bar.element.toggleAttribute('data-low', health <= 30);
+    bar.element.setAttribute('aria-valuenow', String(Math.ceil(health)));
+    bar.fill.style.width = health + '%';
+  }
   touchRule.hidden = phase !== 'starting' || !score;
   if (!touchRule.hidden) setText(touchRule, view.touchLimit === threeTouchLimit ? '3 TOUCH LIMIT' : 'UNLIMITED TOUCHES');
-  // The target is on screen all match (Reddit): "FIRST TO 5", under the score.
-  const goalShown = (portal === 'reddit' || (stagesOn && !!selectedStage)) && !!score && Number.isInteger(view.pointsToWin);
+  // Show the challenge target under the score throughout the match.
+  const goalShown = (portal === 'reddit' || (stagesOn && !!selectedStage)) &&
+    !!score && Number.isInteger(view.pointsToWin);
   // The 3 TOUCH LIMIT line and the goal share the spot under the score: the goal waits until the rule has gone.
   goalLabel.hidden = !goalShown || !touchRule.hidden;
   if (goalShown) setText(goalLabel, 'FIRST TO ' + view.pointsToWin);
@@ -704,6 +775,10 @@ function noteFinish(view) {
   if (duo) return;
   if (mode === 'online') reportNet();
   const result = view.winner === (mode === 'solo' ? 'left' : localSide) ? 'win' : 'lose';
+  if (portal === 'app' && (mode === 'online' || freePlayCpu)) {
+    const recordMode = mode === 'online' ? 'online' : 'cpu';
+    appAccountReady.then(() => appMatchRecord.finish(recordMode, result === 'win'));
+  }
   noteRecord(view, result);
   if (mode === 'solo' && selectedStage?.daily) reportDailyTry(view, result === 'win');
   else if (mode === 'solo' && selectedStage && result === 'win') {
@@ -749,7 +824,7 @@ function predictContact(from, to, motion, time, moving = false) {
     return false;
   }
   // (the server also holds a racket back from a second touch until the shuttle has left it: see game.js mayTouch)
-  if (!shuttle.canHit || shuttle.locked?.[localSide] || prediction || predictedFlight === shuttle.flight) return false;
+  if (!hittableBy(shuttle, localSide) || shuttle.locked?.[localSide] || prediction || predictedFlight === shuttle.flight) return false;
   const earlier = lastShown?.shuttle.flight === shuttle.flight && Number.isFinite(lastShown.time) ? lastShown : undefined;
   const path = earlier ? posesBetween(earlier.shuttle, shuttle) : [shuttle];
   const meet = sweptTouch(path, from, to);
@@ -911,7 +986,10 @@ if (portal === 'app') {
     button.type = 'button';
     button.className = 'tune-step';
     button.id = name;
-    button.textContent = label;
+    if (appMenuAvailable) {
+      const icon = appIcon(change > 0 ? 'plus' : 'minus').replace('app-menu-icon', 'app-menu-icon app-grid-icon');
+      button.innerHTML = `<span class="app-classic-icon">${label}</span>${icon}`;
+    } else button.textContent = label;
     button.setAttribute('aria-label', change > 0 ? 'Faster touch' : 'Slower touch');
     button.addEventListener('click', () => {
       const next = Math.round(Math.min(Number(touchGainInput.max), Math.max(Number(touchGainInput.min), Number(touchGainInput.value) + change)) * 20) / 20;
@@ -1091,6 +1169,28 @@ function racketPath(context, x, y, polygon, scale = 1) {
   context.closePath();
 }
 
+const skinMotifs = new WeakMap();
+function skinMotif(racket) {
+  let motif = skinMotifs.get(racket);
+  if (!motif) {
+    const reach = Math.max(...racket.polygon.map(({ x, y }) => Math.hypot(x, y)));
+    motif = racket.polygon.map(({ x, y }) => ({ x: x * .64 / reach, y: y * .64 / reach }));
+    skinMotifs.set(racket, motif);
+  }
+  return motif;
+}
+
+function drawRacketSkin(context, x, y, radius, skin, ink) {
+  if (!skin || skin.id === 'classic') return;
+  context.save();
+  context.beginPath();
+  racketPath(context, x, y, skinMotif(skin), radius);
+  context.fillStyle = ink;
+  context.globalAlpha *= .4;
+  context.fill();
+  context.restore();
+}
+
 function drawRacket(position, fill, stroke, side) {
   ctx.beginPath();
   const polygon = position.parts ? polygonOf(position.parts) : undefined;
@@ -1107,7 +1207,11 @@ function drawRacket(position, fill, stroke, side) {
   ctx.strokeStyle = stroke;
   ctx.stroke();
   // Two players on one device: both rackets have a side that cannot be reached, so both show it.
-  if (portal === 'app' && side !== undefined && (side === localSide || duo)) bleed.push({ x: mirrored() ? width - position.x : position.x, y: position.y, r: polygon ? Math.max(...position.parts.map(part => Math.abs(part.x) + part.r)) : r, polygon, fill, stroke });
+  if (portal === 'app' && side !== undefined && (side === localSide || duo)) {
+    const skin = racketById(closet?.equipped);
+    drawRacketSkin(ctx, position.x, position.y, r, skin, stroke);
+    bleed.push({ x: mirrored() ? width - position.x : position.x, y: position.y, r: polygon ? Math.max(...position.parts.map(part => Math.abs(part.x) + part.r)) : r, polygon, fill, stroke, skin });
+  }
 }
 
 function drawDoublesRackets(view) {
@@ -1286,7 +1390,8 @@ function draw(view, scenery = false) {
     else if (view.shuttles) {
       for (const shuttle of view.shuttles) drawShuttle({ shuttle, phase: view.phase, flash: shuttle.flash });
       if (view.settledShuttle) drawShuttle({ shuttle: view.settledShuttle, phase: view.phase, flash: 0 });
-    } else if (view.shuttle) drawShuttle(view, (scenery ? demoAlpha.bird : 1) * (view.shuttleAlpha ?? 1));
+    } else if (view.shuttle && view.hot) drawBurningShuttle(view);
+    else if (view.shuttle) drawShuttle(view, (scenery ? demoAlpha.bird : 1) * (view.shuttleAlpha ?? 1));
     ctx.globalAlpha = 1;
     if (view.shuttleClash) {
       const { x, y, age } = view.shuttleClash;
@@ -1373,7 +1478,7 @@ function playJuice(events, time, side) {
       }
     } else if (event.type === 'land' && moving('dust')) {
       dust.push(...makeDust(event.x, time));
-    } else if (event.type === 'score' && event.side === side && moving('scorePop')) {
+    } else if (event.type === 'score' && (duo || event.side === side) && moving('scorePop')) {
       scoreboard.animate?.([{ scale: 1.18 }, { scale: 1 }], { duration: juiceTiming.popMs, easing: 'ease-out' });
     }
   }
@@ -1562,6 +1667,30 @@ function drawBombBurst({ x, y, age }) {
   ctx.restore();
 }
 
+// HOT POTATO. The way the bird is flying comes from where it was last drawn, so any view (local or sent) will do.
+let hotTrail;
+function drawBurningShuttle({ shuttle, hot, flash, phase }) {
+  const now = performance.now() / 1000;
+  const elapsed = hotTrail ? now - hotTrail.time : 0;
+  if (!hotTrail || elapsed > 0.25 || hotTrail.flight !== shuttle.flight) hotTrail = { x: shuttle.x, y: shuttle.y, time: now, vx: 0, vy: 0, flight: shuttle.flight };
+  else if (elapsed > 1 / 240) {
+    hotTrail = { x: shuttle.x, y: shuttle.y, time: now, vx: (shuttle.x - hotTrail.x) / elapsed, vy: (shuttle.y - hotTrail.y) / elapsed, flight: shuttle.flight };
+  }
+  if (flash > 0 && phase === 'live') {
+    ctx.beginPath();
+    ctx.arc(shuttle.x, shuttle.y, 26 + (0.22 - flash) * 105, 0, Math.PI * 2);
+    ctx.globalAlpha = flash / 0.22;
+    ctx.strokeStyle = palette.ink;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+  // Reduced motion: the colour still tells the heat, without the flicker.
+  drawHotShuttle(ctx, { x: shuttle.x, y: shuttle.y, rings: shuttleOutline(shuttle), size: shuttle.size, vx: hotTrail.vx, vy: hotTrail.vy,
+    // Always alight: from a middling flame up to the hottest as one side keeps it.
+    heat: 0.46 + 0.54 * hot.heat, t: reduceMotion.matches ? 0 : now, ink: palette.ink });
+}
+
 function drawShuttle({ flash, phase, shuttle, frozen }, alpha = 1) {
   if (flash > 0 && phase === 'live') {
     ctx.beginPath();
@@ -1672,7 +1801,7 @@ function advanceFrame(time) {
   // Windy Day: a quiet wind bed runs under the whole stage.
   sound.setBed('wind', mode === 'solo' && selectedStage?.rules.permanent === 'wind' && !stageIntroRemaining && !gamePaused && view.phase !== 'finished');
   if ((mode === 'solo' || mode === 'online') && !stageIntroRemaining) {
-    for (const cue of soundCues.cues(drawing, time, mode === 'solo' ? 'left' : localSide)) {
+    for (const cue of soundCues.cues(drawing, time, mode === 'solo' ? 'left' : localSide, duo)) {
       sound.play(cue, Boolean(view.shuttleCalls) &&
         (cue.startsWith('shuttle') || cue === 'pointWon' || cue === 'pointLost' || cue === 'win' || cue === 'lose'));
     }
@@ -1770,18 +1899,32 @@ function guideBeforeCountdown(after) {
 
 // Without ONLINE the menu is CPU only: no QUICK MATCH, rooms or codes.
 if (!features.online) for (const id of ['#quick', '#create', '#join']) document.querySelector(id).hidden = true;
+const createRoom = () => connect(appGrid ? { type: 'create', roomMode: appRoomMode } : { type: 'create' });
 document.querySelector('#create').addEventListener('click', () =>
-  portal === 'gamedistribution' ? afterMatchBreak(() => connect({ type: 'create' })) : connect({ type: 'create' }));
+  portal === 'gamedistribution' ? afterMatchBreak(createRoom) : createRoom());
 document.querySelector('#join').addEventListener('click', () => {
   setMode('join');
   codeInput.focus();
 });
-// CPU starts straight away; the level under it is chosen beforehand and remembered.
+// Both app menus use the same remembered CPU level.
 const cpuLevels = [undefined, 1, 2, 3, 4, 5];
+const appCpuLevels = appMenuAvailable ? byId('app-cpu-levels').querySelectorAll('[data-app-cpu-level]') : [];
 function showCpuLevel() {
   const name = selectedCpuLevel ?? 'RANDOM';
   cpuLevelButton.textContent = 'LV ' + name;
   cpuLevelButton.setAttribute('aria-label', `CPU level: ${String(name).toLowerCase()}. Change level`);
+  for (const button of appCpuLevels) {
+    button.setAttribute('aria-pressed', String(button.dataset.appCpuLevel === String(selectedCpuLevel ?? 'random')));
+  }
+}
+function chooseCpuLevel(level) {
+  selectedCpuLevel = level;
+  try {
+    localStorage.setItem('oddbirdle-cpu-level', String(level ?? 'random'));
+  } catch {
+    // Remembered for this visit only.
+  }
+  showCpuLevel();
 }
 try {
   const saved = Number(localStorage.getItem('oddbirdle-cpu-level'));
@@ -1790,15 +1933,7 @@ try {
   // Storage blocked: random level.
 }
 showCpuLevel();
-cpuLevelButton.addEventListener('click', () => {
-  selectedCpuLevel = cpuLevels[(cpuLevels.indexOf(selectedCpuLevel) + 1) % cpuLevels.length];
-  try {
-    localStorage.setItem('oddbirdle-cpu-level', String(selectedCpuLevel ?? 'random'));
-  } catch {
-    // Remembered for this visit only.
-  }
-  showCpuLevel();
-});
+cpuLevelButton.addEventListener('click', () => chooseCpuLevel(cpuLevels[(cpuLevels.indexOf(selectedCpuLevel) + 1) % cpuLevels.length]));
 const cardStageIds = new Set([10, 16, 20, 21]);
 const cardNames = canShareCard
   ? { ready: 'Share card', posting: 'Preparing…', posted: 'Shared', failed: 'Could not share, try again' }
@@ -1882,9 +2017,6 @@ function restartCpu() {
     setMirroredShapes(false);
     duoTouch.reset();
     solo = duoGame;
-    // Both players are on this account: both hold the racket chosen in it.
-    duoGame.setRacketShape('left', closet?.shape);
-    duoGame.setRacketShape('right', closet?.shape);
     duoOpening = duoOpening === undefined ? (Math.random() < 0.5 ? 'left' : 'right') : duoOpening === 'left' ? 'right' : 'left';
     duoGame.restart(3, undefined, null, { touchLimit: threeTouchLimit, openingSide: duoOpening });
     // Both rackets are on court from the start (each is moved by its own finger afterwards).
@@ -1895,16 +2027,15 @@ function restartCpu() {
   cpuMirrored = !testParams.has('test') && Math.random() < 0.5;
   // Before the restart, so the first serve's outline is already built for this court.
   setMirroredShapes(cpuMirrored);
-  const rules = selectedStage?.rules;
+  const rules = selectedStage?.rules ?? cpuMatchRules;
   const touchLimit = (portal === 'reddit' || portal === 'app') && !selectedStage?.daily ? threeTouchLimit : undefined;
   solo = rules?.twinShuttles ? createTwinShuttleGame() : singles;
-  // The racket in hand (the shop): odd shapes are for play and practice; the daily challenge uses the plain racket.
-  singles.setRacketShape('left', selectedStage?.daily ? undefined : closet?.shape);
   solo.restart(3, rules?.cpuLevel ?? selectedCpuLevel, rules ?? null, { touchLimit, freePlayCpu });
 }
 
-function startCpu({ duo: twoPlayers = false, freePlay = false } = {}) {
+function startCpu({ duo: twoPlayers = false, freePlay = false, rules } = {}) {
   freePlayCpu = freePlay;
+  cpuMatchRules = rules;
   duo = twoPlayers;
   if (duo) duoOpening = undefined;
   matchStats.reset();
@@ -1918,16 +2049,21 @@ function startCpu({ duo: twoPlayers = false, freePlay = false } = {}) {
 }
 // 2 PLAYERS: the phone app only.
 const duoButton = document.querySelector('#duo');
-if (portal === 'app') {
-  duoButton.hidden = false;
-  duoButton.addEventListener('click', () => afterMatchBreak(() => {
+function startDuo() {
+  return afterMatchBreak(() => {
+    if (hostingAppRoom()) leave('', true);
     selectedStage = undefined;
     startCpu({ duo: true });
-  }));
+  });
+}
+if (portal === 'app') {
+  duoButton.hidden = false;
+  duoButton.addEventListener('click', startDuo);
 }
 document.querySelector('#cpu').addEventListener('click', () => afterMatchBreak(() => {
+  const chosen = appGrid && mode === 'app-cpu' ? appCpuMode : 'normal';
   selectedStage = undefined;
-  startCpu({ freePlay: !portal || portal === 'app' });
+  startCpu({ freePlay: !portal || portal === 'app', rules: chosen === 'bomb' ? bombRallyRules : chosen === 'hot' ? hotPotatoRules : undefined });
   guideBeforeCountdown();
 }));
 
@@ -1944,7 +2080,9 @@ let stageProgress;
 function renderStages(cleared, online) {
   if (!stagesOn) return;
   const done = cleared.filter(id => id <= 20).length;
-  stageCount.textContent = `${done}/20`;
+  const progress = `${done}/20`;
+  stageCount.textContent = progress;
+  if (appMenuAvailable) setText(byId('app-account-stages'), `${progress} CLEARED`);
   stageBar.style.width = `${done * 5}%`;
   stageProgressLabel.textContent = 'cleared';
   stageScore.title = online ? 'Saved to Reddit' : 'Saved on this device only';
@@ -2014,13 +2152,16 @@ function openStages() {
 const stagePrev = document.querySelector('#stage-prev');
 const stageNext = document.querySelector('#stage-next');
 function updateStageArrows() {
+  if (!stagePrev || !stageNext) return;
   const max = stageList.scrollWidth - stageList.clientWidth;
   stagePrev.disabled = stageList.scrollLeft < 4;
   stageNext.disabled = stageList.scrollLeft > max - 4;
 }
-stageList.addEventListener('scroll', updateStageArrows, { passive: true });
-stagePrev.addEventListener('click', () => stageList.scrollBy({ left: -stageList.clientWidth * 0.85, behavior: 'smooth' }));
-stageNext.addEventListener('click', () => stageList.scrollBy({ left: stageList.clientWidth * 0.85, behavior: 'smooth' }));
+if (stagePrev && stageNext) {
+  stageList.addEventListener('scroll', updateStageArrows, { passive: true });
+  stagePrev.addEventListener('click', () => stageList.scrollBy({ left: -stageList.clientWidth * 0.85, behavior: 'smooth' }));
+  stageNext.addEventListener('click', () => stageList.scrollBy({ left: stageList.clientWidth * 0.85, behavior: 'smooth' }));
+}
 // The mouse wheel slides the cards: one card column per notch, smoothly (a free scroll, so nothing snaps back).
 let wheelAt = 0;
 stageList.addEventListener('wheel', event => {
@@ -2067,17 +2208,23 @@ function currentStreak(state) {
 
 function renderTeaser() {
   const state = dailyState;
+  const challenge = state ? playableDaily(state.plan) : undefined;
   const button = dailyButton;
   dailyEl('teaser-day').textContent = state ? `DAILY #${state.plan.number} · ${dayLabel(state.plan.date)}` : 'DAILY';
-  dailyEl('teaser-title').textContent = state ? playableDaily(state.plan).name : (dailyMessage || '…');
-  dailyEl('teaser-rule').textContent = state ? `${goalText(playableDaily(state.plan))} · CPU LV.${state.plan.cpuLevel}` : '';
+  dailyEl('teaser-title').textContent = challenge?.name ?? (dailyMessage || '…');
+  dailyEl('teaser-rule').textContent = challenge ? `${goalText(challenge)} · CPU LV.${state.plan.cpuLevel}` : '';
+  if (appMenuAvailable) {
+    const description = dailyEl('app-daily-description');
+    description.hidden = !appGrid || !challenge;
+    setText(description, challenge?.description ?? '');
+  }
   const left = dailyTriesLeft();
   const streak = state ? currentStreak(state) : 0;
   dailyEl('teaser-streak').textContent = streak >= 2 ? `${streak}-DAY STREAK` : '';
   dailyEl('teaser-streak').hidden = streak < 2;
   dailyEl('teaser-tries').textContent = !state ? '' : (state.cleared ? 'CLEARED ✓' : left === 0 ? 'NO TRIES LEFT' : `${left} ${left === 1 ? 'TRY' : 'TRIES'} LEFT`);
   const board = state?.board ?? [];
-  dailyEl('teaser-board').replaceChildren(...Array.from({ length: 5 }, (_, index) => {
+  dailyEl('teaser-board').replaceChildren(...Array.from({ length: appGrid ? 10 : 5 }, (_, index) => {
     const entry = board.find(item => item.rank === index + 1);
     const li = document.createElement('li');
     const place = document.createElement('span'); place.className = 'place'; place.textContent = '#' + (index + 1);
@@ -2090,7 +2237,8 @@ function renderTeaser() {
       const flag = document.createElement('button');
       flag.type = 'button';
       flag.className = 'flag';
-      flag.textContent = '⚑';
+      if (appGrid) flag.innerHTML = appIcon('flag');
+      else flag.textContent = '⚑';
       flag.setAttribute('aria-label', 'Report ' + entry.name);
       flag.addEventListener('click', async () => {
         flag.disabled = true;
@@ -2101,7 +2249,7 @@ function renderTeaser() {
     }
     return li;
   }));
-  if (portal === 'app') dailyEl('account-name').textContent = appAccount?.profile?.name ?? 'ACCOUNT';
+  if (portal === 'app') showAppName(appAccount?.profile?.name);
   const icon = dailyEl('daily-icon'), label = dailyEl('daily-label');
   icon.hidden = true;
   if (!state) { label.textContent = 'CHALLENGE'; button.disabled = true; }
@@ -2131,6 +2279,7 @@ async function refreshDaily() {
   if (!dailyState) dailyMessage = 'Daily unavailable';
   else dailyMessage = '';
   renderTeaser();
+  if (appGrid && mode === 'account') renderAccountRecords();
 }
 
 async function startDaily() {
@@ -2243,12 +2392,11 @@ function stopShopClock() {
   shopTimer = undefined;
 }
 
-// The shape of a racket as a small picture (it takes the colour of its button's text).
+// All app rackets have the same circular outline. The old shapes are the skins' interior motifs.
 function racketIcon(racket, size) {
-  const polygon = outlineOf(racket.parts);
-  const half = Math.max(racket.halfX, racket.halfY) + 3;
-  const points = polygon.map(point => `${point.x.toFixed(1)},${point.y.toFixed(1)}`).join(' ');
-  return `<svg width="${size}" height="${size}" viewBox="${-half} ${-half} ${half * 2} ${half * 2}" aria-hidden="true"><polygon points="${points}" fill="currentColor" fill-opacity=".22" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/></svg>`;
+  const points = racket.id === 'classic' ? '' : skinMotif(racket).map(({ x, y }) => `${(x * 21).toFixed(1)},${(y * 21).toFixed(1)}`).join(' ');
+  const motif = points ? `<polygon points="${points}" fill="currentColor" fill-opacity=".45"/>` : '';
+  return `<svg width="${size}" height="${size}" viewBox="-24 -24 48 48" aria-hidden="true"><circle r="21" fill="currentColor" fill-opacity=".15" stroke="currentColor" stroke-width="2"/>${motif}</svg>`;
 }
 
 // The racket in hand, held up while one shuttle bounces on it: tok, tok, tok.
@@ -2259,14 +2407,13 @@ function startPreview() {
   const still = reduceMotion.matches;
   const draw = now => {
     const racket = racketById(closet?.equipped) ?? racketById('classic');
-    const polygon = outlineOf(racket.parts);
-    const scale = 1.55;
+    const radius = racketRadius * 1.55;
     const period = 0.78;
     const u = ((now / 1000) % period) / period;
     const lift = still ? 0.5 : 4 * u * (1 - u);
     const racketX = canvas.width / 2;
-    const racketY = canvas.height - 24 - racket.halfY * scale;
-    const top = racketY - racket.halfY * scale;
+    const racketY = canvas.height - 24 - radius;
+    const top = racketY - radius;
     const ballR = 11;
     const ballY = top - ballR - 3 - lift * 92;
     // The racket gives a little as the shuttle lands on it.
@@ -2275,11 +2422,12 @@ function startPreview() {
     context.lineWidth = 3;
     context.lineJoin = 'round';
     context.beginPath();
-    racketPath(context, racketX, racketY + give, polygon, scale);
+    context.arc(racketX, racketY + give, radius, 0, Math.PI * 2);
     context.fillStyle = '#a9d67877';
     context.fill();
     context.strokeStyle = palette.ink;
     context.stroke();
+    drawRacketSkin(context, racketX, racketY + give, radius, racket, palette.ink);
     // A shadow on the floor shrinks as the shuttle climbs.
     context.fillStyle = palette.ink;
     context.globalAlpha = 0.12 * (1 - lift * 0.6);
@@ -2303,6 +2451,8 @@ function renderRackets() {
   const wrap = byId('ac-rackets-wrap');
   wrap.hidden = !closet;
   if (!closet) return;
+  setText(byId('ac-rackets-note'), 'Skins change how your racket looks.');
+  if (appGrid) setText(byId('app-equipped-name'), racketById(closet.equipped).name);
   const row = byId('ac-rackets');
   row.replaceChildren(...closet.owned.map(id => {
     const racket = racketById(id);
@@ -2323,17 +2473,39 @@ function renderRackets() {
 
 const shopHint = { picked: undefined, dropped: undefined };
 
+function showShopCategory(category) {
+  appShopCategory = category;
+  const rackets = category === 'racket';
+  for (const button of byId('app-shop-categories').querySelectorAll('[data-app-shop-category]')) {
+    button.setAttribute('aria-pressed', String(button.dataset.appShopCategory === category));
+  }
+  for (const id of ['shop-when', 'shop-shelf', 'app-shop-actions', 'shop-message']) byId(id).hidden = !rackets;
+  const empty = byId('app-shop-empty');
+  empty.hidden = rackets;
+  empty.textContent = rackets ? '' : category === 'background' ? 'No backgrounds available.' : 'No sounds available.';
+}
+
+function shopAmount(element, amount) {
+  if (appGrid) {
+    element.innerHTML = appIcon('coins');
+    element.append(' ' + amount);
+  } else element.textContent = '◎ ' + amount;
+}
+
 function renderShop() {
   const today = new Date().toISOString().slice(0, 10);
   const shelf = shelfFor(today);
   const picked = shelf.find(racket => racket.id === shopHint.picked);
-  byId('shop-coins').textContent = '◎ ' + closet.coins;
+  const coins = byId('shop-coins');
+  shopAmount(coins, closet.coins);
+  coins.setAttribute('aria-label', `Coins: ${closet.coins}`);
   byId('shop-shelf').replaceChildren(...shelf.map((racket, index) => {
     const owned = closet.has(racket.id);
     const tile = document.createElement('button');
     tile.type = 'button';
     tile.className = 'tile';
-    tile.setAttribute('role', 'listitem');
+    if (appGrid) tile.setAttribute('aria-pressed', String(picked?.id === racket.id));
+    else tile.setAttribute('role', 'listitem');
     if (owned) tile.dataset.owned = '';
     if (picked?.id === racket.id) tile.dataset.picked = '';
     const code = document.createElement('span');
@@ -2341,7 +2513,11 @@ function renderShop() {
     code.textContent = 'A' + (index + 1);
     const price = document.createElement('span');
     price.className = 'price';
-    price.textContent = owned ? 'YOURS ✓' : '◎ ' + racket.price;
+    if (owned && appGrid) {
+      price.innerHTML = appIcon('check');
+      price.append(' Owned');
+    } else if (owned) price.textContent = 'YOURS ✓';
+    else shopAmount(price, racket.price);
     const name = document.createElement('span');
     name.className = 'rname';
     name.textContent = racket.name;
@@ -2349,7 +2525,7 @@ function renderShop() {
     tile.append(code, name, price);
     tile.addEventListener('click', () => {
       shopHint.picked = racket.id;
-      byId('shop-message').textContent = owned ? 'You have it. Put it on in ACCOUNT.' : '';
+      byId('shop-message').textContent = owned ? appGrid ? 'Equip it on the right.' : 'You have it. Put it on in ACCOUNT.' : '';
       renderShop();
     });
     return tile;
@@ -2373,9 +2549,11 @@ function buySelected() {
   const racket = racketById(shopHint.picked);
   if (!racket) return;
   const result = closet.buy(racket.id);
-  byId('shop-message').textContent = result.ok ? `${racket.name} dropped. Put it on in ACCOUNT.` : result.reason === 'coins' ? 'Not enough coins.' : 'Could not buy it.';
+  const added = appGrid ? `${racket.name} added to your rackets.` : `${racket.name} dropped. Put it on in ACCOUNT.`;
+  byId('shop-message').textContent = result.ok ? added : result.reason === 'coins' ? 'Not enough coins.' : 'Could not buy it.';
   shopHint.dropped = result.ok ? racket.id : undefined;
   renderShop();
+  if (appGrid && result.ok) renderRackets();
 }
 
 function shopClockText() {
@@ -2392,6 +2570,11 @@ function openShop() {
   shopHint.dropped = undefined;
   byId('shop-message').textContent = '';
   renderShop();
+  if (appGrid) {
+    showShopCategory(appShopCategory);
+    renderRackets();
+    startPreview();
+  }
   byId('shop-when').textContent = shopClockText();
   stopShopClock();
   shopTimer = setInterval(() => { byId('shop-when').textContent = shopClockText(); }, 1000);
@@ -2410,9 +2593,35 @@ const accountText = {
   'bad-token': 'The sign-in could not be checked. Try again.',
   'bad-nonce': 'The sign-in took too long. Try again.'
 };
-let deleteArmed;
+
+function showAppName(name) {
+  setText(byId('account-name'), name ?? 'ACCOUNT');
+  if (appMenuAvailable) setText(byId('app-profile').querySelector('span'), name ?? 'Guest');
+}
+
+const winRate = ({ matches, wins }) => matches ? `${Math.round(100 * wins / matches)}%` : '—';
+
+function renderAccountRecords() {
+  byId('app-account-records').hidden = !appGrid;
+  if (!appGrid) return;
+
+  const totals = appMatchRecord.summary;
+  setText(byId('app-account-matches'), String(totals.matches));
+  setText(byId('app-account-wins'), String(totals.wins));
+  setText(byId('app-account-win-rate'), winRate(totals));
+  for (const mode of ['cpu', 'online']) {
+    const counts = totals[mode];
+    const { matches, wins } = counts;
+    setText(byId('app-account-' + mode), `${wins} W / ${matches - wins} L · ${winRate(counts)}`);
+  }
+  byId('app-account-online-row').hidden = !features.online;
+  byId('app-account-stage-row').hidden = !features.stages;
+  const daily = dailyState ? `${dailyState.calendar?.length ?? 0} CLEARS · ${currentStreak(dailyState)}-DAY STREAK` : '—';
+  setText(byId('app-account-daily'), daily);
+}
 
 async function renderAccount() {
+  renderAccountRecords();
   const profile = (await appAccount.me()) ?? appAccount.profile;
   const providers = appAccount.providers();
   byId('ac-name').textContent = profile?.name ?? '…';
@@ -2421,38 +2630,179 @@ async function renderAccount() {
   byId('ac-apple').hidden = !providers.includes('apple');
   byId('ac-google').hidden = !providers.includes('google');
   byId('ac-nick').hidden = !profile?.account || profile.nicknameLocked;
-  byId('ac-nick').textContent = profile?.nickname ? 'CHANGE NICKNAME' : 'SET NICKNAME';
+  setText(byId('ac-nick-label'), profile?.nickname ? 'CHANGE NICKNAME' : 'SET NICKNAME');
   byId('ac-signout').hidden = !profile?.account;
   const cleared = dailyState?.calendar?.length ?? 0;
   const streak = dailyState ? currentStreak(dailyState) : 0;
   byId('ac-clears').textContent = `${cleared} ${cleared === 1 ? 'CLEAR' : 'CLEARS'}`;
   byId('ac-streak').textContent = `${streak}-DAY STREAK`;
   byId('ac-stats').hidden = !dailyState;
-  byId('account-name').textContent = profile?.name ?? 'ACCOUNT';
-  renderRackets();
+  showAppName(profile?.name);
+  if (!appGrid) renderRackets();
 }
 
 function openAccount() {
   setMode('account');
   byId('ac-message').textContent = '';
-  deleteArmed = undefined;
-  byId('ac-delete').textContent = 'DELETE MY DATA';
   renderAccount();
-  if (closet) startPreview();
+  if (closet && !appGrid) startPreview();
+}
+
+function initAppShop(storage) {
+  closet = createCloset(storage);
+  byId('ac-shop').hidden = false;
+  byId('ac-shop').addEventListener('click', openShop);
+  byId('shop-account').addEventListener('click', openAccount);
+  byId('shop-buy').addEventListener('click', buySelected);
+  byId('shop-coins-add').addEventListener('click', () => { closet.addCoins(100); renderShop(); });
+}
+
+function mountAppMenu() {
+  const slots = [
+    ['cpu', '#app-cpu-setup'],
+    ['join-form', '#app-join-room'], ['create', '#app-create-room'],
+    ['copy-link', '#app-room-result'],
+    ['room-display', '#app-room-result'],
+    ['quick', '#app-multiplay-actions'], ['duo', '#app-multiplay-actions'],
+    ['daily-teaser', '#app-daily-card'], ['teaser-board', '#app-daily-rankings'],
+    ['shop-coins', '#app-custom-shop header'],
+    ['shop-when', '#app-custom-shop'], ['shop-shelf', '#app-custom-shop'],
+    ['shop-buy', '#app-shop-actions'], ['shop-coins-add', '#app-shop-actions'],
+    ['shop-message', '#app-custom-shop'], ['ac-preview', '#app-equipped-preview'],
+    ['ac-rackets-wrap', '#app-equipped']
+  ];
+  // Keep the original controls and their existing event handlers.
+  for (const [id, selector] of slots) {
+    document.querySelector(selector).append(byId(id));
+  }
+  byId('app-multiplay-actions').append(byId('app-nearby'));
+  appGrid = true;
+  document.documentElement.dataset.appMenu = 'grid';
+  byId('shop-shelf').setAttribute('role', 'group');
+  byId('shop-shelf').setAttribute('aria-label', 'Shop rackets');
+  setText(byId('cpu'), 'PLAY');
+  setText(byId('create'), 'CREATE ROOM');
+  copyLinkLabel.classList.add('sr-only');
+  copyLink.title = 'Share invite link';
+  const join = joinForm.querySelector('button');
+  setText(join, 'JOIN ROOM');
+  join.setAttribute('aria-label', 'Join room');
+  setMode(mode, lobbyMessage.textContent);
+}
+
+function selectAppRoomMode(roomMode) {
+  appRoomMode = roomMode;
+  for (const option of byId('app-room-modes').querySelectorAll('[data-app-room-mode]')) {
+    option.setAttribute('aria-pressed', String(option.dataset.appRoomMode === roomMode));
+  }
+}
+
+function initAppMenu() {
+  byId('app-online-panels').hidden = !features.online;
+  const choices = byId('app-main-menu');
+  choices.querySelector('[data-app-open="stages"]').hidden = !features.stages;
+  choices.querySelector('[data-app-open="app-daily"]').hidden = !features.daily;
+  choices.querySelector('[data-app-open="shop"]').hidden = !features.shop;
+  for (const button of choices.querySelectorAll('[data-app-open]')) {
+    button.addEventListener('click', () => {
+      if (button.dataset.appOpen === 'shop') openShop();
+      else if (button.dataset.appOpen === 'stages') openStages();
+      else {
+        if (button.dataset.appOpen === 'multiplay') selectAppRoomMode('normal');
+        setMode(button.dataset.appOpen);
+        if (mode === 'app-daily') refreshDaily();
+      }
+    });
+  }
+  const modes = byId('app-cpu-modes').querySelectorAll('[data-app-cpu-mode]');
+  for (const button of modes) button.addEventListener('click', () => {
+    appCpuMode = button.dataset.appCpuMode;
+    for (const option of modes) option.setAttribute('aria-pressed', String(option === button));
+  });
+  for (const button of appCpuLevels) {
+    button.addEventListener('click', () => chooseCpuLevel(cpuLevels[Number(button.dataset.appCpuLevel) || 0]));
+  }
+  const roomModes = byId('app-room-modes').querySelectorAll('[data-app-room-mode]');
+  for (const button of roomModes) button.addEventListener('click', () => selectAppRoomMode(button.dataset.appRoomMode));
+  byId('app-room-refresh').addEventListener('click', () => {
+    if (!hostingAppRoom() || mode !== 'waiting' || gamePaused) return;
+    leave('', true);
+    createRoom();
+  });
+  for (const button of byId('app-shop-categories').querySelectorAll('[data-app-shop-category]')) {
+    button.addEventListener('click', () => showShopCategory(button.dataset.appShopCategory));
+  }
+  byId('app-profile').addEventListener('click', openAccount);
+  mountAppMenu();
+}
+
+function initAppDeleteWarning(onDeleted) {
+  const warning = byId('app-delete-warning');
+  const open = byId('ac-delete');
+  const cancel = byId('app-delete-cancel');
+  const confirm = byId('app-delete-confirm');
+  const error = byId('app-delete-error');
+  const main = document.querySelector('main');
+  let allowedAt, countdown;
+  let deleting = false;
+
+  function updateCountdown() {
+    const remaining = allowedAt - performance.now();
+    const seconds = Math.max(0, Math.ceil(remaining / 1000));
+    confirm.disabled = seconds > 0;
+    setText(confirm, seconds ? `CONFIRM (${seconds})` : 'CONFIRM');
+    if (seconds) countdown = setTimeout(updateCountdown, remaining - (seconds - 1) * 1000);
+  }
+
+  function close() {
+    clearTimeout(countdown);
+    warning.hidden = true;
+    main.inert = false;
+    open.focus();
+  }
+
+  open.addEventListener('click', () => {
+    if (!warning.hidden) return;
+    allowedAt = performance.now() + 3000;
+    setText(error, '');
+    updateCountdown();
+    warning.hidden = false;
+    main.inert = true;
+    cancel.focus();
+  });
+  cancel.addEventListener('click', () => {
+    if (!warning.hidden && !deleting) close();
+  });
+  warning.addEventListener('keydown', event => {
+    if (event.key !== 'Tab') return;
+    event.preventDefault();
+    if (!deleting) (confirm.disabled || document.activeElement === confirm ? cancel : confirm).focus();
+  });
+  confirm.addEventListener('click', async () => {
+    if (warning.hidden || deleting || performance.now() < allowedAt) return;
+    clearTimeout(countdown);
+    deleting = true;
+    cancel.disabled = confirm.disabled = true;
+    warning.focus();
+    setText(error, '');
+    setText(confirm, 'DELETING…');
+    const answer = await appAccount.deleteMe().catch(() => ({ ok: false }));
+    deleting = false;
+    cancel.disabled = false;
+    updateCountdown();
+    if (answer.ok) {
+      close();
+      onDeleted();
+    } else {
+      setText(error, accountText[answer.reason] ?? 'Could not delete right now.');
+      confirm.focus();
+    }
+  });
 }
 
 function initAppAccount(storage) {
   const platform = window.Capacitor?.getPlatform?.() ?? 'web';
   appAccount = createAccount({ base: serverBase, storage, plugins: window.Capacitor?.Plugins, platform });
-  if (features.shop) {
-    // The racket shop: the rackets in hand and the day's shelf (coins and rackets live on this device until the accounts hold a wallet).
-    closet = createCloset(storage);
-    byId('ac-shop').hidden = false;
-    byId('ac-shop').addEventListener('click', openShop);
-    byId('shop-account').addEventListener('click', openAccount);
-    byId('shop-buy').addEventListener('click', buySelected);
-    byId('shop-coins-add').addEventListener('click', () => { closet.addCoins(100); renderShop(); });
-  }
   const say = text => { byId('ac-message').textContent = text; };
   // The daily card sits on the menu, with the first five to clear it; the account is one tap away from it.
   byId('daily-teaser').hidden = false;
@@ -2460,7 +2810,10 @@ function initAppAccount(storage) {
   dailyButton.addEventListener('click', onChallenge);
   byId('teaser-account').addEventListener('click', openAccount);
   dailyReady = true;
-  appAccount.me().then(() => refreshDaily());
+  appAccount.me().then(profile => {
+    showAppName(profile?.name);
+    refreshDaily();
+  });
   for (const provider of ['apple', 'google']) {
     byId('ac-' + provider).addEventListener('click', async () => {
       say('Signing in…');
@@ -2504,39 +2857,37 @@ function initAppAccount(storage) {
     const code = await appAccount.deleteCode();
     say(code ? `Your delete code: ${code}\nKeep it. Entering it at oddbirdle.pages.dev/delete erases your data, even after you remove the app.` : accountText.offline);
   });
-  byId('ac-delete').addEventListener('click', async () => {
-    if (!deleteArmed) {
-      deleteArmed = setTimeout(() => { deleteArmed = undefined; byId('ac-delete').textContent = 'DELETE MY DATA'; }, 6000);
-      byId('ac-delete').textContent = 'TAP AGAIN TO ERASE EVERYTHING';
-      say('This erases your daily record, nickname and account. It cannot be undone.');
-      return;
-    }
-    clearTimeout(deleteArmed);
-    deleteArmed = undefined;
-    byId('ac-delete').textContent = 'DELETE MY DATA';
-    const answer = await appAccount.deleteMe();
-    say(answer.ok ? 'Your data was deleted.' : accountText[answer.reason] ?? 'Could not delete right now.');
+  initAppDeleteWarning(() => {
+    appMatchRecord.clear();
+    say('Your data was deleted.');
     dailyState = undefined;
-    renderAccount();
+    renderAccount().then(refreshDaily);
   });
   return appAccount;
 }
 
 // The phone app: the same stage list, saved on the device only (no account, no server).
-if (portal === 'app' && features.stages) {
-  stagesButton.hidden = false;
-  document.querySelector('#cpu').textContent = 'FREE PLAY';
+if (portal === 'app') {
+  if (features.stages) {
+    stagesButton.hidden = false;
+    byId('cpu').textContent = 'FREE PLAY';
+    stagesButton.addEventListener('click', openStages);
+    resultStagesButton.addEventListener('click', () => { if (selectedStage?.daily) leave(); else openStages(); });
+  }
   appAccountReady = createAppStorage().then(appStorage => {
+    appMatchRecord = createMatchRecord(appStorage);
     // Nothing is sent anywhere: the request below always fails, so the clears stay on this device.
-    stageProgress = createStageProgress({ storage: appStorage, request: () => Promise.reject(new Error('device only')), onChange: renderStages });
-    renderStages([], false);
+    if (features.stages) {
+      stageProgress = createStageProgress({ storage: appStorage, request: () => Promise.reject(new Error('device only')), onChange: renderStages });
+      renderStages([], false);
+    }
     const savedGain = Number(appStorage.getItem(touchGainKey));
     if (savedGain >= 0.8 && savedGain <= 3) { touchGain = Math.min(savedGain, 2.2); showTouchGain(); }
     deviceStorage = appStorage;
+    if (features.shop) initAppShop(appStorage);
+    if (appMenuAvailable) initAppMenu();
     return features.daily ? initAppAccount(appStorage) : undefined;
   });
-  stagesButton.addEventListener('click', openStages);
-  resultStagesButton.addEventListener('click', () => { if (selectedStage?.daily) leave(); else openStages(); });
 }
 
 
@@ -2900,6 +3251,7 @@ function backToQuick(abortReason) {
 }
 
 document.querySelector('#quick').addEventListener('click', () => afterMatchBreak(() => {
+  if (hostingAppRoom()) leave('', true);
   quick.on = true;
   track('quick_match_enter');
   startCpu();
@@ -2911,31 +3263,51 @@ joinForm.addEventListener('submit', event => {
   event.preventDefault();
   const code = normalizeRoomCode(codeInput.value);
   if (!code) {
-    setMode('join', 'Room not found.');
+    setMode(hostingAppRoom() ? mode : 'join', 'Room not found.', 'join');
     codeInput.focus();
     return;
   }
+  if (appGrid && mode === 'waiting' && code === roomCode.value) {
+    codeInput.blur();
+    codeInput.value = '';
+    startDuo();
+    return;
+  }
+  if (hostingAppRoom()) leave('', true);
   if (coordinatedBreak) afterMatchBreak(() => connect({ type: 'join', code }));
   else connect({ type: 'join', code });
 });
 codeInput.addEventListener('input', () => {
-  if (mode === 'join' && !socket) setMode('join');
+  if (appGrid && !joinForm.hidden) setAppRoomStatus('join', '');
+  else if (mode === 'join' && !socket) setMode('join');
 });
 // Inside a stage, back returns to the stage cards, not the main menu.
-back.addEventListener('click', () => {
-  if (stagesOn && mode === 'solo' && selectedStage?.daily) leave();
+function backToParent() {
+  if (mode === 'account' && !byId('app-delete-warning').hidden) {
+    byId('app-delete-cancel').click();
+    return;
+  }
+  if (appGrid && ['join', 'connecting', 'waiting'].includes(mode)) {
+    leave();
+    setMode('multiplay');
+  } else if (appGrid && mode === 'solo' && freePlayCpu && !selectedStage && !duo) {
+    leave();
+    setMode('app-cpu');
+  } else if (stagesOn && mode === 'solo' && selectedStage?.daily) leave();
   else if (stagesOn && mode === 'solo' && selectedStage) openStages();
   else leave();
-});
+}
+back.addEventListener('click', backToParent);
 
 // GamePix has no links out of the game, so there the room code itself is what gets copied.
 const copyLabel = canShareCard ? 'SHARE INVITE' : closedPortal ? 'COPY CODE' : 'COPY LINK';
 let copyReset;
-setText(copyLink, copyLabel);
+setText(copyLinkLabel, copyLabel);
 function showCopyResult(label) {
-  setText(copyLink, label);
+  setText(copyLinkLabel, label);
+  if (appGrid) showNotice('INVITE LINK COPIED');
   clearTimeout(copyReset);
-  copyReset = setTimeout(() => setText(copyLink, copyLabel), 1600);
+  copyReset = setTimeout(() => setText(copyLinkLabel, copyLabel), 1600);
 }
 copyLink.addEventListener('click', async () => {
   // On a portal, invite links stay on the portal (CrazyGames) or point at our site.
@@ -3033,7 +3405,7 @@ if (portal === 'app') {
   import('./app-shell.js').then(({ startAppShell }) => { appShell = startAppShell({
     state: () => ({ mode, phase: currentView().phase, guideOpen }),
     setPaused: setAppPaused,
-    toMenu: () => leave(),
+    toMenu: () => { if (appGrid || mode === 'account') backToParent(); else leave(); },
     wakeAudio: () => sound.wake(),
     sleepAudio: () => sound.sleep()
   }); }).catch(error => console.error('Odd Birdle app shell failed', error));
@@ -3127,10 +3499,10 @@ function playAgain() {
     if (currentView().phase === 'finished' || onlineView?.phase === 'finished') {
       track('rematch', { mode: mode === 'solo' ? 'cpu' : 'online' });
     }
-    finishedNoted = false;
-    // Online restarts arrive as a new 'start' message; CPU ones are counted here.
-    if (mode === 'solo') track('game_start', { mode: 'cpu', level: selectedCpuLevel ?? 'random' });
+    // Online matches reset this flag only when a new 'start' arrives.
     if (mode === 'solo') {
+      finishedNoted = false;
+      track('game_start', { mode: 'cpu', level: selectedCpuLevel ?? 'random' });
       matchStats.reset();
       restartCpu();
       if (selectedStage) showStageIntro();

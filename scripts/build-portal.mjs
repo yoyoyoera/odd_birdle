@@ -1,6 +1,6 @@
 // Builds an upload zip for a game portal from the site build.
 // Usage: node scripts/build-portal.mjs crazygames|itch|newgrounds|gamepix|y8|gamedistribution  ->  portal/oddbirdle-<name>.zip
-// The Android app: node scripts/build-portal.mjs app [--features=stages,daily,online]  ->  portal/app/ (Capacitor's webDir,
+// The mobile app: node scripts/build-portal.mjs app [--features=stages,daily,online,shop]  ->  portal/app/ (Capacitor's webDir,
 // no zip). Its optional parts are all off unless listed (features.js).
 import { execFileSync } from 'node:child_process';
 import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -15,7 +15,7 @@ if (!['crazygames', 'itch', 'newgrounds', 'gamepix', 'y8', 'gamedistribution', '
   console.error('Usage: node scripts/build-portal.mjs crazygames|itch|newgrounds|gamepix|y8|gamedistribution|app');
   process.exit(1);
 }
-const appFeatures = (process.argv.find(arg => arg.startsWith('--features='))?.slice('--features='.length) ?? 'stages,online,daily')
+const appFeatures = (process.argv.find(arg => arg.startsWith('--features='))?.slice('--features='.length) ?? 'stages,online,daily,shop')
   .split(',').map(feature => feature.trim().toLowerCase()).filter(Boolean);
 for (const feature of appFeatures) {
   if (!['stages', 'daily', 'online', 'shop'].includes(feature)) throw new Error('Unknown feature: ' + feature);
@@ -71,6 +71,38 @@ if (ownFont.includes(name)) {
     .replace('>COPY LINK<', '>COPY CODE<');
 }
 if (name === 'app') {
+  const menuFile = file => new URL('scripts/' + file, root);
+  const icon = (name, classes = '') => `<svg class="app-menu-icon ${classes}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#app-icon-${name}"/></svg>`;
+  const menuMarkup = readFileSync(menuFile('app-menu.html'), 'utf8')
+    .replace(/ data-app-icon="([\w-]+)"([^>]*)>/g, (_, name, attributes) => attributes + '>' + icon(name));
+  const symbols = readFileSync(menuFile('app-menu-icons.svg'), 'utf8').replace(/https?:\/\/[^\s]+/, 'github.com/tabler/tabler-icons');
+  html = html
+    .replace('    <section id="stage-panel"', menuMarkup + '    <section id="stage-panel"')
+    .replace(/<button id="stage-(?:prev|next)"[^>]*>[\s\S]*?<\/button>/g, '')
+    .replace('<p id="teaser-rule"', '<p id="app-daily-description" hidden></p>\n        <p id="teaser-rule"')
+    .replace('</head>', '  <link rel="stylesheet" href="app-menu.css">\n</head>')
+    .replace('</body>', `<svg width="0" height="0" style="position:absolute;top:0;left:0;overflow:hidden" aria-hidden="true">\n${symbols}</svg>\n</body>`);
+  const gridIcons = {
+    back: icon('arrow-left', 'app-grid-icon'),
+    'touch-tune-toggle': icon('adjustments', 'app-grid-icon'),
+    'sound-toggle': icon('volume', 'app-grid-icon app-sound-on') + icon('volume-3', 'app-grid-icon app-sound-muted')
+  };
+  for (const [id, replacement] of Object.entries(gridIcons)) {
+    html = html.replace(new RegExp(`(<button id="${id}"[^>]*>)([\\s\\S]*?)(</button>)`), (_, open, content, close) => {
+      const classic = content.includes('<svg') ? content.replace('<svg', '<svg class="app-classic-icon"') : `<span class="app-classic-icon">${content}</span>`;
+      return open + classic + replacement + close;
+    });
+  }
+  for (const [id, name] of [
+    ['quick', 'bolt'], ['duo', 'users'], ['copy-link', 'share-2'],
+    ['ac-apple', 'brand-apple'], ['ac-google', 'brand-google'], ['ac-nick', 'user-edit'],
+    ['ac-signout', 'logout'], ['ac-code', 'key'], ['ac-delete', 'trash']
+  ]) {
+    html = html.replace(new RegExp(`<button id="${id}"[^>]*>`), open => open + icon(name, 'app-grid-icon'));
+  }
+  html = html.replace(/(<svg id="daily-icon"[^>]*>)([\s\S]*?)(<\/svg>)/, (_, open, content, close) =>
+    open + `<g class="app-classic-icon">${content}</g><use class="app-grid-icon" href="#app-icon-share-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>` + close);
+  cpSync(menuFile('app-menu.css'), new URL('app-menu.css', out));
   // Android 16 and the iPhone draw the app under the status bar, the camera cutout or notch and the gesture bar or home
   // indicator. The page keeps clear of them: Capacitor's --safe-area-inset-* when it sets them, else the WebView's env().
   // The court's size limits are the page's own ones less those insets.
@@ -81,7 +113,7 @@ if (name === 'app') {
   html = html
     .replace('user-scalable=no', 'user-scalable=no, viewport-fit=cover')
     .replace('<html lang="en" data-portal="app">',
-      `<html lang="en" data-portal="app" data-orientation="landscape" data-features="${appFeatures.join(' ')}">`)
+      `<html lang="en" data-portal="app" data-orientation="landscape" data-app-menu="classic" data-features="${appFeatures.join(' ')}">`)
     .replace('</style>', `  /* The app: safe areas (edge to edge), landscape only. */
     html[data-portal="app"] { --app-safe-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
       --app-safe-right: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
@@ -279,7 +311,6 @@ if (name === 'app') {
       font-size: max(8px, calc(var(--cw) * 1.5)); font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     html[data-portal="app"] #teaser-account[hidden] { display: none; }
     html[data-portal="app"] #ac-message { margin: 0; min-height: 1.3em; font-size: 14px; font-weight: 650; white-space: pre-line; }
-    html[data-portal="app"] #stage-prev { left: calc(var(--padL) + 4px); } html[data-portal="app"] #stage-next { right: calc(var(--padR) + 4px); }
     html[data-portal="app"] #guide { padding: calc(16px + var(--app-safe-top)) calc(16px + var(--app-safe-right))
       calc(16px + var(--app-safe-bottom)) calc(16px + var(--app-safe-left)); }
   </style>`);

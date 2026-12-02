@@ -33,13 +33,13 @@ hostname·scheme을 바꾸면 Origin이 바뀌어 기기 저장소(localStorage 
 
 ## 아이콘·스플래시 (두 플랫폼)
 
-`resources/icon-source.png`(reddit 브랜치 `reddit/odd-birdle/public/icon.png`, Snoo 없음)에서 셔틀콕 모양을 잘라 만든다. ImageMagick 6(`convert`) 필요.
+홈 화면 아이콘은 `resources/launcher-source.png`의 코트 이미지로 만들고, 스플래시는 `resources/icon-source.png`의 셔틀콕을 사용한다. 전체 재생성에는 Python과 Pillow, ImageMagick 6(`convert`)가 필요하다.
 
 ```sh
 bash mobile-app/scripts/make-icons.sh
 ```
 
-- 적응형 아이콘: 배경 크림색 `#F0E6D6` + 셔틀콕 전경(같은 전경을 Android 13 테마 아이콘 monochrome으로도 사용), 구형 기기용 사각·원형 PNG
+- Android는 적응형·단색 테마 아이콘과 구형 기기용 사각·원형 PNG를 만든다. 홈 화면 아이콘만 갱신하려면 `python3 mobile-app/scripts/make-launcher-icons.py`를 실행한다.
 - 스플래시: Android 12+ 는 `#182223` 배경 + 크림색 셔틀콕(`drawable-xxxhdpi/splash_icon.png`), 그 이전은 `drawable*/splash.png`
 - iOS(`ios/`가 있을 때): 1024×1024 불투명 앱 아이콘, 실행 화면 이미지(아래 iOS 절)
 
@@ -104,7 +104,7 @@ git에 들어가지 않는 것: `android/app/src/main/assets/public`(복사된 �
 - `capacitor.config.json` `ios`: `contentInset: "never"`(여백은 페이지의 `env(safe-area-inset-*)`), `scrollEnabled: false`, `allowsLinkPreview: false`. 스크롤 튕김은 Capacitor 기본으로 꺼져 있다.
 - **소리:** `AppDelegate`에서 `AVAudioSession` 카테고리를 `.ambient`로 고정 — 무음 스위치를 따르고(무음이면 효과음 없음) 다른 앱의 음악과 섞인다. iOS 기본값 `.soloAmbient`도 무음 스위치는 따르지만 효과음이 날 때 다른 앱 음악을 끊는다. WebKit이 재생 중 카테고리를 바꿀 수 있으므로 실기기(I3 3·7번)에서 확인.
 - `PrivacyInfo.xcprivacy`(App 타깃 리소스): 추적 없음, 수집 데이터 없음, 필수 사유 API 없음. **B2에서 Preferences(UserDefaults)를 쓰면** `NSPrivacyAccessedAPICategoryUserDefaults` + 사유 `CA92.1`을 추가한다.
-- 아이콘: `scripts/make-icons.sh`가 `Assets.xcassets/AppIcon.appiconset`에 1024×1024 불투명 PNG 한 장(크림색 바탕 + 셔틀콕)을 만든다. 실행 화면: `#182223` 바탕 + 크림색 셔틀콕(`Splash.imageset`, `LaunchScreen.storyboard`).
+- 아이콘: `scripts/make-launcher-icons.py`가 코트 이미지를 1024×1024 불투명 PNG로 만들어 `Assets.xcassets/AppIcon.appiconset`에 저장한다. 실행 화면은 `#182223` 바탕에 크림색 셔틀콕을 표시한다(`Splash.imageset`, `LaunchScreen.storyboard`).
 
 git에 들어가지 않는 것(iOS): `ios/App/App/public`, `ios/App/App/capacitor.config.json`·`config.xml` 사본, `ios/capacitor-cordova-ios-plugins/`, `DerivedData`, `xcuserdata`, `App/build`. 모두 `npx cap sync ios`와 Xcode가 다시 만든다.
 

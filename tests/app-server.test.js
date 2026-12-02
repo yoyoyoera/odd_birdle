@@ -110,6 +110,20 @@ test('a clear gets its place in the day, shows on the board, and closes the day 
   assert.equal(again.body.reason, 'cleared');
 });
 
+test('the app board keeps ten visible places after a player deletes their clear', async () => {
+  const ctx = server();
+  const players = [];
+  for (let i = 0; i < 12; i++) {
+    const player = await ctx.guest();
+    players.push(player);
+    await clearDaily(ctx, player);
+  }
+  assert.equal((await ctx.call('DELETE', '/me', { auth: players[0] })).body.ok, true);
+  const { board } = (await ctx.call('GET', '/daily', { auth: players[11] })).body;
+  assert.deepEqual(board.map(entry => entry.rank), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  assert.deepEqual(board.map(entry => entry.name), players.slice(1, 11).map(player => player.name));
+});
+
 test('finishing again with the same token gives the same answer (a lost reply is harmless)', async () => {
   const ctx = server();
   const g = await ctx.guest();
