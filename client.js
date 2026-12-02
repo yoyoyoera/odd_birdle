@@ -396,8 +396,16 @@ function intoCourt() {
   ctx.restore();
   backdropCtx.clearRect(b.left, b.top, b.width, b.height);
 }
+let propsHidden = false;
 function drawBackdropLayer() {
   const sides = overlayFx.backdrops;
+  // the vault piles its own treasure on the floor strip, so the umpire chair, bottle and bag step aside
+  const hide = sides?.[localSide]?.id === 'vault';
+  if (hide !== propsHidden) {
+    propsHidden = hide;
+    const props = document.querySelector('#app-props');
+    if (props) props.style.display = hide ? 'none' : '';
+  }
   if (!courtBounds || (!sides && !backdropDirty)) return;
   if (!backdropCanvas || backdropCanvas.width !== Math.round(innerWidth * Math.min(devicePixelRatio || 1, 2))) sizeBackdropLayer();
   backdropCtx.clearRect(0, 0, innerWidth, innerHeight);

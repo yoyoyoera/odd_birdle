@@ -538,8 +538,8 @@ function vaultAdorn(c, p, person, gaze, tones) {
   if (side) {
     const w = 18 * s;
     const fromX = x + side * w * 0.7, fromY = y + 8 * s;
-    const swing = 2.9 + (p.reduced ? 0 : Math.sin(t * 2.2 + person.x) * 0.07);
-    const toX = fromX + side * Math.sin(swing) * 36 * s, toY = fromY + Math.cos(swing) * 36 * s;
+    const swing = 2.3 + (p.reduced ? 0 : Math.sin(t * 2.2 + person.x) * 0.07);
+    const toX = fromX + side * Math.sin(swing) * 32 * s, toY = fromY + Math.cos(swing) * 32 * s;
     c.lineCap = 'round';
     c.lineJoin = 'round';
     c.strokeStyle = tones?.torso ?? '#a89f90';
