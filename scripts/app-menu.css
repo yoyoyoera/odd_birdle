@@ -407,5 +407,5 @@ html[data-portal="app"] img { -webkit-user-drag: none; -webkit-touch-callout: no
 html[data-portal="app"] #app-customize-panel, html[data-portal="app"] #app-customize-panel * { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 #app-equipped-empty { margin: 0; align-self: center; text-align: center; font-size: 13px; opacity: .75; padding: 0 12px; }
 #app-equipped-empty[hidden] { display: none; }
-#app-equipped[data-category="background"] :is(#ac-preview, #app-equipped-name, #ac-rackets-wrap, #ac-colour-open),
+#app-equipped[data-category="background"] #ac-colour-open,
 #app-equipped[data-category="sound"] :is(#ac-preview, #app-equipped-name, #ac-rackets-wrap, #ac-colour-open) { display: none !important; }

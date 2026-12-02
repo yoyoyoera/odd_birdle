@@ -26,7 +26,7 @@ const facts = (extra = {}) => ({
 });
 
 test('every skin in the shop has a drawing, and every drawing is in the shop', () => {
-  assert.deepEqual([...skinIds].sort(), catalog.filter(item => item.id !== 'classic').map(item => item.id).sort());
+  assert.deepEqual([...skinIds].sort(), catalog.filter(item => item.kind === 'racket' && item.id !== 'classic').map(item => item.id).sort());
 });
 
 test('every skin draws in every situation without leaving the canvas unbalanced', () => {
@@ -108,7 +108,8 @@ test('the shelf shows three skins for sale, the same for everyone on a day', () 
 
 test('prices follow the plan: plain is free, the rest cost 120 to 240 coins', () => {
   assert.equal(racketById('classic').price, 0);
-  for (const item of catalog.filter(entry => entry.id !== 'classic')) assert.ok(item.price >= 120 && item.price <= 240, item.id);
+  for (const item of catalog.filter(entry => entry.kind === 'racket' && entry.id !== 'classic')) assert.ok(item.price >= 120 && item.price <= 240, item.id);
+  for (const item of catalog.filter(entry => entry.kind === 'background' && entry.id !== 'stadium')) assert.ok(item.price >= 360 && item.price <= 600, item.id);
   assert.equal(racketById('billiard').price, 120);
   assert.equal(racketById('flame').price, 240);
 });

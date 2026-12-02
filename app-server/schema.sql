@@ -104,7 +104,8 @@ CREATE TABLE IF NOT EXISTS errors (
 CREATE TABLE IF NOT EXISTS wallets (
   user_id TEXT PRIMARY KEY,
   coins INTEGER NOT NULL DEFAULT 0 CHECK (coins >= 0),
-  equipped TEXT NOT NULL DEFAULT 'classic'
+  equipped TEXT NOT NULL DEFAULT 'classic',
+  background TEXT NOT NULL DEFAULT 'stadium'
 );
 CREATE TABLE IF NOT EXISTS owned_rackets (
   user_id TEXT NOT NULL,

@@ -6,8 +6,11 @@ export const plainRadius = 22;
 // `colours` (only the skins whose look allows it): the first is the skin's own colour; the player can change it to any colour.
 // Fire, the moon, gold and the numbered balls keep their one colour on purpose.
 function skin(id, name, price, note, colours) {
-  return colours ? { id, name, price, note, colours } : { id, name, price, note };
+  return colours ? { kind: 'racket', id, name, price, note, colours } : { kind: 'racket', id, name, price, note };
 }
+// A background: how the stands and the air behind the court look. Drawn in backgrounds.js. Like a skin it is only for the owner's
+// own screen and never changes play.
+const backdrop = (id, name, price, note) => ({ kind: 'background', id, name, price, note });
 
 const palette6 = ['#a9d678'];
 
@@ -20,7 +23,9 @@ export const catalog = [
   skin('eclipse', 'Eclipse', 180, 'The moon slips across the night.'),
   skin('compass', 'Compass', 180, 'The red needle points at the shuttle.', ['#ecdcb8']),
   skin('flame', 'Flame', 240, 'Burns all around, brighter the faster you swing.'),
-  skin('wings', 'Golden Wings', 240, 'Wings flap outside a golden racket.')
+  skin('wings', 'Golden Wings', 240, 'Wings flap outside a golden racket.'),
+  backdrop('stadium', 'Stadium', 0, 'The usual stands.'),
+  backdrop('weather', 'Weather', 480, 'Sun when you lead, cloud when level, rain when behind.')
 ];
 
 // Any #rrggbb the player picks, for a skin that has colours at all; otherwise (or when the saved value is damaged) its own first colour.
@@ -53,11 +58,15 @@ export function tone(hex, amount) {
 export const tint = (hex, l, scale = 1) => { const c = hexToHsl(hex); return hslToHex({ h: c.h, s: c.s * scale, l }); };
 
 export const racketById = id => catalog.find(item => item.id === id);
+export const itemById = racketById;
+function backdropById(id) { return catalog.find(item => item.id === id); }
 export const plainRacket = catalog[0];
+export const plainBackground = backdropById('stadium');
+export const kindOf = id => racketById(id)?.kind;
 
 // Skins in the shop today: three of the ones for sale, chosen by the date, so everyone sees the same shelf and it works offline.
-export function shelfFor(date, count = 3) {
-  const sale = catalog.filter(item => item.price > 0);
+export function shelfFor(date, count = 3, kind = 'racket') {
+  const sale = catalog.filter(item => item.price > 0 && item.kind === kind);
   let seed = 0;
   for (const char of String(date)) seed = (Math.imul(seed, 31) + char.charCodeAt(0)) >>> 0;
   const order = [...sale];

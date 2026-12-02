@@ -5,6 +5,7 @@ import {
   trampolineDent, threeTouchLimit, touchLimitReason, touchLimitFault, hittableBy } from './game.js';
 import { makeStands, drawStands, createBombCrowdMotion, standsBottom, standsWall, mix } from './stands.js';
 import { createCrowd } from './crowd.js';
+import { drawBackdrop, backdropIds } from './backgrounds.js';
 import { drawCard, cardWidth, cardHeight } from './card.js';
 import { bombRallyRules, bonusUnlocked, hotPotatoRules, visibleStages } from './stages.js';
 import { drawHotShuttle } from './hot-flame.js';
@@ -1283,7 +1284,9 @@ function drawCourt(view) {
   }
   const now = performance.now();
   const bombDuck = bombCrowdMotion.update(now, reduceMotion.matches ? undefined : liveBomb?.x);
+  const backdrop = backdropFacts(view);
   drawStands(ctx, standsFor(view), {
+    scenery: backdrop ? c => drawBackdrop(c, backdrop.id, backdrop, 'scenery') : undefined,
     gaze: view.gaze, gazes: view.gazes, palette, cheer: crowdNow.cheer, now, mood: crowdNow.mood,
     boo: reduceMotion.matches ? undefined : crowdNow.boo,
     jolt: reduceMotion.matches ? 0 : shockJolt(view.shake), bombDuck: reduceMotion.matches ? undefined : bombDuck
@@ -1312,6 +1315,21 @@ function drawCourt(view) {
   ctx.fillRect(center - 9, top + dip, 18, 4);
   ctx.fillStyle = '#f7f6e9';
   for (const x of [leftLine, center, rightLine]) ctx.fillRect(x - 2, floor, 4, 8);
+  // The background's light and weather over the court, under the rackets and the shuttle.
+  if (backdrop) drawBackdrop(ctx, backdrop.id, backdrop, 'overlay');
+}
+
+// The background the player has on (the app only): what it needs to know about the match right now.
+const backdropRuntime = { state: {} };
+function backdropFacts(view) {
+  const id = portal === 'app' ? closet?.background : undefined;
+  if (!id || !backdropIds.includes(id)) return undefined;
+  const mine = mode === 'online' ? localSide : 'left';
+  const score = view.score ?? { left: 0, right: 0 };
+  return {
+    id, t: performance.now() / 1000, lead: score[mine] - score[mine === 'left' ? 'right' : 'left'], state: backdropRuntime.state,
+    reduced: reduceMotion.matches, width, floor
+  };
 }
 
 // TRAMPOLINE: each half of the floor swells into a dome; where the shuttle landed it dents in, then springs back.
@@ -2439,6 +2457,7 @@ function stopShopClock() {
 // A skin as a small still picture for the shop and the racket row: drawn once with the skin's own code, then kept.
 const skinPictures = new Map();
 function racketIcon(racket, size) {
+  if (racket.kind === 'background') return backdropIcon(racket, size);
   const colour = closet?.colour(racket.id);
   const key = racket.id + ':' + size + ':' + (colour ?? '');
   let url = skinPictures.get(key);
@@ -2472,14 +2491,60 @@ function racketIcon(racket, size) {
   return `<img src="${url}" width="${size}" height="${size}" alt="" aria-hidden="true" draggable="false">`;
 }
 
+// A background as a small still picture: a slice of the stands in that setting (weather ones show their fine weather).
+const sampleStands = makeStands(7, 0.75);
+const backdropPictures = new Map();
+function drawBackdropScene(context, id, { x, y, w, h, scale, t, lead, state }) {
+  context.save();
+  context.beginPath();
+  context.rect(x, y, w, h);
+  context.clip();
+  context.translate(x - (450 - w / scale / 2) * scale, y);
+  context.scale(scale, scale);
+  context.fillStyle = palette.court;
+  context.fillRect(0, 0, 900, standsBottom + 40);
+  const facts = backdropIds.includes(id) ? { id, t, lead, state, reduced: false, width: 900, floor: standsBottom + 30 } : undefined;
+  drawStands(context, sampleStands, {
+    palette, now: t * 1000, scenery: facts ? c => drawBackdrop(c, id, facts, 'scenery') : undefined
+  });
+  if (facts) drawBackdrop(context, id, facts, 'overlay');
+  context.restore();
+}
+function backdropIcon(item, size) {
+  let url = backdropPictures.get(item.id + ':' + size);
+  if (!url) {
+    const scale = 3;
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = size * scale;
+    const context = canvas.getContext('2d');
+    const view = size * scale;
+    drawBackdropScene(context, item.id, { x: 0, y: 0, w: view, h: view, scale: view / 190, t: 0.4, lead: 1, state: {} });
+    context.lineWidth = 2 * scale * 0.6;
+    context.strokeStyle = palette.ink;
+    context.strokeRect(1, 1, view - 2, view - 2);
+    url = canvas.toDataURL();
+    backdropPictures.set(item.id + ':' + size, url);
+  }
+  return `<img src="${url}" width="${size}" height="${size}" alt="" aria-hidden="true" draggable="false">`;
+}
+
 // The racket in hand, held up while one shuttle bounces on it: tok, tok, tok.
 function startPreview() {
   stopPreview();
   const previewState = {};
+  const sceneState = {};
   const canvas = byId('ac-preview');
   const context = canvas.getContext('2d');
   const still = reduceMotion.matches;
   const draw = now => {
+    if (appShopCategory === 'background') {
+      // The background on, shown for a few seconds in each of the three weathers (when it has any).
+      const seconds = now / 1000, lead = Math.floor(seconds / 3.5) % 3 - 1;
+      context.clearRect(0, 0, canvas.width, canvas.height);
+      drawBackdropScene(context, closet?.background ?? 'stadium', { x: 0, y: 30, w: canvas.width, h: canvas.height - 60, scale: 0.62, t: seconds, lead, state: sceneState });
+      if (!still) previewTimer = requestAnimationFrame(draw);
+      return;
+    }
     const racket = racketById(closet?.equipped) ?? racketById('classic');
     const colour = closet?.colour(racket.id);
     const radius = racketRadius * 1.55;
@@ -2536,20 +2601,22 @@ function renderRackets() {
   const wrap = byId('ac-rackets-wrap');
   wrap.hidden = !closet;
   if (!closet) return;
-  setText(byId('ac-rackets-note'), 'Skins change how your racket looks.');
-  if (appGrid) setText(byId('app-equipped-name'), racketById(closet.equipped).name);
+  setText(byId('ac-rackets-note'), appShopCategory === 'background' ? 'Backgrounds change what you see behind the court.' : 'Skins change how your racket looks.');
+  const kind = appShopCategory === 'background' ? 'background' : 'racket';
+  const wearing = kind === 'background' ? closet.background : closet.equipped;
+  if (appGrid) setText(byId('app-equipped-name'), racketById(wearing).name);
   const row = byId('ac-rackets');
   const first = !row.dataset.ready;
   const kept = row.scrollLeft;
   if (first) { row.dataset.ready = '1'; dragScroll(row); }
-  row.replaceChildren(...closet.owned.map(id => {
+  row.replaceChildren(...closet.owned.filter(id => racketById(id)?.kind === kind).map(id => {
     const racket = racketById(id);
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'rk';
     button.setAttribute('role', 'option');
     button.setAttribute('aria-label', racket.name);
-    button.setAttribute('aria-selected', String(id === closet.equipped));
+    button.setAttribute('aria-selected', String(id === wearing));
     button.innerHTML = racketIcon(racket, 44);
     button.addEventListener('click', () => {
       if (closet.equip(id)) { renderRackets(); startPreview(); }
@@ -2685,29 +2752,32 @@ function renderColours() {
 const shopHint = { picked: undefined, dropped: undefined };
 
 function showShopCategory(category) {
+  const changed = category !== appShopCategory;
   appShopCategory = category;
-  const rackets = category === 'racket';
+  const shelves = category === 'racket' || category === 'background';
   for (const button of byId('app-shop-categories').querySelectorAll('[data-app-shop-category]')) {
     button.setAttribute('aria-pressed', String(button.dataset.appShopCategory === category));
   }
   byId('app-shop-coins-open')?.setAttribute('aria-pressed', String(category === 'coins'));
-  // What you have on is of the kind you are looking at: rackets show the racket in hand and your rackets; the others will list
-  // theirs once there are some to own.
+  // What you have on is of the kind you are looking at: rackets show the racket in hand and your rackets, backgrounds the one on and
+  // yours; sounds will list theirs once there are some to own.
   const kind = category === 'background' || category === 'sound' ? category : 'racket';
   const equipped = byId('app-equipped');
   if (equipped) equipped.dataset.category = kind;
   const equippedNote = byId('app-equipped-empty');
   if (equippedNote) {
-    equippedNote.hidden = kind === 'racket';
-    equippedNote.textContent = kind === 'background' ? 'The standard court is on. Backgrounds you buy will be listed here.' : 'The standard sounds are on. Sounds you buy will be listed here.';
+    equippedNote.hidden = kind !== 'sound';
+    equippedNote.textContent = 'The standard sounds are on. Sounds you buy will be listed here.';
   }
+  if (changed && shelves) { shopHint.picked = undefined; byId('shop-message').textContent = ''; }
   const coins = category === 'coins';
-  for (const id of ['shop-when', 'shop-shelf', 'app-shop-actions', 'shop-message']) byId(id).hidden = !rackets;
+  for (const id of ['shop-when', 'shop-shelf', 'app-shop-actions', 'shop-message']) byId(id).hidden = !shelves;
   byId('app-shop-packs').hidden = !coins;
   byId('app-shop-pack-message').hidden = !coins;
   const empty = byId('app-shop-empty');
-  empty.hidden = rackets || coins;
-  empty.textContent = rackets || coins ? '' : category === 'background' ? 'No backgrounds available.' : 'No sounds available.';
+  empty.hidden = shelves || coins;
+  empty.textContent = shelves || coins ? '' : 'No sounds available.';
+  if (shelves && closet) { renderShop(); renderRackets(); startPreview(); }
   if (coins) renderPacks();
 }
 
@@ -2770,7 +2840,7 @@ function mountCoinButton() {
 
 function renderShop() {
   const today = new Date().toISOString().slice(0, 10);
-  const shelf = shelfFor(today);
+  const shelf = shelfFor(today, 3, appShopCategory === 'background' ? 'background' : 'racket');
   const picked = shelf.find(racket => racket.id === shopHint.picked);
   const coins = byId('shop-coins');
   shopAmount(coins, closet.coins);
@@ -2829,7 +2899,7 @@ async function buySelected() {
   if (!racket) return;
   byId('shop-buy').disabled = true;
   const result = await closet.buy(racket.id);
-  const added = appGrid ? `${racket.name} added to your rackets.` : `${racket.name} dropped. Put it on in ACCOUNT.`;
+  const added = appGrid ? `${racket.name} added to your ${racket.kind === 'background' ? 'backgrounds' : 'rackets'}.` : `${racket.name} dropped. Put it on in ACCOUNT.`;
   byId('shop-message').textContent = result.ok ? added : shopFailure[result.reason] ?? 'Could not buy it.';
   shopHint.dropped = result.ok ? racket.id : undefined;
   renderShop();

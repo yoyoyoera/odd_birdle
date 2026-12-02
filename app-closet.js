@@ -1,7 +1,7 @@
 // The player's rackets: which ones they own, which one they hold, and the coins to buy more (the shop, section 14 of the plan).
 // The account's wallet on the server is the truth. This keeps a copy on the device so the screens work without waiting, and
 // a guest (no account) has only the plain racket and no coins.
-import { catalog, racketById, plainRacket, colourOf, hexColour } from './rackets.js';
+import { catalog, racketById, plainRacket, plainBackground, colourOf, hexColour } from './rackets.js';
 
 export const closetKey = 'oddbirdle-closet';
 
@@ -9,15 +9,20 @@ export const closetKey = 'oddbirdle-closet';
 export function createCloset(storage, { account, demo = false } = {}) {
   let state;
   let signedIn = false;
-  const fresh = () => ({ owned: [plainRacket.id], equipped: plainRacket.id, coins: 0, colours: {} });
+  const fresh = () => ({ owned: [plainRacket.id, plainBackground.id], equipped: plainRacket.id, background: plainBackground.id, coins: 0, colours: {} });
   function sane(saved) {
     if (!saved || !Array.isArray(saved.owned) || !Number.isFinite(saved.coins)) return fresh();
     const owned = saved.owned.filter(id => racketById(id));
+    if (!owned.includes(plainBackground.id)) owned.unshift(plainBackground.id);
     if (!owned.includes(plainRacket.id)) owned.unshift(plainRacket.id);
     // The colour picks live on the device only (they are not part of the wallet the server keeps).
     const colours = {};
     for (const [id, value] of Object.entries(saved.colours ?? {})) if (racketById(id)?.colours && hexColour.test(value)) colours[id] = value.toLowerCase();
-    return { owned, equipped: owned.includes(saved.equipped) ? saved.equipped : plainRacket.id, coins: Math.max(0, saved.coins), colours };
+    const wearing = (id, kind, plain) => (owned.includes(id) && racketById(id)?.kind === kind ? id : plain.id);
+    return {
+      owned, equipped: wearing(saved.equipped, 'racket', plainRacket), background: wearing(saved.background, 'background', plainBackground),
+      coins: Math.max(0, saved.coins), colours
+    };
   }
   function load() {
     if (state) return state;
@@ -32,6 +37,7 @@ export function createCloset(storage, { account, demo = false } = {}) {
   return {
     get owned() { return [...load().owned]; },
     get equipped() { return load().equipped; },
+    get background() { return load().background; },
     get coins() { return load().coins; },
     get signedIn() { return signedIn; },
     has: id => load().owned.includes(id),
@@ -59,7 +65,7 @@ export function createCloset(storage, { account, demo = false } = {}) {
     accept(wallet) { if (signedIn && wallet?.ok) apply(wallet); },
     equip(id) {
       if (!load().owned.includes(id) || !racketById(id)) return false;
-      state.equipped = id;
+      state[racketById(id).kind === 'background' ? 'background' : 'equipped'] = id;
       save();
       if (signedIn && !demo) account?.equip(id).then(answer => { if (answer?.ok) apply(answer); }, () => {});
       return true;

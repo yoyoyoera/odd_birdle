@@ -42,8 +42,9 @@ test('a guest has no wallet; an account starts with the plain racket and no coin
   const wallet = await ctx.call('GET', '/wallet', { auth: me });
   assert.equal(wallet.status, 200);
   assert.equal(wallet.body.coins, 0);
-  assert.deepEqual(wallet.body.owned, ['classic']);
+  assert.deepEqual(wallet.body.owned.sort(), ['classic', 'stadium']);
   assert.equal(wallet.body.equipped, 'classic');
+  assert.equal(wallet.body.background, 'stadium');
   assert.deepEqual(wallet.body.shelf.map(item => item.id), todays(ctx), 'the same shelf the app shows offline');
 });
 
@@ -142,4 +143,23 @@ test('deleting the account deletes the wallet', async () => {
   for (const table of ['wallets', 'owned_rackets', 'ledger']) {
     assert.equal(ctx.db.raw.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE user_id = ?`).get(me.userId).n, 0, table);
   }
+});
+
+test('a background is bought from its own shelf, kept in its own slot, and never takes the racket\'s place', async () => {
+  const ctx = await setup();
+  const me = await ctx.player();
+  ctx.db.raw.prepare('UPDATE wallets SET coins = 1000 WHERE user_id = ?').run(me.userId);
+  await ctx.call('GET', '/wallet', { auth: me });
+  ctx.db.raw.prepare('UPDATE wallets SET coins = 1000 WHERE user_id = ?').run(me.userId);
+  const wallet = await ctx.call('GET', '/wallet', { auth: me });
+  const [shelved] = wallet.body.backgroundShelf;
+  assert.ok(shelved, 'a background is on the shelf');
+  assert.equal((await ctx.call('PUT', '/wallet/equip', { auth: me, body: { id: shelved.id } })).body.reason, 'not-owned');
+  const bought = await ctx.call('POST', '/shop/buy', { auth: me, body: { id: shelved.id } });
+  assert.equal(bought.body.ok, true);
+  assert.equal(bought.body.coins, 1000 - shelved.price);
+  const held = await ctx.call('PUT', '/wallet/equip', { auth: me, body: { id: shelved.id } });
+  assert.equal(held.body.background, shelved.id);
+  assert.equal(held.body.equipped, 'classic', 'the racket on is untouched');
+  assert.equal((await ctx.call('PUT', '/wallet/equip', { auth: me, body: { id: 'stadium' } })).body.background, 'stadium');
 });

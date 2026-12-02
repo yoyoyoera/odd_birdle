@@ -1,19 +1,21 @@
 // The player's coins and rackets, kept on the server so they survive a new phone or a reinstall. Only accounts have one.
-import { catalog, racketById, shelfFor } from '../../rackets.js';
+import { catalog, racketById, shelfFor, plainRacket, plainBackground } from '../../rackets.js';
 import { utcDate } from '../../daily-plan.js';
 import { validClears, stages } from '../../stages.js';
 
 import { rewards } from '../../rewards.js';
 export { rewards };
 
-const plain = 'classic';
+const plain = plainRacket.id;
+const plainBg = plainBackground.id;
 const bossIds = new Set(stages.filter(stage => stage.boss).map(stage => stage.id));
 
 // The wallet is made the first time it is looked at: nothing but the plain racket.
 async function ensure(db, userId, now) {
   await db.batch([
-    db.prepare('INSERT OR IGNORE INTO wallets(user_id, coins, equipped) VALUES(?1, 0, ?2)').bind(userId, plain),
-    db.prepare('INSERT OR IGNORE INTO owned_rackets(user_id, racket_id, acquired_at) VALUES(?1, ?2, ?3)').bind(userId, plain, now)
+    db.prepare('INSERT OR IGNORE INTO wallets(user_id, coins, equipped, background) VALUES(?1, 0, ?2, ?3)').bind(userId, plain, plainBg),
+    db.prepare('INSERT OR IGNORE INTO owned_rackets(user_id, racket_id, acquired_at) VALUES(?1, ?2, ?3)').bind(userId, plain, now),
+    db.prepare('INSERT OR IGNORE INTO owned_rackets(user_id, racket_id, acquired_at) VALUES(?1, ?2, ?3)').bind(userId, plainBg, now)
   ]);
 }
 
@@ -21,13 +23,14 @@ export async function walletOf(db, user, now = Date.now()) {
   if (!user.is_account) return { ok: false, reason: 'login-required', status: 403 };
   await ensure(db, user.id, now);
   const [wallet, owned] = await Promise.all([
-    db.prepare('SELECT coins, equipped FROM wallets WHERE user_id = ?1').bind(user.id).first(),
+    db.prepare('SELECT coins, equipped, background FROM wallets WHERE user_id = ?1').bind(user.id).first(),
     db.prepare('SELECT racket_id FROM owned_rackets WHERE user_id = ?1 ORDER BY acquired_at, racket_id').bind(user.id).all()
   ]);
   const date = utcDate(now);
   return {
-    ok: true, coins: wallet.coins, equipped: wallet.equipped, owned: owned.results.map(row => row.racket_id),
-    shelf: shelfFor(date).map(item => ({ id: item.id, price: item.price })), date
+    ok: true, coins: wallet.coins, equipped: wallet.equipped, background: wallet.background, owned: owned.results.map(row => row.racket_id),
+    shelf: shelfFor(date).map(item => ({ id: item.id, price: item.price })),
+    backgroundShelf: shelfFor(date, 3, 'background').map(item => ({ id: item.id, price: item.price })), date
   };
 }
 
@@ -66,7 +69,7 @@ export async function buyRacket(db, user, id, now = Date.now()) {
   if (!user.is_account) return { ok: false, reason: 'login-required', status: 403 };
   const racket = typeof id === 'string' ? racketById(id) : undefined;
   if (!racket || racket.price <= 0) return { ok: false, reason: 'not-for-sale', status: 404 };
-  if (!shelfFor(utcDate(now)).some(item => item.id === racket.id)) return { ok: false, reason: 'not-on-shelf', status: 409 };
+  if (!shelfFor(utcDate(now), 3, racket.kind).some(item => item.id === racket.id)) return { ok: false, reason: 'not-on-shelf', status: 409 };
   await ensure(db, user.id, now);
   if (await db.prepare('SELECT 1 AS yes FROM owned_rackets WHERE user_id = ?1 AND racket_id = ?2').bind(user.id, racket.id).first()) {
     return { ok: false, reason: 'owned', status: 409 };
@@ -85,7 +88,9 @@ export async function equipRacket(db, user, id, now = Date.now()) {
   if (!user.is_account) return { ok: false, reason: 'login-required', status: 403 };
   if (typeof id !== 'string' || !racketById(id)) return { ok: false, reason: 'bad-request', status: 400 };
   await ensure(db, user.id, now);
-  const done = await db.prepare('UPDATE wallets SET equipped = ?2 WHERE user_id = ?1 AND EXISTS (SELECT 1 FROM owned_rackets WHERE user_id = ?1 AND racket_id = ?2)').bind(user.id, id).run();
+  // A racket goes in the racket slot, a background in the background slot.
+  const column = racketById(id).kind === 'background' ? 'background' : 'equipped';
+  const done = await db.prepare(`UPDATE wallets SET ${column} = ?2 WHERE user_id = ?1 AND EXISTS (SELECT 1 FROM owned_rackets WHERE user_id = ?1 AND racket_id = ?2)`).bind(user.id, id).run();
   if (done.meta.changes === 0) return { ok: false, reason: 'not-owned', status: 409 };
   return walletOf(db, user, now);
 }

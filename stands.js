@@ -300,7 +300,7 @@ function spectatorsForBoo(stands, boo) {
   return selected;
 }
 
-export function drawStands(ctx, stands, { gaze, gazes, palette, cheer, boo, now = 0, jolt = 0, mood = noMood, bombDuck }) {
+export function drawStands(ctx, stands, { gaze, gazes, palette, cheer, boo, now = 0, jolt = 0, mood = noMood, bombDuck, scenery }) {
   let tones = toneCache.get(palette);
   if (!tones) toneCache.set(palette, tones = tonesFor(palette));
   const { effect, effectAge, wind, standing, surprise, clock, tension = 0, wave } = mood;
@@ -308,6 +308,8 @@ export function drawStands(ctx, stands, { gaze, gazes, palette, cheer, boo, now 
   const blend = Math.min(1, effectAge / 250);
   ctx.fillStyle = tones.wall;
   ctx.fillRect(0, 0, 900, standsBottom);
+  ctx.fillStyle = tones.pillar;
+  scenery?.(ctx);   // a background's own scenery, behind the people
   ctx.fillStyle = tones.pillar;
   for (let k = 0; k < 7; k++) ctx.fillRect(40 + k * 130, 0, 6, 150);
   rows.forEach(([y, s], row) => {

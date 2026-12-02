@@ -2,6 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createCloset, closetKey } from '../app-closet.js';
 
+// The rackets only (the plain stadium background is always owned too).
+const rackets = closet => closet.owned.filter(id => id !== 'stadium');
+
 const memory = () => { const items = new Map(); return { getItem: key => items.get(key) ?? null, setItem: (key, value) => items.set(key, String(value)), items }; };
 const wallet = (extra = {}) => ({ ok: true, coins: 100, owned: ['classic', 'eyes'], equipped: 'classic', ...extra });
 // A stand-in for the account: answers like the server does.
@@ -12,7 +15,7 @@ const member = { account: true };
 
 test('a new closet is a guest\'s: the plain racket, no coins, nothing to buy with', async () => {
   const closet = createCloset(memory(), { account: account() });
-  assert.deepEqual(closet.owned, ['classic']);
+  assert.deepEqual(rackets(closet), ['classic']);
   assert.equal(closet.coins, 0);
   assert.deepEqual(await closet.buy('flame'), { ok: false, reason: 'login' });
   await closet.sync({ account: false });
@@ -24,7 +27,7 @@ test('syncing takes the server\'s wallet and remembers it for the next visit', a
   const storage = memory();
   const closet = createCloset(storage, { account: account({ wallet: async () => wallet({ coins: 250, owned: ['classic', 'flame'], equipped: 'flame' }) }) });
   assert.equal(await closet.sync(member), true);
-  assert.deepEqual(closet.owned, ['classic', 'flame']);
+  assert.deepEqual(rackets(closet), ['classic', 'flame']);
   assert.equal(closet.coins, 250);
   assert.equal(closet.equipped, 'flame');
   const again = createCloset(storage, { account: account() });
@@ -38,7 +41,7 @@ test('a wallet that cannot be reached leaves what the device has', async () => {
   const closet = createCloset(memory(), { account: account({ wallet: async () => ({ ok: false, reason: 'offline' }) }) });
   assert.equal(await closet.sync(member), false);
   assert.equal(closet.signedIn, true);
-  assert.deepEqual(closet.owned, ['classic']);
+  assert.deepEqual(rackets(closet), ['classic']);
 });
 
 test('only an owned racket can be held; the choice goes to the server', async () => {
@@ -79,7 +82,7 @@ test('damaged or odd saved data does not break the closet', () => {
   const storage = memory();
   storage.setItem(closetKey, '{"owned":["eyes","ghost"],"equipped":"ghost","coins":5}');
   const closet = createCloset(storage, { account: account() });
-  assert.deepEqual(closet.owned, ['classic', 'eyes']);
+  assert.deepEqual(rackets(closet), ['classic', 'eyes']);
   assert.equal(closet.equipped, 'classic');
   storage.setItem(closetKey, 'not json');
   assert.equal(createCloset(storage, { account: account() }).coins, 0);
