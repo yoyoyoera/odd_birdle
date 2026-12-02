@@ -330,6 +330,9 @@ function moments(p) {
 const hashOf = person => Math.abs(Math.floor(person.x / 7) * 31 + person.row * 17 + person.hair * 5);
 const skinTone = '#dccbb6';
 // which side's arm a person holds cash up with (0: none): a third of the crowd, the arm nearer their own court edge
+const suitColours = ['#2f4468', '#6b2f40', '#2f5a4a', '#58406a', '#3c3c46', '#8a6428', '#2f5e66', '#7a3a2a'];
+// the colour of the suit this person wears (every fan has one; not their stand-in grey)
+const suitOf = person => suitColours[Math.floor(hashOf(person) / 12) % suitColours.length];
 const cashSide = person => (hashOf(person) % 3 === 0 ? (person.x < 450 ? 1 : -1) : 0);
 
 // --- Vault: a steel wall with a round vault door, fans in shades and gold chains, cash and coins raining on every point -----------
@@ -507,17 +510,25 @@ function vaultAdorn(c, p, person, gaze, tones) {
     c.beginPath(); c.moveTo(x, y + 2.4 * s); c.lineTo(x + 4.2 * s, y); c.lineTo(x + 4.2 * s, y + 4.8 * s); c.closePath(); c.fill();
     c.beginPath(); c.arc(x, y + 2.4 * s, 1.1 * s, 0, TAU); c.fill();
   } else if (outfit === 1) {
-    // a fur stole: a scalloped cream collar over both shoulders
-    c.fillStyle = '#f1e9da';
-    c.strokeStyle = 'rgba(150, 135, 115, 0.45)';
-    c.lineWidth = 0.4 * s;
-    for (let q = -4; q <= 4; q++) {
-      const px = x + q * 3.5 * s, py = y + 1.5 * s + Math.abs(q) * 0.5 * s;
-      c.beginPath(); c.arc(px, py, 2.9 * s, 0, TAU); c.fill(); c.stroke();
-    }
-    for (let q = -3; q <= 3; q++) {
-      c.beginPath(); c.arc(x + q * 3.5 * s + 1.7 * s, y + 4.2 * s + Math.abs(q) * 0.4 * s, 2.5 * s, 0, TAU); c.fill();
-    }
+    // an off-shoulder dress: bare shoulders above a sweetheart neckline, a gold trim along it
+    const w = 18 * s;
+    const neck = (px, py) => { c.moveTo(x - w + 1 * s, y + 9.5 * s); c.quadraticCurveTo(x - 9 * s, y + 2 * s, x, y + 8.5 * s); c.quadraticCurveTo(x + 9 * s, y + 2 * s, x + w - 1 * s, y + 9.5 * s); };
+    c.fillStyle = tones?.face ?? skinTone;
+    c.beginPath();
+    c.moveTo(x - w, y + 11 * s);
+    c.quadraticCurveTo(x - w, y, x - w + 9 * s, y);
+    c.lineTo(x + w - 9 * s, y);
+    c.quadraticCurveTo(x + w, y, x + w, y + 11 * s);
+    c.lineTo(x + w - 1 * s, y + 9.5 * s);
+    c.quadraticCurveTo(x + 9 * s, y + 2 * s, x, y + 8.5 * s);
+    c.quadraticCurveTo(x - 9 * s, y + 2 * s, x - w + 1 * s, y + 9.5 * s);
+    c.closePath();
+    c.fill();
+    c.strokeStyle = gold;
+    c.lineWidth = 0.9 * s;
+    c.beginPath(); neck(); c.stroke();
+    c.fillStyle = '#fff6c8';
+    c.beginPath(); c.arc(x, y + 8.5 * s, 1.1 * s, 0, TAU); c.fill();
   } else if (outfit === 2) {
     // a jacket closed with a row of gold buttons, gold along the lapel
     c.strokeStyle = dark;
@@ -686,7 +697,6 @@ function vaultTrim(c, p) {
     g.addColorStop(0, '#b98a24'); g.addColorStop(0.35, '#fbe9a6'); g.addColorStop(0.7, '#e2b840'); g.addColorStop(1, '#a87c1e');
     c.fillStyle = g;
     c.fillRect(rx, 0, 8, 178);
-    for (let y = 18; y < 160; y += 38) gem(c, rx + 4, y, 8);
   }
   // the board: a gold band with a row of diamonds
   const g = c.createLinearGradient(0, 152, 0, 178);
@@ -728,6 +738,11 @@ export function backdropCovers(id, p) {
 // The arm a person holds up for the background (so the crowd's own arm on that side is left out), or 0.
 export function backdropArm(id, person) {
   return id === 'vault' ? cashSide(person) : 0;
+}
+
+// The colour of the clothes a background dresses a person in, or undefined.
+export function backdropDress(id, person) {
+  return id === 'vault' ? suitOf(person) : undefined;
 }
 
 export function backdropHasFrontRow(id) {

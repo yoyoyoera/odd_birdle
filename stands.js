@@ -75,7 +75,7 @@ function drawPerson(ctx, p, tones, look) {
   const { x, y, s } = p;
   const { raise, boo, droop, clock, lean, gaze, duck, clap = 0, hold = 0, skipArm = 0 } = look;
   const headY = y - 15 * s, r = 11 * s, w = 18 * s;
-  const torso = tones.torso[p.row][p.shade], face = tones.face[p.face], hair = tones.hair[p.hair];
+  const torso = look.dress ?? tones.torso[p.row][p.shade], face = tones.face[p.face], hair = tones.hair[p.hair];
   // The head and what sits on it turn together, around the neck.
   const tilted = draw => {
     ctx.save();
@@ -300,7 +300,7 @@ function spectatorsForBoo(stands, boo) {
   return selected;
 }
 
-export function drawStands(ctx, stands, { gaze, gazes, palette, cheer: cheerNow, boo, now = 0, jolt = 0, mood = noMood, bombDuck, scenery, adorn, covers, skip, rowExtra, armUp, trim }) {
+export function drawStands(ctx, stands, { gaze, gazes, palette, cheer: cheerNow, boo, now = 0, jolt = 0, mood = noMood, bombDuck, scenery, adorn, covers, skip, rowExtra, armUp, trim, dress }) {
   let tones = toneCache.get(palette);
   if (!tones) toneCache.set(palette, tones = tonesFor(palette));
   const { effect, effectAge, wind, standing, surprise, clock, tension = 0, wave } = mood;
@@ -369,13 +369,14 @@ export function drawStands(ctx, stands, { gaze, gazes, palette, cheer: cheerNow,
       ctx.translate(-p.x, -(y + 40 * s));
       // Someone zipped into a raincoat keeps their arms in: they only move up and down (jumping, ducking, drooping).
       const armsIn = coat > 0;
-      const skipArm = armUp?.(p) ?? 0;   // a raised arm drawn by a background replaces this one
+      const skipArm = armUp?.(p) ?? 0;
+      const clothes = dress?.(p);   // a background may put the person in clothes of its own colour   // a raised arm drawn by a background replaces this one
       drawPerson(ctx, p, tones, armsIn ? {
-        raise: 0, boo: 0, droop, clock, lean, gaze: look, duck: 0, clap: 0, hold: 0
+        raise: 0, boo: 0, droop, clock, lean, gaze: look, duck: 0, clap: 0, hold: 0, dress: clothes
       } : {
-        raise, boo: protest, droop, clock, lean, gaze: look, duck, clap, hold, skipArm
+        raise, boo: protest, droop, clock, lean, gaze: look, duck, clap, hold, skipArm, dress: clothes
       });
-      adorn?.(ctx, p, look, { torso: tones.torso[p.row][p.shade], face: tones.face[p.face] });
+      adorn?.(ctx, p, look, { torso: clothes ?? tones.torso[p.row][p.shade], face: tones.face[p.face] });
       ctx.restore();
     }
     ctx.restore();

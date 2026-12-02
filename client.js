@@ -5,7 +5,7 @@ import {
   trampolineDent, threeTouchLimit, touchLimitReason, touchLimitFault, hittableBy } from './game.js';
 import { makeStands, drawStands, createBombCrowdMotion, standsBottom, standsWall, mix } from './stands.js';
 import { createCrowd } from './crowd.js';
-import { drawBackdrop, backdropIds, backdropCovers, backdropHasFrontRow, backdropArm } from './backgrounds.js';
+import { drawBackdrop, backdropIds, backdropCovers, backdropHasFrontRow, backdropArm, backdropDress } from './backgrounds.js';
 import { drawCard, cardWidth, cardHeight } from './card.js';
 import { bombRallyRules, bonusUnlocked, hotPotatoRules, visibleStages } from './stages.js';
 import { drawHotShuttle } from './hot-flame.js';
@@ -1407,7 +1407,7 @@ function drawCourt(view) {
   if (backdrops) overlayFx.backdrops = backdrops;
   drawStands(ctx, standsFor(view), {
     scenery: backdrops ? backdropScenery(backdrops) : undefined, adorn: backdrops ? backdropAdorn(backdrops) : undefined, covers: backdrops ? backdropCoverage(backdrops) : undefined,
-    skip: backdrops ? backdropSkip(backdrops) : undefined, armUp: backdrops ? backdropArmUp(backdrops) : undefined, rowExtra: backdrops ? backdropRow(backdrops) : undefined, trim: backdrops ? backdropTrim(backdrops) : undefined,
+    skip: backdrops ? backdropSkip(backdrops) : undefined, armUp: backdrops ? backdropArmUp(backdrops) : undefined, rowExtra: backdrops ? backdropRow(backdrops) : undefined, trim: backdrops ? backdropTrim(backdrops) : undefined, dress: backdrops ? backdropDressing(backdrops) : undefined,
     gaze: view.gaze, gazes: view.gazes, palette, cheer: crowdNow.cheer, now, mood: crowdNow.mood,
     boo: reduceMotion.matches ? undefined : crowdNow.boo,
     jolt: reduceMotion.matches ? 0 : shockJolt(view.shake), bombDuck: reduceMotion.matches ? undefined : bombDuck
@@ -1512,6 +1512,11 @@ const backdropTrim = sides => (c, kind, top, h) => {
     drawBackdrop(c, facts.id, { ...facts, trim: { kind, top, h } }, 'trim');
     c.restore();
   }
+};
+const backdropDressing = sides => person => {
+  const here = person.x < center ? 'left' : 'right';
+  const facts = sides[here];
+  return facts && person.team === (sides.fans === 'half' ? here : sides.fans) ? backdropDress(facts.id, person) : undefined;
 };
 const backdropArmUp = sides => person => {
   const here = person.x < center ? 'left' : 'right';
@@ -2770,6 +2775,7 @@ function drawBackdropScene(context, id, { x, y, w, h, scale, t, lead, state }) {
     palette, now: t * 1000, scenery: facts ? c => drawBackdrop(c, id, facts, 'scenery') : undefined,
     adorn: facts ? (c, person, gaze, tones) => person.team === 'left' && drawBackdrop(c, id, facts, 'adorn', person, gaze, tones) : undefined,
     armUp: facts ? person => (person.team === 'left' ? backdropArm(id, person) : 0) : undefined,
+    dress: facts ? person => (person.team === 'left' ? backdropDress(id, person) : undefined) : undefined,
     skip: facts && backdropHasFrontRow(id) ? person => person.row === 3 : undefined,
     rowExtra: facts && backdropHasFrontRow(id) ? (c, row) => { if (row === 3) drawBackdrop(c, id, { ...facts, span: [0, 900] }, 'row'); } : undefined,
     trim: facts ? (c, kind, top, h) => drawBackdrop(c, id, { ...facts, trim: { kind, top, h } }, 'trim') : undefined
