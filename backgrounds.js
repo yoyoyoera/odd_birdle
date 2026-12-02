@@ -14,16 +14,6 @@ const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
 
 const windows = [0, 1, 2, 3, 4, 5].map(k => ({ x: 46 + k * 130, w: 124 }));
 
-function cloud(c, x, y, size, alpha, colour) {
-  c.globalAlpha = alpha;
-  c.fillStyle = colour;
-  for (const [dx, dy, r] of [[0, 0, 1], [0.9, 0.2, 0.8], [-0.9, 0.25, 0.75], [0.35, -0.45, 0.8], [-0.4, -0.3, 0.7]]) {
-    c.beginPath();
-    c.arc(x + dx * size, y + dy * size, r * size, 0, TAU);
-    c.fill();
-  }
-}
-
 // --- Weather: sun while you lead, cloud when it is level, rain when you are behind --------------------------------------
 // It lives on the owner's half of the court (`half` 0 is the left one, 1 the right) and reads the score from that player's side, so
 // two players with weather see their own sky each. The things that happen: a point for you bursts the sun open; a point against
@@ -99,9 +89,6 @@ function weatherScenery(c, p) {
       c.arc(cx, cy, 16 * swell, 0, TAU);
       c.fill();
     }
-    const drift = ((index * 61 + t * (6 + index * 1.5)) % (win.w + 90)) - 45;
-    cloud(c, win.x + drift, 44 + (index % 3) * 14, 17, 0.9 * Math.max(w.cloud, w.rain * 0.95), w.rain > w.cloud ? '#6f7c88' : '#f4f6f4');
-    if (w.sun > 0.02 && index !== sunWindow(p)) cloud(c, win.x + drift, 40 + (index % 2) * 18, 13, 0.7 * w.sun, '#ffffff');
     // Two birds crossing in the sun.
     if (w.sun > 0.3 && (index === 0 || index === 3)) {
       const bx = win.x + ((t * 22 + index * 40) % (win.w + 30)) - 15, by = 22 + Math.sin(t * 2 + index) * 4;
@@ -214,25 +201,10 @@ function weatherOverlay(c, p) {
       }
     }
   }
-  if (w.cloud > 0.01) {
-    c.fillStyle = '#7f8a90';
-    c.globalAlpha = 0.11 * w.cloud;
-    c.fillRect(x0, y0, spanX, spanY);
-    // Cloud shadows gliding over the floor.
-    c.fillStyle = '#4b565c';
-    for (let k = 0; k < 3; k++) {
-      const gx = x0 + (((k * 0.37 + t * 0.012) % 1.3) - 0.15) * spanX;
-      c.globalAlpha = 0.07 * w.cloud;
-      c.beginPath();
-      c.ellipse(gx, p.floor - 60 + k * 30, 170, 46, -0.2, 0, TAU);
-      c.fill();
-    }
-    for (let k = 0; k < 5; k++) cloud(c, x0 + (((k * 270 + t * 12) % (spanX + 240))) - 120, y0 + 8 + (k % 2) * 16, 34, 0.22 * w.cloud, '#aab3b8');
-  }
   if (w.rain > 0.01) {
     const storm = p.state.storm;
     c.fillStyle = '#3d5568';
-    c.globalAlpha = (0.17 + 0.1 * storm) * w.rain;
+    c.globalAlpha = (0.07 + 0.08 * storm) * w.rain;
     c.fillRect(x0, y0, spanX, spanY);
     c.strokeStyle = '#d6e4f0';
     c.lineWidth = 1.3;
@@ -265,43 +237,87 @@ function weatherOverlay(c, p) {
   c.restore();
 }
 
-// What the spectators wear: umbrellas in the rain, sunglasses in the sun. `person` is where one sits (x, y, s as in stands.js).
-const umbrellaColours = ['#b9695d', '#5f86ad', '#c9a34e', '#6f9b78', '#8a6fb0'];
-function weatherAdorn(c, p, person) {
+// What the spectators wear: umbrellas in the rain, sunglasses in the sun. `person` is where one sits (x, y, s as in stands.js) and
+// `gaze` where they are looking (the shuttle), so the sunglasses follow their eyes.
+const umbrellaColours = ['#c0675a', '#5f86ad', '#d0a640', '#6f9b78', '#8a6fb0'];
+function weatherAdorn(c, p, person, gaze) {
   const w = weatherNow(p);
   const { x, y, s } = person;
   const headY = y - 15 * s, r = 11 * s;
   const open = smooth((w.rain - 0.25) / 0.5);
   if (open > 0.02) {
-    const cx = x + 3 * s, cy = headY - r - 5 * s, size = 23 * s * open;
+    // An umbrella held in a raised arm beside the head: arm from the shoulder, hand on a thin pole, canopy over the head.
+    const sway = Math.sin(p.t * 1.3 + person.x * 0.07) * 0.8 * s * (p.reduced ? 0 : 1);
+    const side = person.x < 450 ? 1 : -1;   // the arm on the side away from the court's middle... either works; keep it outward
+    const px = x + side * 14 * s, cx = x + side * 7 * s + sway, rim = headY - r - 5 * s, half = 20 * s * open, rise = 10 * s * open;
+    const handY = headY + 1 * s;
     c.save();
+    c.lineCap = 'round';
+    c.lineJoin = 'round';
     c.strokeStyle = '#4a4f55';
-    c.lineWidth = 1.6 * s;
+    c.lineWidth = 1.3 * s;
     c.beginPath();
-    c.moveTo(cx, cy);
-    c.lineTo(x + 1.5 * s, headY - r * 0.1);
+    c.moveTo(px, rim - rise * 0.5);
+    c.lineTo(px, handY + 5 * s);
     c.stroke();
-    c.fillStyle = umbrellaColours[(person.row + person.hair * 2) % umbrellaColours.length];
+    // The arm: shoulder, elbow out, hand up round the pole.
+    c.strokeStyle = '#7d8387';
+    c.lineWidth = 4 * s;
+    c.globalAlpha *= open;
     c.beginPath();
-    c.arc(cx, cy, size, Math.PI, TAU);
+    c.moveTo(x + side * 9 * s, y - 3 * s);
+    c.lineTo(x + side * 19 * s, y - 6 * s);
+    c.lineTo(px, handY + 2 * s);
+    c.stroke();
+    c.fillStyle = '#e1cdb4';
+    c.beginPath();
+    c.arc(px, handY + 1 * s, 2.6 * s, 0, TAU);
+    c.fill();
+    c.globalAlpha /= open;
+    const colour = umbrellaColours[(person.row + person.hair * 2 + person.face) % umbrellaColours.length];
+    c.fillStyle = colour;
+    c.beginPath();
+    c.moveTo(cx - half, rim);
+    c.quadraticCurveTo(cx, rim - rise * 2, cx + half, rim);
+    for (let k = 3; k > 0; k--) c.quadraticCurveTo(cx - half + half * 2 * (k - 0.5) / 3, rim + 3.5 * s * open, cx - half + half * 2 * (k - 1) / 3, rim);
     c.closePath();
     c.fill();
-    // Scalloped edge: four small bumps under the rim.
-    for (let k = 0; k < 4; k++) {
-      c.beginPath();
-      c.arc(cx - size + size * (2 * k + 1) / 4, cy, size / 4, 0, Math.PI);
-      c.fill();
+    c.strokeStyle = 'rgba(0, 0, 0, 0.22)';
+    c.lineWidth = 0.9 * s;
+    c.beginPath();
+    for (const k of [-1, 1]) {
+      c.moveTo(cx, rim - rise * 0.98);
+      c.quadraticCurveTo(cx + k * half * 0.5, rim - rise * 0.7, cx + k * half * 0.66, rim);
     }
+    c.stroke();
     c.restore();
   }
   const shades = smooth((w.sun - 0.55) / 0.3);
   if (shades > 0.02) {
+    // Lenses sit over the eyes and shift with where they look, with a tiny glint.
+    let lookX = 0, lookY = 0;
+    if (gaze) {
+      const dx = gaze.x - x, dy = gaze.y - headY, distance = Math.hypot(dx, dy) || 1;
+      lookX = dx / distance * 1.8 * s;
+      lookY = dy / distance * 1.8 * s;
+    }
+    const ey = headY + s + lookY;
     c.save();
     c.globalAlpha *= shades;
     c.fillStyle = '#242a2d';
-    c.fillRect(x - 8 * s, headY - 2.5 * s, 6.5 * s, 4.2 * s);
-    c.fillRect(x + 1.5 * s, headY - 2.5 * s, 6.5 * s, 4.2 * s);
-    c.fillRect(x - 2 * s, headY - 2 * s, 4 * s, 1.2 * s);
+    c.strokeStyle = '#242a2d';
+    c.lineWidth = 0.9 * s;
+    for (const d of [-1, 1]) {
+      c.beginPath();
+      c.ellipse(x + d * 4 * s + lookX, ey, 3.3 * s, 2.5 * s, 0, 0, TAU);
+      c.fill();
+    }
+    c.beginPath();
+    c.moveTo(x - 1 * s + lookX, ey - 0.4 * s);
+    c.lineTo(x + 1 * s + lookX, ey - 0.4 * s);
+    c.stroke();
+    c.fillStyle = 'rgba(255, 255, 255, 0.55)';
+    for (const d of [-1, 1]) c.fillRect(x + d * 4 * s + lookX - 1.6 * s, ey - 1.5 * s, 1.1 * s, 0.8 * s);
     c.restore();
   }
 }
@@ -311,11 +327,11 @@ const drawers = { weather: { scenery: weatherScenery, overlay: weatherOverlay, a
 export const backdropIds = Object.keys(drawers);
 
 // Draws one layer of a background; false when the background has none (the plain stadium).
-export function drawBackdrop(c, id, p, layer, extra) {
+export function drawBackdrop(c, id, p, layer, extra, more) {
   const draw = drawers[id]?.[layer];
   if (!draw) return false;
   c.save();
-  draw(c, p, extra);
+  draw(c, p, extra, more);
   c.restore();
   return true;
 }

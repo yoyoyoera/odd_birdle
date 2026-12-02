@@ -367,7 +367,7 @@ export function drawStands(ctx, stands, { gaze, gazes, palette, cheer, boo, now 
       drawPerson(ctx, p, tones, {
         raise, boo: protest, droop, clock, lean, gaze: look, duck, clap, hold
       });
-      adorn?.(ctx, p);
+      adorn?.(ctx, p, look);
       ctx.restore();
     }
     ctx.restore();

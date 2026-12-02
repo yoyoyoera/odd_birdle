@@ -334,35 +334,78 @@ function sizeBleed() {
   bleedCanvas.height = Math.round(innerHeight * ratio);
   bleedCtx.setTransform(ratio, 0, 0, ratio, 0, 0);
 }
+// A background's light and weather lie over the court and the strips beside it, but UNDER the menu and the buttons (this canvas sits
+// below them), so nothing on screen is hidden or tinted by it. On the main screen and in CPU games one sky covers everything; online
+// each player's own half has its own, melting into the other's through the middle.
+let backdropCanvas, backdropCtx, fadeCanvas, fadeCtx, backdropDirty = false;
+function sizeBackdropLayer() {
+  if (!backdropCanvas) {
+    backdropCanvas = document.createElement('canvas');
+    backdropCanvas.setAttribute('aria-hidden', 'true');
+    backdropCanvas.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;aspect-ratio:auto;background:transparent;pointer-events:none;z-index:1';
+    document.body.append(backdropCanvas);
+    backdropCtx = backdropCanvas.getContext('2d');
+    fadeCanvas = document.createElement('canvas');
+    fadeCtx = fadeCanvas.getContext('2d');
+  }
+  const ratio = Math.min(devicePixelRatio || 1, 2);
+  for (const canvas of [backdropCanvas, fadeCanvas]) {
+    canvas.width = Math.round(innerWidth * ratio);
+    canvas.height = Math.round(innerHeight * ratio);
+  }
+  backdropCtx.setTransform(ratio, 0, 0, ratio, 0, 0);
+  fadeCtx.setTransform(ratio, 0, 0, ratio, 0, 0);
+}
+function drawBackdropLayer() {
+  const sides = overlayFx.backdrops;
+  if (!courtBounds || (!sides && !backdropDirty)) return;
+  if (!backdropCanvas || backdropCanvas.width !== Math.round(innerWidth * Math.min(devicePixelRatio || 1, 2))) sizeBackdropLayer();
+  backdropCtx.clearRect(0, 0, innerWidth, innerHeight);
+  backdropDirty = !!sides;
+  if (!sides) return;
+  const b = courtBounds;
+  const sx = b.width / width, sy = b.height / height;
+  const mid = b.left + center * sx;
+  const paint = (target, facts, from, to) => {
+    target.save();
+    target.beginPath();
+    target.rect(from, 0, to - from, innerHeight);
+    target.clip();
+    target.translate(b.left, b.top);
+    target.scale(sx, sy);
+    drawBackdrop(target, facts.id, { ...facts, area: { x0: (from - b.left) / sx, x1: (to - b.left) / sx, y0: -b.top / sy, y1: (innerHeight - b.top) / sy } }, 'overlay');
+    target.restore();
+  };
+  if (!sides.split) {
+    paint(backdropCtx, sides.left ?? sides.right, 0, innerWidth);
+    return;
+  }
+  const reach = 90 * sx;   // how far each half's sky melts across the middle
+  for (const side of ['left', 'right']) {
+    const facts = sides[side];
+    if (!facts) continue;
+    const onLeft = (side === 'left') !== mirrored();
+    fadeCtx.clearRect(0, 0, innerWidth, innerHeight);
+    paint(fadeCtx, facts, 0, innerWidth);
+    const mask = fadeCtx.createLinearGradient(mid - reach, 0, mid + reach, 0);
+    mask.addColorStop(0, onLeft ? '#000' : '#0000');
+    mask.addColorStop(1, onLeft ? '#0000' : '#000');
+    fadeCtx.globalCompositeOperation = 'destination-in';
+    fadeCtx.fillStyle = mask;
+    fadeCtx.fillRect(0, 0, innerWidth, innerHeight);
+    fadeCtx.globalCompositeOperation = 'source-over';
+    backdropCtx.drawImage(fadeCanvas, 0, 0, innerWidth, innerHeight);
+  }
+}
 // What the app lays over the whole screen, the strips beside the court included: the bomb's red wash on its half, the soft red
 // where the player's racket cannot go, the racket's own part past the edge, and last the shock veil.
 let overlayFx = {};
 function drawOverlay() {
   if (!bleedCtx || !courtBounds) return;
-  if (!bleed.length && !overlayFx.bomb && !overlayFx.veil && !overlayFx.backdrops && !bleedDirty) return;
+  if (!bleed.length && !overlayFx.bomb && !overlayFx.veil && !bleedDirty) return;
   bleedCtx.clearRect(0, 0, innerWidth, innerHeight);
   bleedDirty = false;
   const b = courtBounds;
-  if (overlayFx.backdrops) {
-    // Each half's light and weather fill its half of the whole screen, the strips beside the court included.
-    const sx = b.width / width, sy = b.height / height;
-    const mid = b.left + center * sx;
-    for (const side of ['left', 'right']) {
-      const facts = overlayFx.backdrops[side];
-      if (!facts) continue;
-      const onLeft = (side === 'left') !== mirrored();
-      const from = onLeft ? 0 : mid, to = onLeft ? mid : innerWidth;
-      bleedCtx.save();
-      bleedCtx.beginPath();
-      bleedCtx.rect(from, 0, to - from, innerHeight);
-      bleedCtx.clip();
-      bleedCtx.translate(b.left, b.top);
-      bleedCtx.scale(sx, sy);
-      drawBackdrop(bleedCtx, facts.id, { ...facts, area: { x0: (from - b.left) / sx, x1: (to - b.left) / sx, y0: -b.top / sy, y1: (innerHeight - b.top) / sy } }, 'overlay');
-      bleedCtx.restore();
-    }
-    bleedDirty = true;
-  }
   if (overlayFx.bomb) {
     const mid = b.left + center * (b.width / width), floorY = b.top + floor * (b.height / height);
     const red = bleedCtx.createLinearGradient(0, 0, 0, floorY);
@@ -1352,16 +1395,23 @@ const backdropRuntime = { left: {}, right: {} };
 let opponentLook;   // { background } the other player sent
 function backdropSides(view) {
   if (portal !== 'app' || !closet) return undefined;
-  const mine = mode === 'online' ? localSide : 'left';
+  const online = mode === 'online';
+  const mine = online ? localSide : 'left';
   const own = closet.background;
-  const other = mode === 'online' ? opponentLook?.background : duo ? own : undefined;
   const score = view.score ?? { left: 0, right: 0 };
   const t = performance.now() / 1000;
-  const make = (side, id) => (id && backdropIds.includes(id) ? {
-    id, t, lead: score[side] - score[side === 'left' ? 'right' : 'left'], state: backdropRuntime[side], reduced: reduceMotion.matches,
+  const make = (side, id, from = side) => (id && backdropIds.includes(id) ? {
+    id, t, lead: score[from] - score[from === 'left' ? 'right' : 'left'], state: backdropRuntime[from], reduced: reduceMotion.matches,
     half: side === 'left' ? 0 : 1, width, floor
   } : undefined);
-  const sides = { left: make('left', mine === 'left' ? own : other), right: make('right', mine === 'right' ? own : other) };
+  if (!online) {
+    // One sky over the whole court (my score decides the weather); local two-player keeps a sky for each half.
+    if (duo) return make('left', own) ? { split: true, left: make('left', own), right: make('right', own), fans: 'half' } : undefined;
+    const left = make('left', own);
+    return left ? { split: false, left, right: make('right', own, 'left'), fans: 'left' } : undefined;
+  }
+  const other = opponentLook?.background;
+  const sides = { split: true, fans: 'half', left: make('left', mine === 'left' ? own : other), right: make('right', mine === 'right' ? own : other) };
   return sides.left || sides.right ? sides : undefined;
 }
 // The scenery inside the stands: each half has its own.
@@ -1377,9 +1427,11 @@ const backdropScenery = sides => c => {
     c.restore();
   }
 };
-const backdropAdorn = sides => (c, person) => {
-  const facts = person.x < center ? sides.left : sides.right;
-  if (facts) drawBackdrop(c, facts.id, facts, 'adorn', person);
+// Only the people cheering for the player whose background it is wear what the weather calls for.
+const backdropAdorn = sides => (c, person, gaze) => {
+  const here = person.x < center ? 'left' : 'right';
+  const facts = sides[here];
+  if (facts && person.team === (sides.fans === 'half' ? here : sides.fans)) drawBackdrop(c, facts.id, facts, 'adorn', person, gaze);
 };
 
 // TRAMPOLINE: each half of the floor swells into a dome; where the shuttle landed it dents in, then springs back.
@@ -1524,6 +1576,7 @@ function draw(view, scenery = false) {
     }
     ctx.globalAlpha = 1;
   }
+  drawBackdropLayer();
   drawOverlay();
 }
 
@@ -2600,7 +2653,7 @@ function drawBackdropScene(context, id, { x, y, w, h, scale, t, lead, state }) {
   const facts = backdropIds.includes(id) ? { id, t, lead, state, reduced: false, half: 0, width: 900, floor: standsBottom + 30 } : undefined;
   drawStands(context, sampleStands, {
     palette, now: t * 1000, scenery: facts ? c => drawBackdrop(c, id, facts, 'scenery') : undefined,
-    adorn: facts ? (c, person) => drawBackdrop(c, id, facts, 'adorn', person) : undefined
+    adorn: facts ? (c, person, gaze) => person.team === 'left' && drawBackdrop(c, id, facts, 'adorn', person, gaze) : undefined
   });
   if (facts) drawBackdrop(context, id, { ...facts, half: 0, area: { x0: 0, y0: 0, x1: 900, y1: standsBottom + 40 } }, 'overlay');
   context.restore();
