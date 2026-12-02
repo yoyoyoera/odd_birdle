@@ -389,9 +389,10 @@ html[data-app-menu="grid"] #stage-list button[data-boss][data-cleared] { --stage
 
 /* The coins in the shop's header are a button: tap them (or the +) to buy more. */
 #app-shop-coin-group { display: flex; align-items: center; gap: 6px; }
-#app-shop-coins-open { width: 32px; height: 32px; min-height: 0; padding: 0; display: grid; place-items: center; border: 0; border-radius: 0; box-shadow: none; background: var(--app-menu-fill); color: var(--ink); }
+#app-custom-shop header { min-height: 0; max-height: 24px; }
+#app-shop-coins-open { width: 24px; height: 24px; min-height: 0; padding: 0; display: grid; place-items: center; border: 0; border-radius: 0; box-shadow: none; background: var(--app-menu-fill); color: var(--ink); }
 #app-shop-coins-open[aria-pressed="true"] { background: var(--app-menu-strong); color: var(--court); }
-#app-shop-coins-open .app-menu-icon { width: 18px; height: 18px; }
+#app-shop-coins-open .app-menu-icon { width: 16px; height: 16px; }
 #app-shop-coin-group #shop-coins { cursor: pointer; }
 #stage-list .stage-top .stage-check { margin-right: auto; text-align: left; padding-left: 6px; }
 .stage-coins { display: inline-flex; align-items: center; gap: 3px; font-size: max(11px, 1.5cqw); line-height: 1; opacity: .85; }
