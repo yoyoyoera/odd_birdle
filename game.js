@@ -90,6 +90,11 @@ export const radiusOf = racket => racket?.r ?? racketRadius;
 const baseGravity = 760;
 export const step = 1 / 120;
 export const threeTouchLimit = 3;
+// HOT POTATO: an ordinary points match with a burning bird. Each side has health for the rally: while the bird is on your
+// side it drains, faster the longer you keep it there, and faster the bigger the bird (drain: per second, by size tier).
+// Burnt out is a point to the other side. Every rally starts full; nothing drains before the serve is first hit.
+export const hotPotatoSettings = { health: 100, drain: [9, 13, 19], ramp: 0.6, heatSeconds: 2.5, coolPerSecond: 2.2 };
+export const hotPotatoReason = 'burnt';
 export const touchLimitReason = 'touch limit';
 export const touchLimitFault = 'THAT’S FOUR!';
 export const faultReactions = ['Pardon?', 'LOL', 'Oops!', 'Nice try.', 'Wrong way.'];
@@ -395,6 +400,44 @@ export function projectStrike(pose, motion, seconds, force) {
   return result;
 }
 
+// After a hit only the side that made it waits (hitCooldown): the other side may strike the shuttle as soon as it gets
+// there, or a smash from close range passes through its racket. `shuttle` is a view or a contact frame.
+// Free Play CPUs play more like people: a short moment to react, a place they wait at, jump smashes (slow to recover from
+// them), and a choice of shots aimed away from the other racket. One entry per level: `variety` is how often a return is
+// one of those chosen shots instead of the plain one, `jump` how often a high shuttle is jumped for.
+export const humanCpu = {
+  levels: [
+    { react: [0.03, 0.07], jump: 0, variety: 0.15 },
+    { react: [0.03, 0.07], jump: 0.06, variety: 0.3 },
+    { react: [0.03, 0.07], jump: 0.16, variety: 0.55 },
+    { react: [0.04, 0.09], jump: 0.3, variety: 0.8 },
+    { react: [0.05, 0.12], jump: 0.45, variety: 1, liftChance: 0.2 }
+  ],
+  recover: 0.42
+};
+
+// Which shot to play. `high`: the shuttle is well above the net; `flat`: it is just above it; `playerX`: where the other
+// racket is (undefined when it is not on the court). The last shot is less likely to be played again at once.
+export function pickShot({ high, flat, playerX, last, smashing = 1 }, random = Math.random) {
+  const weights = { rally: 0.28, drop: 0.2, clear: 0.22, drive: flat || high ? 0.14 : 0, smash: high ? 0.55 * smashing : 0 };
+  if (playerX !== undefined && playerX < 200) { weights.drop *= 2; weights.clear *= 0.4; }
+  if (playerX !== undefined && playerX > 300) { weights.clear *= 2; weights.drop *= 0.4; }
+  if (last in weights) weights[last] *= 0.5;
+  let roll = random() * Object.values(weights).reduce((sum, weight) => sum + weight, 0);
+  for (const [shot, weight] of Object.entries(weights)) {
+    roll -= weight;
+    if (weight && roll <= 0) return shot;
+  }
+  return 'rally';
+}
+
+// How tall the net is (a multiple of the plain one) in free matches: Lv.1-2 get the plain one, Lv.3 a middle one, Lv.4-5 and
+// matches against a person the highest. Stages choose their own.
+export const cpuNetScales = [1, 1, 1.2, 1.4, 1.4];
+export const highestNetScale = 1.4;
+
+export const hittableBy = (shuttle, side) => Boolean(shuttle.canHit) || (shuttle.heldSide !== undefined && shuttle.heldSide !== side);
+
 export function createGame({ withCpu = false, twoPlayers = false, quickEvents = false, bombEffects = false, touchLimit: initialTouchLimit, rules: initialRules, externallyDrivenCpu = false } = {}) {
   // Rules belong to a match; test-page overrides and ordinary random matches keep their old defaults.
   let rules = initialRules ? { ...initialRules } : undefined;
@@ -435,6 +478,7 @@ export function createGame({ withCpu = false, twoPlayers = false, quickEvents = 
   let eventWind = false;
   let score;
   let pointsToWin;
+  let hot; // HOT POTATO: { left, right (health), held (seconds on this side), side, heat (0..1, for drawing) }
   let shape = -1;
   let sizeTier = -1;
   let shuttle;
@@ -465,6 +509,7 @@ export function createGame({ withCpu = false, twoPlayers = false, quickEvents = 
   let phase = 'ready';
   let phaseTime;
   let hitCooldown;
+  const heldBack = side => hitCooldown > 0 && side === lastHitter;
   let flash;
   let eventWait;
   let countdown;
@@ -473,6 +518,8 @@ export function createGame({ withCpu = false, twoPlayers = false, quickEvents = 
   let cpuPrediction;
   let cpuFollowUps = 0;
   let cpuThaw = 0;
+  const freshMind = () => ({ flight: -1, wait: 0, jump: false, leaping: false, recover: 0, spot: undefined, last: undefined, clock: 0 });
+  let mind = freshMind();
   let reveal = 0;
   let revealAge = 0;
   let cpuSightBias = 0;
@@ -524,12 +571,14 @@ export function createGame({ withCpu = false, twoPlayers = false, quickEvents = 
 
   let pointReason;
   function serve() {
+    if (hot) Object.assign(hot, { left: hotPotatoSettings.health, right: hotPotatoSettings.health, held: 0, side: undefined, heat: 0 });
     bombBurst = stoppedBomb = undefined;
     pointReason = undefined;
     settledSize = undefined;
     shrinkFrom = undefined;
     trampolineHold = undefined;
     afterBounce = false;
+    mind = freshMind();
     cpuFollowUps = 0;
     flight++;
     pendingLanding = undefined;
@@ -582,6 +631,8 @@ export function createGame({ withCpu = false, twoPlayers = false, quickEvents = 
     score = { left: 0, right: 0 };
     cordFlash = 0;
     pointsToWin = Number.isInteger(rules?.points) && rules.points > 0 ? rules.points : 5 + Math.floor(Math.random() * 11);
+    const full = hotPotatoSettings.health;
+    hot = rules?.hotPotato ? { left: full, right: full, held: 0, side: undefined, heat: 0 } : undefined;
     for (const side of ['left', 'right']) {
       const initial = rules?.startScore?.[side];
       if (Number.isInteger(initial) && initial >= 0) score[side] = Math.min(initial, pointsToWin - 1);
@@ -597,6 +648,11 @@ export function createGame({ withCpu = false, twoPlayers = false, quickEvents = 
     const wantedCpuLevel = rules?.cpuLevel ?? selectedCpuLevel;
     if (withCpu) cpuLevel = Number.isInteger(wantedCpuLevel) && wantedCpuLevel >= 1 && wantedCpuLevel <= 5
       ? wantedCpuLevel : 1 + Math.floor(Math.random() * cpuLevels.length);
+    if (!rules || ((rules.bomb || rules.hotPotato) && !Number.isInteger(rules.points))) {
+      matchNetTop = Math.round(floor - (floor - netTop) * (withCpu ? cpuNetScales[cpuLevel - 1] : highestNetScale));
+      baseNetTop = matchNetTop;
+      netStart.y = matchNetTop;
+    }
     const config = withCpu && rules?.doubles;
     const levels = Array.isArray(config?.opponents) ? config.opponents : [config?.opponents, config?.opponents];
     doubles = config ? {
@@ -647,6 +703,7 @@ export function createGame({ withCpu = false, twoPlayers = false, quickEvents = 
     score[side]++;
     if (doubles && server !== side) teamServer[side] = otherPlayer(teamServer[side], side);
     server = side;
+    if (hot) hot.heat = 0;
     if (score[side] === pointsToWin) {
       phase = 'finished';
       message = '';
@@ -656,6 +713,23 @@ export function createGame({ withCpu = false, twoPlayers = false, quickEvents = 
     phase = 'between';
     phaseTime = netReturn ? netMoveSeconds : 0.85;
     message = reason;
+  }
+
+  // One step of HOT POTATO. Returns true when this step ends the rally.
+  function heatUp(dt) {
+    if (!hot || phase !== 'live' || pendingLanding) return false;
+    const { drain, ramp, heatSeconds, coolPerSecond } = hotPotatoSettings;
+    const side = lastHitter === undefined ? undefined : shuttle.x < center ? 'left' : 'right';
+    if (side !== hot.side) { hot.side = side; hot.held = 0; }
+    if (side) {
+      hot.held += dt;
+      hot[side] = Math.max(0, hot[side] - drain[Math.max(0, sizeTier)] * (1 + ramp * hot.held) * dt);
+    }
+    hot.heat = Math.max(side ? Math.min(1, hot.held / heatSeconds) : 0, hot.heat - coolPerSecond * dt);
+    if (!side || hot[side] > 0) return false;
+    finishPoint(opponent(side), hotPotatoReason);
+    showEvent('BURNT!');
+    return true;
   }
 
   function showEvent(message, wind = false) {
@@ -1189,7 +1263,7 @@ export function createGame({ withCpu = false, twoPlayers = false, quickEvents = 
     const overlap = racketContact(to, to);
     // Judge faults in the same contact window as legal hits. Pointer samples may still
     // sweep over the shuttle as the swing follows through after the turn has changed.
-    const faulted = hitCooldown <= 0 && !touching[key] && racketContact(from, to);
+    const faulted = !heldBack(team) && !touching[key] && racketContact(from, to);
     touching[key] = overlap;
     if (faulted) finishPoint(opponent(team), 'wrong partner', key);
     return faulted;
@@ -1205,7 +1279,7 @@ export function createGame({ withCpu = false, twoPlayers = false, quickEvents = 
     const overlap = onCourt && racketContact(to, to);
     const path = previous ? posesBetween(previous, { x: shuttle.x, y: shuttle.y, rings: outline }) : undefined;
     const meet = path ? sweptTouch(path, from, to) : racketContact(from, to) ? 0 : -1;
-    if (phase === 'live' && !trampolineHold && onCourt && hitCooldown <= 0 &&
+    if (phase === 'live' && !trampolineHold && onCourt && !heldBack(side) &&
         (!touching[side] || (support !== side && shuttle.vy > dropOnSpeed) || (support === side && isSwing({ vx: swingX, vy: swingY }))) && meet >= 0 && mayTouch(side)) {
       // Hit from the point on its path where it first met the racket.
       if (path) {
@@ -1222,7 +1296,7 @@ export function createGame({ withCpu = false, twoPlayers = false, quickEvents = 
 
   function contactFrame() {
     if (phase !== 'live' || pendingLanding || trampolineHold || activeEffect?.id === 'freeze') return undefined;
-    return { ...shuttlePose(), vy: shuttle.vy, flight, canHit: hitCooldown <= 0, locked: lockedSides() };
+    return { ...shuttlePose(), vy: shuttle.vy, flight, canHit: hitCooldown <= 0, ...(hitCooldown > 0 && { heldSide: lastHitter }), locked: lockedSides() };
   }
 
   // `sample(time)`: the shuttle as the server had it at an earlier moment (rooms.js), so the path since the racket's last
@@ -1246,13 +1320,13 @@ export function createGame({ withCpu = false, twoPlayers = false, quickEvents = 
       const count = Math.min(15, Math.floor((seen.time - start) / 4));
       for (let i = count; i >= 1; i--) {
         const earlier = sample(seen.time - (seen.time - start) * i / count);
-        if (earlier?.flight === seen.flight && earlier.canHit && (earlier.x < center ? 'left' : 'right') === side) path.push(earlier);
+        if (earlier?.flight === seen.flight && hittableBy(earlier, side) && (earlier.x < center ? 'left' : 'right') === side) path.push(earlier);
       }
     }
     path.push(seen);
     const meet = sweptTouch(path, from, to);
     const frame = path[meet];
-    if (meet < 0 || !frame.canHit || !mayTouch(side)) {
+    if (meet < 0 || !hittableBy(frame, side) || !mayTouch(side)) {
       return;
     }
     // Start at the same contact pose the striker saw, then catch up to the server clock.
@@ -1342,6 +1416,52 @@ export function createGame({ withCpu = false, twoPlayers = false, quickEvents = 
     else onlineContact(side, previous, next, frame, false, sample, previous === next ? undefined : previous.seenTime);
   }
 
+  // A shot that gets over the net from where the shuttle is now.
+  function clearsNet(vx, vy) {
+    const { path, landing } = flyForward({ x: shuttle.x, y: shuttle.y, vx, vy });
+    if (landing?.net) return false;
+    const over = path.find(point => point.x <= center);
+    return Boolean(over) && over.y + Math.max(...outlinePoints.map(point => Math.hypot(point.x, point.y))) < matchNetTop - 4;
+  }
+
+  // The first of these upward speeds that drops the shuttle at targetX over the net.
+  function shotTo(targetX, lifts, limit = 1250) {
+    for (const vy of lifts) {
+      const vx = velocityToLandAt(targetX, vy);
+      if (Math.abs(vx) <= limit && clearsNet(vx, vy)) return { vx, vy };
+    }
+  }
+
+  // Of these places, often the one farthest from the other racket (the stronger the CPU, the more often).
+  function awayFrom(places) {
+    const playerX = rackets.left?.x;
+    if (playerX === undefined || Math.random() > 0.7 * humanCpu.levels[cpuLevel - 1].variety) return places[Math.floor(Math.random() * places.length)];
+    return places.reduce((best, place) => Math.abs(place - playerX) > Math.abs(best - playerX) ? place : best);
+  }
+
+  const spread = (from, to) => from + Math.random() * (to - from);
+
+  // Plays a chosen shot. False when none of it fits from here, or this return is a plain one.
+  function playHumanShot(spikeChance) {
+    if (!mind.leaping && Math.random() >= humanCpu.levels[cpuLevel - 1].variety) return false;
+    const high = shuttle.y <= matchNetTop - 65;
+    const type = mind.leaping && high ? 'jump'
+      : pickShot({ high, flat: shuttle.y <= matchNetTop - 25, playerX: rackets.left?.x, last: mind.last,
+        smashing: Math.min(1, spikeChance / 0.6) });
+    let shot;
+    if (type === 'jump') shot = shotTo(awayFrom([spread(105, 145), spread(205, 250), spread(320, 360)]), [spread(210, 300), 130]);
+    else if (type === 'smash') shot = shotTo(awayFrom([spread(150, 200), spread(240, 330)]), [110], 1100);
+    else if (type === 'drop') shot = shotTo(spread(center - 95, center - 45), [-300, -390, -470]);
+    else if (type === 'clear') shot = shotTo(spread(leftLine + 12, leftLine + 80), [-660, -730, -580]);
+    else if (type === 'drive') shot = shotTo(spread(105, 220), [-90, -170, -260]);
+    if (!shot) return false;
+    mind.last = type;
+    if (mind.leaping) mind.recover = humanCpu.recover;
+    mind.leaping = mind.jump = false;
+    launch(shot.vx, shot.vy, 'right');
+    return true;
+  }
+
   // canHit is off while the shuttle is frozen: the CPU may walk to it but cannot strike it.
   // Doubles: a bot that is not chasing hovers higher when the shuttle is high and lower when it is low, so it is already
   // where it will need to be (up for a lob, down for a drop), instead of sliding along one fixed height.
@@ -1372,7 +1492,10 @@ export function createGame({ withCpu = false, twoPlayers = false, quickEvents = 
         }
         const meets = flown.path.find(point => point.x >= center + racketRadius && point.x <= rightLine && point.vy > 0 && point.y >= 250) ??
           (flown.landing && flown.landing.x >= center && flown.landing.x <= rightLine ? flown.landing : undefined);
-        bot.plan = { flight, landing: flown.landing, meets };
+        // The first place high enough, and far enough off, to jump for.
+        const high = flown.path.find(point => point.t >= 0.1 && point.x >= center + racketRadius + 12 && point.x <= rightLine - 20 &&
+          point.y >= 110 && point.y <= matchNetTop - 80 && point.vy > -80);
+        bot.plan = { flight, landing: flown.landing, meets, high };
         bot.planWait = 0.05;
       }
     } else {
@@ -1431,9 +1554,43 @@ export function createGame({ withCpu = false, twoPlayers = false, quickEvents = 
         targetY = bot.outFeint.y;
       }
     }
-    const travel = speed * dt;
+    const human = freePlayCpu && !cpuPrediction && !doubles && bot === cpu;
+    const person = humanCpu.levels[level - 1];
+    let pace = 1;
+    let leapPace = 1;
+    if (human) {
+      const coming = incoming;
+      mind.clock += dt;
+      if (mind.flight !== flight) {
+        mind.flight = flight;
+        mind.wait = coming ? spread(...person.react) : 0;
+        mind.jump = coming && Math.random() < person.jump;
+        mind.leaping = false;
+      }
+      mind.wait -= dt;
+      mind.recover -= dt;
+      const up = coming && mind.jump && !leavingOut && bot.plan?.high;
+      if (up) {
+        // How long until the shuttle gets there (the plan is up to 0.05 s old).
+        const due = up.t - Math.max(0, 0.05 - (bot.planWait ?? 0));
+        if (due <= 0.14) mind.leaping = true;
+        targetX = clamp(up.x + 6, center + racketRadius, rightLine - 24);
+        targetY = mind.leaping ? up.y : Math.min(up.y + 95, floor - 14);
+        if (mind.leaping) leapPace = 2.1;
+      }
+      if (coming && mind.wait > 0 && mind.spot) ({ x: targetX, y: targetY } = mind.spot);
+      else if (!up && !tracking) {
+        // Back to the middle of its half, a step deeper or nearer with the other player, never quite still.
+        targetX = clamp(660 - ((rackets.left?.x ?? 220) - 220) * 0.2, 610, 720);
+        targetY = 300 + 9 * Math.sin(mind.clock * 5);
+      }
+      if (!(coming && mind.wait > 0)) mind.spot = { x: targetX, y: targetY };
+      // Landing from a jump: slow to get going again.
+      if (mind.recover > 0) pace = 0.4;
+    }
+    const travel = speed * pace * dt;
     bot.x += clamp(courtX(targetX) - bot.x, -290 * travel, 290 * travel);
-    bot.y += clamp(targetY - bot.y, -340 * travel, 340 * travel);
+    bot.y += clamp(targetY - bot.y, -340 * travel * leapPace, 340 * travel * leapPace);
     if (!doubles && bot === cpu) {
       // A bigger boss racket must not sink into the net, the floor or the side wall.
       const extra = cpuRadius() - racketRadius;
@@ -1454,9 +1611,9 @@ export function createGame({ withCpu = false, twoPlayers = false, quickEvents = 
       const followUp = cpuFollowUps > 0;
       if (followUp) {
         cpuFollowUps--;
-      } else if (liftChance && incoming && !cpuPrediction) {
+      } else if (liftChance && incoming && !cpuPrediction && !(human && mind.leaping) && !hot) { // juggling would only burn the CPU
         const roll = Math.random();
-        if (roll < liftChance) cpuFollowUps = roll < doubleLiftChance ? 2 : 1;
+        if (roll < (human ? person.liftChance ?? liftChance : liftChance)) cpuFollowUps = roll < doubleLiftChance ? 2 : 1;
       }
       cpuFollowUps = Math.min(cpuFollowUps, remainingTouches - 1);
       if (cpuFollowUps > 0) {
@@ -1465,6 +1622,7 @@ export function createGame({ withCpu = false, twoPlayers = false, quickEvents = 
         launch(clamp((target - shuttle.x) * 2, -130, 130), settingUp ? -560 : -380, key);
         return;
       }
+      if (human && !followUp && playHumanShot(spikeChance)) return;
       if ((incoming || followUp) && shuttle.y <= matchNetTop - 65 &&
           Math.random() < (followUp ? Math.max(0.75, spikeChance) : spikeChance)) {
         const target = 205 + Math.random() * 120;
@@ -1751,6 +1909,7 @@ export function createGame({ withCpu = false, twoPlayers = false, quickEvents = 
     const before = shuttle && { x: shuttle.x, y: shuttle.y };
     const flightBefore = flight;
     advanceShuttle(dt);
+    if (heatUp(dt)) return;
     if (phase === 'live' && !pendingLanding && activeEffect?.id === 'bomb' && activeEffect.remaining <= 1e-9) {
       explodeBomb();
       return;
@@ -1795,6 +1954,7 @@ export function createGame({ withCpu = false, twoPlayers = false, quickEvents = 
       ...(rules ? { pointsToWin } : {}),
       // The crowd reads the target in every match (the goal label above only shows it for a stage).
       crowdPointsToWin: pointsToWin,
+      ...(hot ? { hot: { left: hot.left, right: hot.right, heat: hot.heat } } : {}),
       ...(rules?.bomb ? {
         bomb: bombFuse !== undefined && (phase === 'live' || pointReason === 'out')
           ? { fuse: bombFuse, lit: phase === 'live', remaining: bombFuse / bombFuseDuration,
@@ -1823,7 +1983,7 @@ export function createGame({ withCpu = false, twoPlayers = false, quickEvents = 
         ? { swell: trampolineSwell(), press: press ? { x: press.x, age: press.age } : undefined } : undefined,
       // NET CORD: how many tape clips so far (a new one is a sound and an "ooh") and the tape's wobble.
       cord: { count: cordCount, x: cordX, wobble: cordFlash / netCordSeconds },
-      shuttle: visible && !bombBurst ? { ...networkShuttlePose(), flight, baseSize: shuttle.size, canHit: hitCooldown <= 0 && !pendingLanding && !frozen, locked: lockedSides() } : undefined,
+      shuttle: visible && !bombBurst ? { ...networkShuttlePose(), flight, baseSize: shuttle.size, canHit: hitCooldown <= 0 && !pendingLanding && !frozen, ...(hitCooldown > 0 && !pendingLanding && !frozen && { heldSide: lastHitter }), locked: lockedSides() } : undefined,
       left: position(rackets.left),
       right: (racket => racket && (!doubles && cpu && cpuRadius() !== racketRadius ? { ...racket, radius: cpuRadius() } : racket))(position(doubles ? bots.right : cpu ?? rackets.right)),
       ...(doubles ? {

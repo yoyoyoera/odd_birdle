@@ -33,6 +33,7 @@ export class RoomHub extends DurableObject {
     const origin = request.headers.get('Origin');
     this.rooms.attach(pair[1], {
       restartBarrier: requiresRematchReady(origin),
+      appRoomModes: originSource(origin) === 'app',
       // Where the player is (set by the site's /play function from Cloudflare's own view of the request, never by the client).
       geo: parseGeo(request.headers.get('x-geo')) ?? (request.cf?.latitude && request.cf?.longitude ? parseGeo(request.cf.latitude + ',' + request.cf.longitude) : undefined),
       bombEffects: originSource(origin) === 'site' && new URL(request.url).searchParams.get('bomb') === '1'

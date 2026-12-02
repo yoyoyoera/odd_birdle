@@ -1,4 +1,5 @@
 import { createGame, step, threeTouchLimit } from './game.js';
+import { bombRallyRules } from './stages.js';
 
 // Quick match: at most this many players wait at once.
 const maxQueue = 200;
@@ -93,9 +94,10 @@ export function createRooms(randomIndex, { silenceMs = silentMs, checkMs = 5000,
   }
 
   const isOpen = peer => peer.readyState === 1;
-  const newGame = (left, right) => createGame({
+  const newGame = (left, right, roomMode) => createGame({
     bombEffects: states.get(left)?.bombEffects === true && states.get(right)?.bombEffects === true,
-    touchLimit: states.get(left)?.threeTouches && states.get(right)?.threeTouches ? threeTouchLimit : undefined
+    touchLimit: states.get(left)?.threeTouches && states.get(right)?.threeTouches ? threeTouchLimit : undefined,
+    rules: roomMode === 'bomb' ? bombRallyRules : undefined
   });
 
   function dequeue(peer) {
@@ -191,7 +193,7 @@ export function createRooms(randomIndex, { silenceMs = silentMs, checkMs = 5000,
     }
   }
 
-  function attach(peer, { restartBarrier = false, bombEffects = false, geo } = {}) {
+  function attach(peer, { restartBarrier = false, bombEffects = false, appRoomModes = false, geo } = {}) {
     peers.add(peer);
     startTimers();
     let room;
@@ -300,11 +302,16 @@ export function createRooms(randomIndex, { silenceMs = silentMs, checkMs = 5000,
       if (message.type === 'create' || message.type === 'join') dequeue(peer);
 
       if (message.type === 'create') {
+        if (message.roomMode === 'bomb' && !appRoomModes) {
+          send(peer, { type: 'error', message: 'Bomb rooms are available on the app.' });
+          return;
+        }
         const code = newCode();
-        room = { code, left: peer, expiresAt: Date.now() + roomLifetime };
+        const roomMode = message.roomMode === 'bomb' ? 'bomb' : undefined;
+        room = { code, left: peer, expiresAt: Date.now() + roomLifetime, roomMode };
         side = 'left';
         rooms.set(code, room);
-        send(peer, { type: 'room', code });
+        send(peer, { type: 'room', code, ...(roomMode && { roomMode }) });
       } else if (message.type === 'join') {
         const target = rooms.get(message.code);
         if (target?.right) {
@@ -318,7 +325,7 @@ export function createRooms(randomIndex, { silenceMs = silentMs, checkMs = 5000,
         room = target;
         side = 'right';
         room.right = peer;
-        room.game = newGame(room.left, room.right);
+        room.game = newGame(room.left, room.right, room.roomMode);
         start(room);
       }
     });

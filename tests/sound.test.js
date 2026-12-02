@@ -43,6 +43,20 @@ test('screen changes become sound cues once each', () => {
   assert.deepEqual(tracker.cues({ phase: 'finished', winner: 'right', flash: 0, eventText: '' }, 6016, 'left'), ['lose']);
 });
 
+test('same-device players get the same point and victory sounds on either side', () => {
+  const tracker = createCueTracker();
+  const live = { phase: 'live', score: { left: 0, right: 0 } };
+  for (const side of ['left', 'right']) {
+    tracker.reset();
+    tracker.cues(live, 0, 'left', true);
+    const scored = { ...live, score: { ...live.score, [side]: 1 } };
+    assert.deepEqual(tracker.cues(scored, 16, 'left', true), ['pointWon']);
+    const won = { phase: 'finished', winner: side, score: { ...scored.score, [side]: 2 } };
+    assert.deepEqual(tracker.cues(won, 32, 'left', true), ['win']);
+    assert.deepEqual(tracker.cues(won, 48, 'left', true), []);
+  }
+});
+
 test('the new effects have their own sounds', () => {
   const tracker = createCueTracker();
   const live = { phase: 'live', flash: 0, eventText: '' };

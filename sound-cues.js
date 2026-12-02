@@ -19,7 +19,7 @@ export function createCueTracker() {
     reset() {
       previous = undefined;
     },
-    cues(view, now, localSide = 'left') {
+    cues(view, now, localSide = 'left', sharedDevice = false) {
       const cues = [];
       if (!view) return cues;
       const text = view.eventText ?? '';
@@ -55,12 +55,12 @@ export function createCueTracker() {
           else cues.push(second.winner === localSide ? 'pointWon' : 'pointLost');
         }
         if (view.phase === 'finished' && previous.phase !== 'finished' && view.winner) {
-          cues.push(view.winner === localSide ? 'win' : 'lose');
+          cues.push(sharedDevice || view.winner === localSide ? 'win' : 'lose');
         } else if (!view.shuttleCalls && view.score && previous.score) {
           // Every point gets its own sound; the match point is covered by the jingle above.
           const other = localSide === 'left' ? 'right' : 'left';
           if (view.score[localSide] > previous.score[localSide]) cues.push('pointWon');
-          else if (view.score[other] > previous.score[other]) cues.push('pointLost');
+          else if (view.score[other] > previous.score[other]) cues.push(sharedDevice ? 'pointWon' : 'pointLost');
         }
       }
       previous = { cords: view.cord?.count ?? 0, flash: view.flash ?? 0, text, ring: view.bumper?.ring ?? 0, fresh, pressAge: view.trampoline?.press?.age, phase: view.phase, score: view.score && { ...view.score }, fuse: view.bomb?.fuse, bombBurst: view.bombBurst, shuttleCallCount: view.shuttleCalls?.length ?? 0 };

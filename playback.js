@@ -311,7 +311,8 @@ export function createPlayback(tuning = {}) {
     const shuttle = followsStrike ? stayAboveFloor({
       ...projectStrike(strike.pose, strike.motion, (target - strike.time) / 1000, strike.force),
       flight: strike.flight,
-      canHit: target - strike.time >= 140
+      canHit: target - strike.time >= 140,
+      ...(target - strike.time < 140 && { heldSide: strike.side })
     }) : sameShuttle ? {
       ...a.shuttle,
       ...position(a.shuttle, b.shuttle, fraction),

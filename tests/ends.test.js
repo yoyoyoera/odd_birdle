@@ -14,7 +14,7 @@ class Peer {
   sides() { return this.sent.filter(message => message.type === 'start').map(message => message.side); }
 }
 
-function room(t, coin, quick = false, [hostLimit, guestLimit] = []) {
+function room(t, coin, quick = false, [hostLimit, guestLimit] = [], roomMode) {
   let time = 0;
   let tick;
   t.mock.method(performance, 'now', () => time);
@@ -23,13 +23,13 @@ function room(t, coin, quick = false, [hostLimit, guestLimit] = []) {
   // The coin is randomIndex(2); room codes use the same function.
   const rooms = createRooms(limit => (limit === 2 ? coin : 0));
   const a = new Peer(); const b = new Peer();
-  rooms.attach(a);
+  rooms.attach(a, { appRoomModes: Boolean(roomMode) });
   rooms.attach(b);
   if (quick) {
     a.say({ type: 'queue', touchLimit: hostLimit });
     b.say({ type: 'queue', touchLimit: guestLimit });
   } else {
-    a.say({ type: 'create', touchLimit: hostLimit });
+    a.say({ type: 'create', touchLimit: hostLimit, roomMode });
     b.say({ type: 'join', code: a.sent[0].code, touchLimit: guestLimit });
   }
   const finish = () => {
@@ -41,6 +41,22 @@ function room(t, coin, quick = false, [hostLimit, guestLimit] = []) {
   };
   return { a, b, finish, tick: () => { time += 16; tick(); } };
 }
+
+test('a Bomb room serves bombs to both players and rerolls the target on replay', t => {
+  let roll = 0.5;
+  t.mock.method(Math, 'random', () => roll);
+  const { a, b, finish, tick } = room(t, 0, false, [threeTouchLimit, threeTouchLimit], 'bomb');
+  assert.equal(a.sent[0].roomMode, 'bomb');
+  for (const peer of [a, b]) {
+    assert.equal(peer.sent.find(message => message.type === 'start').state.pointsToWin, 10);
+  }
+  for (let i = 0; i < 210; i++) tick();
+  for (const peer of [a, b]) assert.equal(peer.sent.at(-1).state.bomb.lit, true);
+  finish();
+  roll = 0.95;
+  a.say({ type: 'restart', round: 1 });
+  assert.equal(b.sent.findLast(message => message.type === 'start').state.pointsToWin, 15);
+});
 
 for (const quick of [false, true]) {
   test(`${quick ? 'quick match' : 'room code'}: the first match's sides follow the coin`, t => {

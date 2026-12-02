@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame, step, shapeCount, floor, netTop, projectStrike, bumperSpot } from '../game.js';
+import { bombRallyRules, stages } from '../stages.js';
 
 const run = (game, seconds) => {
   for (let i = 0; i < Math.round(seconds / step); i++) game.simulate(step);
@@ -19,6 +20,33 @@ function lobTick(game) {
 }
 
 const plainRules = { points: 5, cpuLevel: 4, effects: 'none', netScale: 1, shuttleShape: 1, shuttleSize: 1 };
+
+test('CPU Bomb uses the Bomb Rally rules with a selectable level and a random target', t => {
+  let roll = 0;
+  t.mock.method(Math, 'random', () => roll);
+  const game = createGame({ withCpu: true });
+  const stage = stages.find(item => item.id === 7);
+  const stageGame = createGame({ withCpu: true });
+  stageGame.restart(0, 5, stage.rules);
+  game.restart(0, 3, bombRallyRules);
+  assert.deepEqual({ ...game.view(), netTop: 0 }, { ...stageGame.view(), netTop: 0 });
+
+  roll = 0.5;
+  game.restart(0, 5, bombRallyRules);
+  assert.equal(game.view().cpuLevel, 5);
+  assert.equal(game.view().pointsToWin, 10);
+  assert.equal(game.view().bomb.lit, true);
+  assert.equal(game.triggerEffect('wind'), false);
+  for (let i = 0; i < 7 / step && game.view().score.right === 0; i++) game.simulate(step);
+  assert.equal(game.view().score.right, 1);
+  assert.ok(game.view().bombBurst);
+  run(game, 1.5);
+  assert.equal(game.view().bomb?.lit, true, 'the next rally also serves a bomb');
+
+  game.restart(0, 5, null, { freePlayCpu: true });
+  assert.equal(game.view().crowdPointsToWin, 10, 'Normal uses the same target selection');
+  assert.equal(game.view().bomb, undefined, 'Normal serves a regular shuttle');
+});
 
 test('a stage fixes its score, target and CPU; the very next lost point ends Five in a Row', t => {
   t.mock.method(Math, 'random', () => 0.5);
