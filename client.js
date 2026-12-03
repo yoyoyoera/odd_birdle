@@ -2715,6 +2715,8 @@ function renderTeaser() {
       else flag.textContent = '⚑';
       flag.setAttribute('aria-label', 'Report and block ' + entry.name);
       flag.addEventListener('click', async () => {
+        // A flag is small and cannot be undone, so it asks first.
+        if (!window.confirm(`Report and hide ${entry.name}?`)) return;
         flag.disabled = true;
         const answer = await appAccount.report(state.plan.date, entry.rank);
         // Reporting also blocks the name on this phone, whether or not the report got through.
