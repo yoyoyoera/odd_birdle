@@ -58,7 +58,7 @@ test('app build: marked, offline, no ads or analytics, with the full mobile menu
     if (!/\.(?:html|js|css)$/.test(file)) continue;
     for (const match of readFileSync(new URL(file, out), 'utf8').matchAll(/https?:\/\/[^"'\s)<>`]+/g)) addresses.push(file + ' ' + match[0]);
   }
-  assert.deepEqual(addresses, ['portal.js https://oddbirdle.pages.dev/']);
+  assert.deepEqual(addresses, ['client.js https://studiyo.pages.dev/en/privacy/oddbirdle/', 'client.js https://studiyo.pages.dev/terms/oddbirdle/#english', 'portal.js https://oddbirdle.pages.dev/']);
 
   run(['scripts/build-portal.mjs', 'app', '--features=online,stages']);
   assert.match(readFileSync(new URL('index.html', out), 'utf8'), /data-features="online stages"/);
