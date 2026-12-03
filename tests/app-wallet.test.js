@@ -232,3 +232,21 @@ test('the wallet lists the stages that were actually paid, once each', async () 
   assert.equal(again.earned, 0);
   assert.deepEqual(again.claimedStages, [3]);
 });
+
+test('what a player already has leaves their shelf from the next day, and not on the day it was bought', async () => {
+  const ctx = await setup();
+  const me = await ctx.player();
+  await ctx.call('GET', '/wallet', { auth: me });
+  ctx.db.raw.prepare('UPDATE wallets SET coins = 5000 WHERE user_id = ?').run(me.userId);
+  const id = todays(ctx)[0];
+  const bought = await ctx.call('POST', '/shop/buy', { auth: me, body: { id } });
+  assert.ok(bought.body.shelf.some(item => item.id === id), 'still on the shelf today');
+  for (let day = 0; day < 20; day++) {
+    ctx.clock.now += 86400000;
+    const wallet = (await ctx.call('GET', '/wallet', { auth: me })).body;
+    assert.ok(wallet.had.includes(id));
+    assert.equal(wallet.shelf.length, 3);
+    assert.ok(wallet.shelf.every(item => item.id !== id));
+    assert.deepEqual(wallet.shelf.map(item => item.id), shelfFor(utcDate(ctx.clock.now), 3, 'racket', wallet.had).map(item => item.id));
+  }
+});

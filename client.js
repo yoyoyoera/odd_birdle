@@ -3366,7 +3366,7 @@ function renderShop(now = new Date()) {
   const today = now.toISOString().slice(0, 10);
   shopShelfDate = today;
   const kind = appShopCategory === 'coins' ? 'racket' : appShopCategory;
-  const shelf = shelfFor(today, 3, kind);
+  const shelf = shelfFor(today, 3, kind, closet.had);
   const picked = shelf.find(racket => racket.id === shopHint.picked);
   const coins = byId('shop-coins');
   shopAmount(coins, closet.coins);

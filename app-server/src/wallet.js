@@ -19,6 +19,12 @@ async function ensure(db, userId, now) {
   ]);
 }
 
+// What the player had before today (UTC, like the shelf).
+async function hadBefore(db, userId, now) {
+  const rows = await db.prepare('SELECT racket_id FROM owned_rackets WHERE user_id = ?1 AND acquired_at < ?2').bind(userId, Date.parse(utcDate(now) + 'T00:00:00Z')).all();
+  return rows.results.map(row => row.racket_id);
+}
+
 export async function walletOf(db, user, now = Date.now()) {
   if (!user.is_account) return { ok: false, reason: 'login-required', status: 403 };
   await ensure(db, user.id, now);
@@ -28,11 +34,12 @@ export async function walletOf(db, user, now = Date.now()) {
     db.prepare("SELECT key FROM ledger WHERE user_id = ?1 AND reason = 'stage'").bind(user.id).all()
   ]);
   const date = utcDate(now);
+  const had = await hadBefore(db, user.id, now);
+  const onShelf = kind => shelfFor(date, 3, kind, had).map(item => ({ id: item.id, price: item.price }));
   return {
+    had,
     ok: true, claimedStages: claimed.results.map(row => Number(row.key.slice('stage:'.length))).sort((a, b) => a - b), coins: wallet.coins, equipped: wallet.equipped, background: wallet.background, owned: owned.results.map(row => row.racket_id),
-    shelf: shelfFor(date).map(item => ({ id: item.id, price: item.price })),
-    backgroundShelf: shelfFor(date, 3, 'background').map(item => ({ id: item.id, price: item.price })),
-    soundShelf: shelfFor(date, 3, 'sound').map(item => ({ id: item.id, price: item.price })), date
+    shelf: onShelf('racket'), backgroundShelf: onShelf('background'), soundShelf: onShelf('sound'), date
   };
 }
 
@@ -72,8 +79,10 @@ export async function buyRacket(db, user, id, now = Date.now()) {
   if (!user.is_account) return { ok: false, reason: 'login-required', status: 403 };
   const racket = typeof id === 'string' ? racketById(id) : undefined;
   if (!racket || racket.price <= 0) return { ok: false, reason: 'not-for-sale', status: 404 };
-  if (!shelfFor(utcDate(now), 3, racket.kind).some(item => item.id === racket.id)) return { ok: false, reason: 'not-on-shelf', status: 409 };
   await ensure(db, user.id, now);
+  // The player's own shelf, or the shared one (what an older app shows).
+  const shelves = [shelfFor(utcDate(now), 3, racket.kind), shelfFor(utcDate(now), 3, racket.kind, await hadBefore(db, user.id, now))];
+  if (!shelves.some(shelf => shelf.some(item => item.id === racket.id))) return { ok: false, reason: 'not-on-shelf', status: 409 };
   if (await db.prepare('SELECT 1 AS yes FROM owned_rackets WHERE user_id = ?1 AND racket_id = ?2').bind(user.id, racket.id).first()) {
     return { ok: false, reason: 'owned', status: 409 };
   }

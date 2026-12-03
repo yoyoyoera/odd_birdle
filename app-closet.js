@@ -13,7 +13,7 @@ export function createCloset(storage, { account, demo = false, onBackgroundChang
   let signedIn = demo;
   let backfill;
   const defaults = [plainRacket.id, plainBackground.id, plainSound.id];
-  const fresh = () => ({ owned: [...defaults], equipped: plainRacket.id, background: plainBackground.id, sound: plainSound.id, coins: 0, colours: {}, claimedStages: [] });
+  const fresh = () => ({ owned: [...defaults], equipped: plainRacket.id, background: plainBackground.id, sound: plainSound.id, coins: 0, colours: {}, claimedStages: [], had: [] });
   function sane(saved) {
     if (!saved || !Array.isArray(saved.owned) || !Number.isFinite(saved.coins)) saved = fresh();
     const owned = demo ? catalog.map(item => item.id) : [...new Set([...defaults, ...saved.owned.filter(id => racketById(id))])];
@@ -22,6 +22,7 @@ export function createCloset(storage, { account, demo = false, onBackgroundChang
     for (const [id, value] of Object.entries(saved.colours ?? {})) if (racketById(id)?.colours && hexColour.test(value)) colours[id] = value.toLowerCase();
     const wearing = (id, kind, plain) => (owned.includes(id) && racketById(id)?.kind === kind ? id : plain.id);
     return {
+      had: Array.isArray(saved.had) ? saved.had.filter(id => racketById(id)) : [],
       owned, equipped: wearing(saved.equipped, 'racket', plainRacket), background: wearing(saved.background, 'background', plainBackground),
       sound: wearing(saved.sound, 'sound', plainSound), coins: Math.max(demo ? 600 : 0, saved.coins), colours,
       claimedStages: Array.isArray(saved.claimedStages) ? saved.claimedStages.filter(Number.isInteger) : []
@@ -49,6 +50,8 @@ export function createCloset(storage, { account, demo = false, onBackgroundChang
 
   return {
     get owned() { return [...load().owned]; },
+    // Had before today: these leave the shop shelf (see shelfFor).
+    get had() { return [...load().had]; },
     get equipped() { return load().equipped; },
     get background() { return load().background; },
     get sound() { return load().sound; },

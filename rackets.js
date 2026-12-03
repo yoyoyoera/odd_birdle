@@ -77,7 +77,9 @@ export const plainSound = itemById('standard-sound');
 export const kindOf = id => racketById(id)?.kind;
 
 // The daily selection is the same for everyone, online or offline.
-export function shelfFor(date, count = 3, kind = 'racket') {
+// `had`: what this player already had when the day began. Those give their places to things they do not have yet (and fill
+// the row again only when there are not enough of those). Something bought today keeps its place until tomorrow.
+export function shelfFor(date, count = 3, kind = 'racket', had = []) {
   const sale = catalog.filter(item => item.price > 0 && item.kind === kind);
   let seed = 0;
   for (const char of String(date)) seed = (Math.imul(seed, 31) + char.charCodeAt(0)) >>> 0;
@@ -87,5 +89,7 @@ export function shelfFor(date, count = 3, kind = 'racket') {
     const j = seed % (i + 1);
     [order[i], order[j]] = [order[j], order[i]];
   }
-  return order.slice(0, kind === 'background' ? Math.min(2, count) : count);
+  const mine = new Set(had);
+  const stocked = [...order.filter(item => !mine.has(item.id)), ...order.filter(item => mine.has(item.id))];
+  return stocked.slice(0, kind === 'background' ? Math.min(2, count) : count);
 }
