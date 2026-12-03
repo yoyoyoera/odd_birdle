@@ -76,3 +76,10 @@ test('prices come from the store, and a store that fails leaves none', async () 
   const bad = createCoinStore({ plugin: { products: async () => { throw new Error('x'); } }, platform: 'ios', closet: closet(), account: account() });
   assert.deepEqual(await bad.prices(), {});
 });
+
+test('a guest is never charged', async () => {
+  let bought = 0;
+  const store = createCoinStore({ plugin: { purchase: async () => { bought++; return { status: 'success' }; } }, platform: 'ios', closet: closet(), account: account({ me: async () => ({ userId: 'g'.repeat(32), account: false }) }) });
+  assert.deepEqual(await store.buy('oddbirdle_coins_400'), { ok: false, reason: 'login' });
+  assert.equal(bought, 0);
+});

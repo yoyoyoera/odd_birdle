@@ -3256,7 +3256,7 @@ function showShopCategory(category) {
   if (coins) renderPacks();
 }
 
-const packFailure = { login: 'Sign in to buy coins.', offline: 'No connection. Try again.', pending: 'Waiting for approval. The coins arrive when it is approved.', cancelled: '', failed: 'The purchase did not go through.', unavailable: 'Coins are not available on this device.' };
+const packFailure = { login: 'Sign in to buy coins.', offline: 'No connection. Try again.', pending: 'Waiting for approval. The coins arrive when it is approved.', cancelled: '', failed: 'The purchase did not go through.', paid: 'Payment received. The coins will arrive shortly: open the shop again.', unavailable: 'Coins are not available on this device.' };
 let packPrices = {};
 
 async function renderPacks() {
@@ -3526,7 +3526,7 @@ function initAppShop(storage) {
   byId('shop-buy').addEventListener('click', buySelected);
   const platform = window.Capacitor?.getPlatform?.() ?? 'web';
   coinStore = createCoinStore({
-    plugin: window.Capacitor?.registerPlugin?.('CoinStore'), platform, closet,
+    plugin: window.Capacitor?.Plugins?.CoinStore, platform, closet,
     account: { me: () => appAccount.me(), get profile() { return appAccount.profile; }, redeem: proof => appAccount.redeem(proof) },
     onPaid: () => { if (mode === 'shop') renderShop(); }
   });
@@ -3765,6 +3765,8 @@ if (portal === 'app') {
     if (appMenuAvailable) initAppMenu();
     return features.daily ? initAppAccount(appStorage) : undefined;
   });
+  appAccountReady.then(() => syncCloset()).catch(() => {});
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) appAccountReady.then(() => syncCloset()).catch(() => {}); });
 }
 
 

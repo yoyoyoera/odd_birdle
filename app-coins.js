@@ -43,7 +43,8 @@ export function createCoinStore({ plugin, platform, account, closet, onPaid = ()
       if (answer.earned > 0) onPaid(answer.earned);
       return { ok: true, earned: answer.earned ?? 0 };
     }
-    return { ok: false, reason: failures[answer?.reason] ?? 'failed' };
+    // The money is already taken: unless the proof itself was refused, say the coins are still to come.
+    return { ok: false, reason: failures[answer?.reason] ?? 'paid' };
   }
 
   return {
@@ -60,7 +61,10 @@ export function createCoinStore({ plugin, platform, account, closet, onPaid = ()
     async buy(id) {
       if (!available || !coinPackList.some(pack => pack.id === id)) return { ok: false, reason: 'unavailable' };
       if (!closet.signedIn) return { ok: false, reason: 'login' };
-      const user = await userId();
+      const me = await account.me();
+      // A guest (also one made anew after the account was deleted elsewhere) must not be charged.
+      if (me?.account === false) return { ok: false, reason: 'login' };
+      const user = me?.userId ?? account.profile?.userId;
       if (!user) return { ok: false, reason: 'offline' };
       let purchase;
       try {
