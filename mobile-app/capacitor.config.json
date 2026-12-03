@@ -21,6 +21,14 @@
       "initialViewportFitValueHint": "cover",
       "style": "DARK",
       "hidden": true
+    },
+    "SocialLogin": {
+      "providers": {
+        "google": true,
+        "apple": true,
+        "facebook": false,
+        "twitter": false
+      }
     }
   }
 }
