@@ -3305,10 +3305,13 @@ function shopAmount(element, amount) {
   } else element.textContent = '◎ ' + amount;
 }
 
+const sellsCoins = () => /\biap\b/.test(document.documentElement.dataset.features ?? '');
+
 // The coin count in the shop's header, with a + beside it: both open the coin packs (and a second tap goes back to the rackets).
 function mountCoinButton() {
   const amount = byId('shop-coins');
-  if (!amount || byId('app-shop-coins-open')) return;
+  // Selling coins for money is a build switch (--features=...,iap): without it there is no way into the packs.
+  if (!sellsCoins() || !amount || byId('app-shop-coins-open')) return;
   const group = document.createElement('span');
   group.id = 'app-shop-coin-group';
   const plus = document.createElement('button');
@@ -3536,6 +3539,7 @@ function initAppShop(storage) {
   byId('shop-account').addEventListener('click', openAccount);
   byId('shop-buy').addEventListener('click', buySelected);
   const platform = window.Capacitor?.getPlatform?.() ?? 'web';
+  if (!sellsCoins()) return;
   coinStore = createCoinStore({
     plugin: window.Capacitor?.Plugins?.CoinStore, platform, closet,
     account: { me: () => appAccount.me(), get profile() { return appAccount.profile; }, redeem: proof => appAccount.redeem(proof) },

@@ -18,7 +18,7 @@ if (!['crazygames', 'itch', 'newgrounds', 'gamepix', 'y8', 'gamedistribution', '
 const appFeatures = (process.argv.find(arg => arg.startsWith('--features='))?.slice('--features='.length) ?? 'stages,online,daily,shop')
   .split(',').map(feature => feature.trim().toLowerCase()).filter(Boolean);
 for (const feature of appFeatures) {
-  if (!['stages', 'daily', 'online', 'shop', 'shopdemo'].includes(feature)) throw new Error('Unknown feature: ' + feature);
+  if (!['stages', 'daily', 'online', 'shop', 'shopdemo', 'iap'].includes(feature)) throw new Error('Unknown feature: ' + feature);
 }
 // A test build of the app can play on another copy of the site (a preview deploy) instead of the live one.
 const serverArg = process.argv.find(arg => arg.startsWith('--server='))?.slice('--server='.length);

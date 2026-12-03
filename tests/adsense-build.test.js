@@ -75,3 +75,14 @@ test('app build: marked, offline, no ads or analytics, with the full mobile menu
   assert.ok(!/data-features|data-orientation|viewport-fit|safe-area/.test(site));
   assert.equal(existsSync(new URL('../dist/app-shell.js', import.meta.url)), false);
 });
+
+test('app build sells coins only when the iap switch is on', () => {
+  const root = fileURLToPath(new URL('../', import.meta.url));
+  const page = args => {
+    execFileSync(process.execPath, ['scripts/build-portal.mjs', 'app', ...args], { cwd: root, stdio: 'pipe' });
+    return readFileSync(new URL('../portal/app/index.html', import.meta.url), 'utf8');
+  };
+  assert.doesNotMatch(page([]), /data-features="[^"]*\biap\b/);
+  assert.match(page(['--features=stages,online,daily,shop,iap']), /data-features="stages online daily shop iap"/);
+  page([]);
+});
