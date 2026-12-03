@@ -178,7 +178,7 @@ function santa(c, person, lean) {
   c.bezierCurveTo(-6.8,3,-11.9,-3.2,-10.4,-13.4);
   c.closePath();c.fill();
 }
-function reindeer(c) {
+function reindeer(c, dx = 0, dy = 0) {
   const dark='#70634d', fur='#9b8264', chest='#c3ac84';
   c.lineCap='round';c.lineJoin='round';
   for(const d of [-1,1]){
@@ -191,8 +191,12 @@ function reindeer(c) {
   rect(c,-5,-12,10,15,fur);
   oval(c,0,-15.5,12.4,13.8,fur);
   oval(c,0,-7,8.8,6.1,chest);
-  dot(c,-4.9,-15.5,1.45,'#635e4d');
-  dot(c,4.9,-15.5,1.45,'#635e4d');
+  // The eyes follow what the rest of the crowd is watching.
+  const distance = Math.max(16, Math.hypot(dx, dy));
+  for (const x of [-4.9, 4.9]) {
+    oval(c, x, -15.5, 2.4, 2.6, '#e3d6bc');
+    dot(c, x + dx / distance * 1.1, -15.5 + dy / distance * 1.1, 1.45, '#4f4a3c');
+  }
   oval(c,0,-9.3,4.1,3.15,'#ab7167');
   dot(c,-1.05,-10.3,.9,'#c28a76');
   poly(c,[[-8,1],[8,1],[8,5],[2,6],[2,14],[-3,13],[-2,6],[-8,5]],'#78896d');
@@ -472,7 +476,7 @@ export const christmasBackdrop = {
     if (p.trim?.kind === 'frame') trimRail(c, ...(p.span ?? [0, width]));
   },
   seat(c, _p, person, gaze) { seatedSnowman(c, person, gaze); },
-  adorn(c, p, person, _gaze, tones) {
+  adorn(c, p, person, gaze, tones) {
     const role = p.cast?.get(person);
     const { x, y, s } = person;
     if (!role) return;
@@ -481,7 +485,7 @@ export const christmasBackdrop = {
     if (role === 'santa') santa(c, person, tones?.lean ?? 0);
     else {
       c.rotate(tones?.lean ?? 0);
-      reindeer(c);
+      reindeer(c, gaze ? gaze.x - x : 0, gaze ? gaze.y - (y - 15.5 * s) : 0);
     }
   },
   overlay(c, p) {
