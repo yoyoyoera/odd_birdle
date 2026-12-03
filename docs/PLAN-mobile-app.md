@@ -511,13 +511,13 @@ Mac 세션 분업 (2026-11-25, 사용자 지시):
 **결제(2026-12-02, ttmaker와 같은 직접 구현, RevenueCat 안 씀):**
 - 서버 `POST /shop/iap`: iPhone은 StoreKit 2가 서명한 거래(JWS)를 `app-server/src/apple-store.js`가 Apple Root CA - G3까지 인증서 체인·서명 표식으로 검증(Worker용 WebCrypto, 표식·유효기간·번들 ID·`appAccountToken` 확인), Android는 `google-play.js`가 서비스 계정으로 Google Play에 구매 토큰을 물어 `purchaseState`·`obfuscatedExternalAccountId`를 확인하고 지급 뒤 소비(consume). 장부 키는 `iap:ios:<거래ID>` / `iap:android:<주문ID>`라 두 번 지급되지 않는다. 환불된 Apple 거래·다른 계정 영수증·위조·다른 앱 거래는 거절.
 - 앱: 우리 플러그인 `CoinStore`(iOS `CoinStorePlugin.swift` StoreKit 2, Android `CoinStorePlugin.java` Play Billing 7.1.1) + `app-coins.js`. 구매 증명이 서버에서 지급된 뒤에야 거래를 끝내고(finish), 중간에 끊긴 구매는 다음 시작 때 `unfinished`로 다시 보낸다(`recover`). 상점에 COINS 탭(코인 팩 3개, 가격은 스토어가 주는 문구).
-- 코인 팩 상품 ID(두 스토어에 같은 ID, **소모성**): `oddbirdle_coins_150`, `oddbirdle_coins_400`, `oddbirdle_coins_1000`. 가격은 스토어에서 정하고 코인 수만 `coin-packs.js`에 있다.
+- 코인 팩 상품 ID(두 스토어에 같은 ID, **소모성**): `oddbirdle_coins_120`, `oddbirdle_coins_400`, `oddbirdle_coins_1300`. 가격은 스토어에서 정하고 코인 수만 `coin-packs.js`에 있다.
 - 서버 설정: 비밀값 `GOOGLE_PLAY_SERVICE_ACCOUNT`(서비스 계정 JSON), 선택 `ANDROID_PACKAGE`. 서비스 계정은 Play Console 사용자 및 권한에 초대해 '재무 데이터 보기'·'주문 및 구독 관리' 권한이 필요하다.
 - 아직 안 한 것: Apple 환불 알림(App Store Server Notifications V2)·Google 환불 알림(RTDN) 처리(환불돼도 코인은 회수 안 됨), Worker 실환경에서의 암호 검증(배포 때 샌드박스 결제로 확인).
 **남은 일:** (1) 스토어에 코인 팩 3개 등록(GPT/Aside), (2) Google 서비스 계정 만들기·비밀값 등록, (3) 서버 배포(D1 스키마 적용, 결제까지 끝낸 뒤 한 번에), (4) iPhone 샌드박스·Android 테스트 결제로 확인, (5) 연령 등급·개인정보 양식에 인앱 결제 표시.
 
 ## 15. 라켓 스킨 (2026-12-02, 사용자 결정)
 **결정:** 상점 라켓 6종(충돌 모양이 다른 것)은 없애고, 충돌 범위는 **언제나 기본 원**이다. 모양이 다른 라켓은 사용자가 다시 말할 때까지 잊는다(코드는 `racket-shapes.js`와 `tests/racket-shapes.test.js`에 보관, 게임·상점은 안 쓴다). 상점은 **스킨**(겉모습)만 판다: 라켓·코트(코트 뒤 포함)·튕길 때 소리 세 갈래 중 지금은 라켓 스킨 8종까지 만들었다. 코트와 소리는 천천히 채운다. 진열은 일일 진열대로 하고 상품이 모자란 종류는 상시 판매로 채운다.
-**가격(코인, 1코인≈₩10):** 당구공 120 · 눈·소용돌이·미니 코트·월식·나침반 180 · 불꽃·황금 날개 240. 코트 360~600, 소리 120~180(예정). 코인 팩: ₩1,200→120 · ₩3,300→360 · ₩9,900→1,200(상품 ID·코인 수는 `coin-packs.js`, 아직 150/400/1000이므로 확정 후 바꾼다).
+**가격(코인, 1코인≈₩10):** 당구공 120 · 눈·소용돌이·미니 코트·월식·나침반 180 · 불꽃·황금 날개 240. 코트 360~600, 소리 120~180(예정). 코인 팩(2026-12-03 확정, 두 스토어 같은 값): ₩1,100/$0.99→120 · ₩3,300/$2.99→400 · ₩9,900/$6.99→1300 (상품 ID·코인 수는 `coin-packs.js`).
 **스킨 8종(`racket-skins.js`, 목록·가격은 `rackets.js`):** Billiard(내 점수가 공 번호, 0은 큐볼, 16~20은 새 디자인), Eyes(관객의 눈: 셔틀콕을 눈으로 좇고 가까우면 크게 뜨고 맞으면 질끈 감김), Swirl, Mini Court(득점하면 내 쪽/상대 쪽 코트가 밝아짐), Eclipse, Compass(빨간 바늘이 셔틀콕을 가리킴), Flame(셔틀콕 불과 같은 `hot-flame.js`, 라켓이 빠를수록 밝게), Golden Wings(반투명 날개, 충돌과 무관). 모든 스킨 위에 **진짜 충돌 원 테두리**를 항상 그린다. 내 라켓에만 보인다(상대 화면 전송은 나중).
 **시험용 빌드:** `--features=stages,online,daily,shop,shopdemo`로 빌드하면 서버 없이 상점이 동작한다(코인 600 지급, 구매·장착은 기기 안에서만). 스토어 빌드에는 `shopdemo`를 넣지 않는다.

@@ -41,7 +41,7 @@ test('if the server does not pay, the purchase is not finished, so it comes back
   };
   let answer = { ok: false, reason: 'unavailable' };
   const store = createCoinStore({ plugin, platform: 'ios', closet: closet(), account: account({ redeem: async () => answer }) });
-  assert.deepEqual(await store.buy('oddbirdle_coins_150'), { ok: false, reason: 'offline' });
+  assert.deepEqual(await store.buy('oddbirdle_coins_120'), { ok: false, reason: 'offline' });
   assert.equal(finished, 0);
   answer = { ok: true, earned: 150, coins: 150 };
   assert.equal(await store.recover(), 150);
@@ -50,29 +50,29 @@ test('if the server does not pay, the purchase is not finished, so it comes back
 
 test('Android sends the product and token, with an account id that is a hash', async () => {
   const seen = [];
-  const plugin = { purchase: async options => { seen.push(options); return { status: 'success', productId: 'oddbirdle_coins_150', purchaseToken: 'T'.repeat(30) }; }, finish: async () => {} };
+  const plugin = { purchase: async options => { seen.push(options); return { status: 'success', productId: 'oddbirdle_coins_120', purchaseToken: 'T'.repeat(30) }; }, finish: async () => {} };
   const proofs = [];
   const store = createCoinStore({ plugin, platform: 'android', closet: closet(), account: account({ redeem: async proof => { proofs.push(proof); return { ok: true, earned: 150 }; } }) });
-  await store.buy('oddbirdle_coins_150');
+  await store.buy('oddbirdle_coins_120');
   assert.equal(seen[0].accountId, await sha256Hex('u'.repeat(32)));
-  assert.deepEqual(proofs, [{ platform: 'android', productId: 'oddbirdle_coins_150', purchaseToken: 'T'.repeat(30) }]);
+  assert.deepEqual(proofs, [{ platform: 'android', productId: 'oddbirdle_coins_120', purchaseToken: 'T'.repeat(30) }]);
 });
 
 test('cancelled, pending, guest, unknown pack and no store all end without coins', async () => {
   const make = (status, signedIn = true, platform = 'ios') => createCoinStore({ plugin: { purchase: async () => ({ status }) }, platform, closet: closet(signedIn), account: account() });
-  assert.deepEqual(await make('cancelled').buy('oddbirdle_coins_150'), { ok: false, reason: 'cancelled' });
-  assert.deepEqual(await make('pending').buy('oddbirdle_coins_150'), { ok: false, reason: 'pending' });
-  assert.deepEqual(await make('success', false).buy('oddbirdle_coins_150'), { ok: false, reason: 'login' });
+  assert.deepEqual(await make('cancelled').buy('oddbirdle_coins_120'), { ok: false, reason: 'cancelled' });
+  assert.deepEqual(await make('pending').buy('oddbirdle_coins_120'), { ok: false, reason: 'pending' });
+  assert.deepEqual(await make('success', false).buy('oddbirdle_coins_120'), { ok: false, reason: 'login' });
   assert.deepEqual(await make('success').buy('free'), { ok: false, reason: 'unavailable' });
   const web = make('success', true, 'web');
   assert.equal(web.available, false);
-  assert.deepEqual(await web.buy('oddbirdle_coins_150'), { ok: false, reason: 'unavailable' });
+  assert.deepEqual(await web.buy('oddbirdle_coins_120'), { ok: false, reason: 'unavailable' });
   assert.equal(await web.recover(), 0);
 });
 
 test('prices come from the store, and a store that fails leaves none', async () => {
-  const good = createCoinStore({ plugin: { products: async () => ({ products: [{ id: 'oddbirdle_coins_150', price: '₩1,500' }] }) }, platform: 'ios', closet: closet(), account: account() });
-  assert.deepEqual(await good.prices(), { oddbirdle_coins_150: '₩1,500' });
+  const good = createCoinStore({ plugin: { products: async () => ({ products: [{ id: 'oddbirdle_coins_120', price: '₩1,500' }] }) }, platform: 'ios', closet: closet(), account: account() });
+  assert.deepEqual(await good.prices(), { oddbirdle_coins_120: '₩1,500' });
   const bad = createCoinStore({ plugin: { products: async () => { throw new Error('x'); } }, platform: 'ios', closet: closet(), account: account() });
   assert.deepEqual(await bad.prices(), {});
 });
