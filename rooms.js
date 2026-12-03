@@ -1,5 +1,6 @@
 import { createGame, step, threeTouchLimit } from './game.js';
 import { bombRallyRules } from './stages.js';
+import { racketById } from './rackets.js';
 
 // Quick match: at most this many players wait at once.
 const maxQueue = 200;
@@ -91,6 +92,10 @@ export function createRooms(randomIndex, { silenceMs = silentMs, checkMs = 5000,
     const time = simulationTick * step * 1000;
     send(room.left, { type: 'start', side: 'left', code: room.code, round: room.round, time, state });
     send(room.right, { type: 'start', side: 'right', code: room.code, round: room.round, time, state });
+    for (const [peer, opponent] of [[room.left, room.right], [room.right, room.left]]) {
+      const background = states.get(opponent)?.background;
+      if (background) send(peer, { type: 'look', background });
+    }
   }
 
   const isOpen = peer => peer.readyState === 1;
@@ -246,6 +251,16 @@ export function createRooms(randomIndex, { silenceMs = silentMs, checkMs = 5000,
       // Lets a client measure its round trip (shown by ?debug=net).
       if (message.type === 'ping') {
         if (Number.isFinite(message.t)) send(peer, { type: 'pong', t: message.t });
+        return;
+      }
+
+      if (message.type === 'look') {
+        const id = message.background;
+        if (!known || (id !== null && racketById(id)?.kind !== 'background')) return;
+        const background = id === 'stadium' ? null : id;
+        if ((known.background ?? null) === background) return;
+        known.background = background;
+        if (room?.game) send(peer === room.left ? room.right : room.left, { type: 'look', background });
         return;
       }
 

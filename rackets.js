@@ -8,8 +8,7 @@ export const plainRadius = 22;
 function skin(id, name, price, note, colours) {
   return colours ? { kind: 'racket', id, name, price, note, colours } : { kind: 'racket', id, name, price, note };
 }
-// A background: how the stands and the air behind the court look. Drawn in backgrounds.js. Like a skin it is only for the owner's
-// own screen and never changes play.
+// A background is cosmetic. The app shows each player's background on their half of an online match.
 const backdrop = (id, name, price, note) => ({ kind: 'background', id, name, price, note });
 
 const palette6 = ['#a9d678'];
@@ -25,8 +24,10 @@ export const catalog = [
   skin('flame', 'Flame', 240, 'Burns all around, brighter the faster you swing.'),
   skin('wings', 'Golden Wings', 240, 'Wings flap outside a golden racket.'),
   backdrop('stadium', 'Stadium', 0, 'The usual stands.'),
-  backdrop('weather', 'Weather', 480, 'Sun when you lead, grey when level, rain and raincoats when behind.'),
-  backdrop('vault', 'Vault', 600, 'A bank vault of gold; your fans wear shades and bling, cash rains on every point.')
+  backdrop('night-platform', 'Midnight Platform', 360, 'A late train rolls through the station when you score.'),
+  backdrop('weather', 'Rain Pavilion', 480, 'Parasol in the lead, cloudy at a tie, and terracotta umbrellas in the rain.'),
+  backdrop('vault', 'Diamond Auction', 600, 'An antique gold auction hall with a diamond display, bidders and stacks of gold.'),
+  backdrop('christmas-eve', 'Christmas Eve', 480, 'Snow on the rails, Santa and Rudolph in the stands, and presents when you win.')
 ];
 
 // Any #rrggbb the player picks, for a skin that has colours at all; otherwise (or when the saved value is damaged) its own first colour.
@@ -65,7 +66,7 @@ export const plainRacket = catalog[0];
 export const plainBackground = backdropById('stadium');
 export const kindOf = id => racketById(id)?.kind;
 
-// Skins in the shop today: three of the ones for sale, chosen by the date, so everyone sees the same shelf and it works offline.
+// The daily selection is the same for everyone, online or offline.
 export function shelfFor(date, count = 3, kind = 'racket') {
   const sale = catalog.filter(item => item.price > 0 && item.kind === kind);
   let seed = 0;
@@ -76,5 +77,5 @@ export function shelfFor(date, count = 3, kind = 'racket') {
     const j = seed % (i + 1);
     [order[i], order[j]] = [order[j], order[i]];
   }
-  return order.slice(0, Math.min(count, order.length));
+  return order.slice(0, kind === 'background' ? Math.min(2, count) : count);
 }

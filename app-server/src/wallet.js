@@ -22,13 +22,14 @@ async function ensure(db, userId, now) {
 export async function walletOf(db, user, now = Date.now()) {
   if (!user.is_account) return { ok: false, reason: 'login-required', status: 403 };
   await ensure(db, user.id, now);
-  const [wallet, owned] = await Promise.all([
+  const [wallet, owned, claimed] = await Promise.all([
     db.prepare('SELECT coins, equipped, background FROM wallets WHERE user_id = ?1').bind(user.id).first(),
-    db.prepare('SELECT racket_id FROM owned_rackets WHERE user_id = ?1 ORDER BY acquired_at, racket_id').bind(user.id).all()
+    db.prepare('SELECT racket_id FROM owned_rackets WHERE user_id = ?1 ORDER BY acquired_at, racket_id').bind(user.id).all(),
+    db.prepare("SELECT key FROM ledger WHERE user_id = ?1 AND reason = 'stage'").bind(user.id).all()
   ]);
   const date = utcDate(now);
   return {
-    ok: true, coins: wallet.coins, equipped: wallet.equipped, background: wallet.background, owned: owned.results.map(row => row.racket_id),
+    ok: true, claimedStages: claimed.results.map(row => Number(row.key.slice('stage:'.length))).sort((a, b) => a - b), coins: wallet.coins, equipped: wallet.equipped, background: wallet.background, owned: owned.results.map(row => row.racket_id),
     shelf: shelfFor(date).map(item => ({ id: item.id, price: item.price })),
     backgroundShelf: shelfFor(date, 3, 'background').map(item => ({ id: item.id, price: item.price })), date
   };
@@ -64,7 +65,7 @@ export async function claimStage(db, user, stage, now = Date.now()) {
   return { ok: true, earned: fresh ? amount : 0, ...await walletOf(db, user, now) };
 }
 
-// One racket from today's shelf, for coins. Taking the coins and giving the racket is one transaction.
+// One item from the shop, for coins. Taking the coins and giving the item is one transaction.
 export async function buyRacket(db, user, id, now = Date.now()) {
   if (!user.is_account) return { ok: false, reason: 'login-required', status: 403 };
   const racket = typeof id === 'string' ? racketById(id) : undefined;

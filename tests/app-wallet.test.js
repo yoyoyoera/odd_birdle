@@ -100,6 +100,39 @@ test('many buys at once take the coins and give the racket only once', async () 
   assert.equal((await ctx.call('GET', '/wallet', { auth: me })).body.coins, price * 2);
 });
 
+test('the background shop rotates two choices each day and keeps owned backgrounds equippable off the shelf', async () => {
+  const ctx = await setup();
+  const me = await ctx.player();
+  const seen = new Set();
+  const shelves = [];
+  for (let day = 0; day < 14; day++) {
+    const expected = shelfFor(utcDate(ctx.clock.now), 3, 'background').map(({ id, price }) => ({ id, price }));
+    const { backgroundShelf, shelf } = (await ctx.call('GET', '/wallet', { auth: me })).body;
+    assert.equal(new Set(backgroundShelf.map(item => item.id)).size, 2);
+    assert.equal(shelf.length, 3);
+    assert.deepEqual(backgroundShelf, expected);
+    backgroundShelf.forEach(item => seen.add(item.id));
+    shelves.push({ time: ctx.clock.now, ids: backgroundShelf.map(item => item.id) });
+    ctx.clock.now += 86400000;
+  }
+  assert.deepEqual([...seen].sort(), ['christmas-eve', 'night-platform', 'vault', 'weather']);
+
+  const id = 'christmas-eve';
+  ctx.db.raw.prepare('UPDATE wallets SET coins = 500 WHERE user_id = ?').run(me.userId);
+  const offShelf = shelves.find(day => !day.ids.includes(id));
+  ctx.clock.now = offShelf.time;
+  assert.equal((await ctx.call('POST', '/shop/buy', { auth: me, body: { id } })).body.reason, 'not-on-shelf');
+  ctx.clock.now = shelves.find(day => day.ids.includes(id)).time;
+  const bought = await ctx.call('POST', '/shop/buy', { auth: me, body: { id } });
+  assert.equal(bought.status, 200);
+  assert.equal(bought.body.coins, 20);
+  assert.ok(bought.body.owned.includes(id));
+  ctx.clock.now = offShelf.time;
+  const equipped = await ctx.call('PUT', '/wallet/equip', { auth: me, body: { id } });
+  assert.equal(equipped.body.background, id);
+  assert.equal(equipped.body.equipped, 'classic');
+});
+
 test('only an owned racket can be held', async () => {
   const ctx = await setup();
   const me = await ctx.player();
@@ -162,4 +195,15 @@ test('a background is bought from its own shelf, kept in its own slot, and never
   assert.equal(held.body.background, shelved.id);
   assert.equal(held.body.equipped, 'classic', 'the racket on is untouched');
   assert.equal((await ctx.call('PUT', '/wallet/equip', { auth: me, body: { id: 'stadium' } })).body.background, 'stadium');
+});
+
+test('the wallet lists the stages that were actually paid, once each', async () => {
+  const ctx = await setup();
+  const me = await ctx.player();
+  assert.deepEqual((await ctx.call('GET', '/wallet', { auth: me })).body.claimedStages, []);
+  const first = (await ctx.call('POST', '/rewards/stage', { auth: me, body: { stage: 3 } })).body;
+  assert.deepEqual(first.claimedStages, [3]);
+  const again = (await ctx.call('POST', '/rewards/stage', { auth: me, body: { stage: 3 } })).body;
+  assert.equal(again.earned, 0);
+  assert.deepEqual(again.claimedStages, [3]);
 });

@@ -68,12 +68,18 @@ const tonesFor = palette => {
   };
 };
 const toneCache = new WeakMap();
+function tonesOf(palette) {
+  let tones = toneCache.get(palette);
+  if (!tones) toneCache.set(palette, tones = tonesFor(palette));
+  return tones;
+}
 // How far down a body is drawn (before scale): the tallest rise (standing + wave + jump) still meets the step.
 const bodyBottom = 92;
 
 function drawPerson(ctx, p, tones, look) {
   const { x, y, s } = p;
-  const { raise, boo, droop, clock, lean, gaze, duck, clap = 0, hold = 0, skipArm = 0 } = look;
+  const { raise, boo, droop, clock, lean, gaze, duck, clap = 0, hold = 0, skipArm = 0, bareHead } = look;
+  const style = bareHead ? 1 : p.style;
   const headY = y - 15 * s, r = 11 * s, w = 18 * s;
   const torso = look.dress ?? tones.torso[p.row][p.shade], face = tones.face[p.face], hair = tones.hair[p.hair];
   // The head and what sits on it turn together, around the neck.
@@ -109,7 +115,7 @@ function drawPerson(ctx, p, tones, look) {
       ctx.fill();
     }
   }
-  if (p.style < 0.35) {
+  if (style < 0.35) {
     tilted(() => {
       ctx.fillStyle = hair;
       ctx.fillRect(x - r - 0.5 * s, headY - 2 * s, 2 * r + 1 * s, 26 * s);
@@ -129,7 +135,7 @@ function drawPerson(ctx, p, tones, look) {
   tilted(() => {
     ctx.fillStyle = face;
     ctx.fillRect(x - 4 * s, y - 6 * s, 8 * s, 9 * s);
-    if (p.style >= 0.35 && p.style < 0.5) {
+    if (style >= 0.35 && style < 0.5) {
       ctx.fillStyle = hair;
       ctx.beginPath();
       ctx.arc(x, headY - r - s, 5 * s, 0, Math.PI * 2);
@@ -139,7 +145,7 @@ function drawPerson(ctx, p, tones, look) {
     ctx.beginPath();
     ctx.arc(x, headY, r, 0, Math.PI * 2);
     ctx.fill();
-    if (p.style < 0.85) {
+    if (style < 0.85) {
       ctx.fillStyle = hair;
       ctx.beginPath();
       ctx.moveTo(x - r - 0.5 * s, headY - s);
@@ -148,7 +154,7 @@ function drawPerson(ctx, p, tones, look) {
       ctx.quadraticCurveTo(x, headY - r * 0.55, x - r - 0.5 * s, headY - s);
       ctx.fill();
     }
-    if (p.hat) {
+    if (p.hat && !bareHead) {
       ctx.fillStyle = tones.hat;
       ctx.beginPath();
       ctx.ellipse(x, headY - 5 * s, r + 0.5 * s, r * 0.85, 0, Math.PI, 0);
@@ -300,17 +306,24 @@ function spectatorsForBoo(stands, boo) {
   return selected;
 }
 
-export function drawStands(ctx, stands, { gaze, gazes, palette, cheer: cheerNow, boo, now = 0, jolt = 0, mood = noMood, bombDuck, scenery, adorn, covers, skip, rowExtra, armUp, trim, dress }) {
-  let tones = toneCache.get(palette);
-  if (!tones) toneCache.set(palette, tones = tonesFor(palette));
+export function drawStands(ctx, stands, { gaze, gazes, palette, peoplePalette = palette, cheer: cheerNow, boo, now = 0, jolt = 0, mood = noMood, bombDuck, scenery, adorn, covers, skip, replacePerson, rowExtra, armUp, trim, dress, bareHead, structure, span }) {
+  const tones = tonesOf(palette);
+  const peopleTones = tonesOf(peoplePalette);
+  const [from, to] = span ?? [0, 900];
+  if (span) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(from, 0, to - from, standsBottom);
+    ctx.clip();
+  }
   const { effect, effectAge, wind, standing, surprise, clock, tension = 0, wave } = mood;
   const reacting = boo && spectatorsForBoo(stands, boo);
   const blend = Math.min(1, effectAge / 250);
   ctx.fillStyle = tones.wall;
   ctx.fillRect(0, 0, 900, standsBottom);
-  ctx.fillStyle = tones.pillar;
+  ctx.fillStyle = structure?.pillar ?? tones.pillar;
   scenery?.(ctx);   // a background's own scenery, behind the people
-  ctx.fillStyle = tones.pillar;
+  ctx.fillStyle = structure?.pillar ?? tones.pillar;
   for (let k = 0; k < 7; k++) ctx.fillRect(40 + k * 130, 0, 6, 150);
   rows.forEach(([y, s], row) => {
     // People are drawn only down to the top of their step, so sinking or jolting never pushes a body out below it.
@@ -319,7 +332,9 @@ export function drawStands(ctx, stands, { gaze, gazes, palette, cheer: cheerNow,
     ctx.rect(0, 0, 900, y + 26 * s);
     ctx.clip();
     for (const p of stands.people) {
-      if (p.row !== row || skip?.(p)) continue;
+      if (p.row !== row || p.x < from || p.x >= to || skip?.(p)) continue;
+      let look = gazes?.length > 1 ? gazes[gazeTarget(p, now, gazes.length)] : gaze;
+      if (replacePerson?.(ctx, p, look ?? gazes?.[0])) continue;
       // A fan whose coat just went on or off (the point that changed the weather) takes no part in that point's reaction.
       const coat = covers?.(p) ?? 0;
       const cheer = coat === 2 ? undefined : cheerNow;
@@ -358,7 +373,6 @@ export function drawStands(ctx, stands, { gaze, gazes, palette, cheer: cheerNow,
         tilt = wind * (0.11 * blend + Math.sin(clock / 80 + p.x) * 0.025);
         dx += wind * 3 * s * blend;
       }
-      let look = gazes?.length > 1 ? gazes[gazeTarget(p, now, gazes.length)] : gaze;
       let lean = (p.x < 450 ? -0.18 : 0.18) * duck;
       if (effect === 'balloon') look = { x: p.x, y: -400 };
       if (effect === 'invisible' && gaze) lean = Math.max(-0.32, Math.min(0.32, (gaze.x - p.x) / 500 * 0.5));
@@ -371,12 +385,13 @@ export function drawStands(ctx, stands, { gaze, gazes, palette, cheer: cheerNow,
       const armsIn = coat > 0;
       const skipArm = armUp?.(p) ?? 0;
       const clothes = dress?.(p);   // a background may put the person in clothes of its own colour   // a raised arm drawn by a background replaces this one
-      drawPerson(ctx, p, tones, armsIn ? {
-        raise: 0, boo: 0, droop, clock, lean, gaze: look, duck: 0, clap: 0, hold: 0, dress: clothes
+      const head = bareHead?.(p);
+      drawPerson(ctx, p, peopleTones, armsIn ? {
+        raise: 0, boo: 0, droop, clock, lean, gaze: look, duck: 0, clap: 0, hold: 0, dress: clothes, bareHead: head
       } : {
-        raise, boo: protest, droop, clock, lean, gaze: look, duck, clap, hold, skipArm, dress: clothes
+        raise, boo: protest, droop, clock, lean, gaze: look, duck, clap, hold, skipArm, dress: clothes, bareHead: head
       });
-      adorn?.(ctx, p, look, { torso: clothes ?? tones.torso[p.row][p.shade], face: tones.face[p.face] });
+      adorn?.(ctx, p, look, { torso: clothes ?? peopleTones.torso[p.row][p.shade], face: peopleTones.face[p.face], lean });
       ctx.restore();
     }
     ctx.restore();
@@ -388,10 +403,10 @@ export function drawStands(ctx, stands, { gaze, gazes, palette, cheer: cheerNow,
     ctx.fillRect(30, top, 840, 3);
     trim?.(ctx, 'step', top, row < 3 ? 30 : 24);   // a background may dress the steps
   });
-  ctx.fillStyle = tones.rail;
+  ctx.fillStyle = structure?.rail ?? tones.rail;
   ctx.fillRect(24, 0, 8, standsBottom);
   ctx.fillRect(868, 0, 8, standsBottom);
-  ctx.fillStyle = tones.board;
+  ctx.fillStyle = structure?.board ?? tones.board;
   ctx.fillRect(0, 152, 900, 26);
   trim?.(ctx, 'frame');   // ... and the rails and the board
   if (effect === 'freeze') {
@@ -400,4 +415,5 @@ export function drawStands(ctx, stands, { gaze, gazes, palette, cheer: cheerNow,
     ctx.fillRect(0, 0, 900, standsBottom);
     ctx.globalAlpha = 1;
   }
+  if (span) ctx.restore();
 }

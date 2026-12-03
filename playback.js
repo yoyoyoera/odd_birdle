@@ -348,3 +348,30 @@ export function createPlayback(tuning = {}) {
     }
   };
 }
+
+// Drawing only. A shuttle that flies out past a side wall is put back inside the court by the game the moment OUT is called
+// (the rule, shared with the web, stays as it is); on screen it should carry on the way it was going instead of jumping back.
+// Give every drawn frame to the returned function and draw what it returns.
+export function createExitGlide({ width, floor, gravity = 900 }) {
+  let last, exit;
+  return (shuttle, live, now) => {
+    if (!shuttle) { last = exit = undefined; return shuttle; }
+    if (live) {
+      const dt = last ? (now - last.now) / 1000 : 0;
+      const moved = dt > 0 && dt < 0.2;
+      last = { x: shuttle.x, y: shuttle.y, now, vx: moved ? (shuttle.x - last.x) / dt : 0, vy: moved ? (shuttle.y - last.y) / dt : 0 };
+      exit = undefined;
+      return shuttle;
+    }
+    if (!exit && last) {
+      const leaving = (last.vx < 0 && last.x < 70) || (last.vx > 0 && last.x > width - 70);
+      if (leaving && last.y < floor - 40) exit = { ...last, held: { x: shuttle.x, y: shuttle.y } };
+      last = undefined;
+    }
+    // The game has moved the shuttle on (the next serve): stop at once.
+    if (exit && Math.hypot(shuttle.x - exit.held.x, shuttle.y - exit.held.y) > 60) exit = undefined;
+    if (!exit) return shuttle;
+    const t = Math.max(0, (now - exit.now) / 1000);
+    return { ...shuttle, x: exit.x + exit.vx * t, y: exit.y + exit.vy * t + gravity * t * t / 2 };
+  };
+}

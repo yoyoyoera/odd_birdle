@@ -55,6 +55,27 @@ test('only an owned racket can be held; the choice goes to the server', async ()
   assert.deepEqual(sent, ['eyes']);
 });
 
+test('the app is notified when the equipped background changes locally or through the wallet', async () => {
+  const storage = memory();
+  const changes = [];
+  const response = background => wallet({ owned: ['classic', 'eyes', 'vault', 'weather'], background });
+  const closet = createCloset(storage, {
+    account: account({ wallet: async () => response('vault'), equip: async () => ({ ok: false }) }),
+    onBackgroundChange: background => changes.push(background)
+  });
+  await closet.sync(member);
+  assert.deepEqual(changes, ['vault']);
+  assert.equal(createCloset(storage).background, 'vault', 'a relaunch can read the equipped background before syncing');
+
+  closet.equip('eyes');
+  closet.equip('vault');
+  closet.equip('weather');
+  closet.accept(response('weather'));
+  closet.accept(response('vault'));
+  await closet.sync({ account: false });
+  assert.deepEqual(changes, ['vault', 'weather', 'vault', 'stadium']);
+});
+
 test('buying asks the server and shows what it answers', async () => {
   let answer = { ok: true, ...wallet({ coins: 10, owned: ['classic', 'eyes', 'flame'] }) };
   const closet = createCloset(memory(), { account: account({ buy: async () => answer }) });
@@ -101,4 +122,19 @@ test('a colour pick is kept per skin, any #rrggbb for skins that have colours, a
   await closet.sync(member);
   assert.equal(closet.colour('classic'), '#7fb4d8');
   assert.equal(createCloset(storage, { account: account() }).colour('classic'), '#7fb4d8', 'kept on the device');
+});
+
+test('signing in pays the cleared stages that were never paid, and only those', async () => {
+  const paid = [2];
+  const asked = [];
+  const closet = createCloset(memory(), { account: account({
+    wallet: async () => wallet({ claimedStages: [...paid] }),
+    claimStage: async stage => { asked.push(stage); paid.push(stage); return { ...wallet({ coins: 20 * paid.length, claimedStages: [...paid] }), earned: 20 }; }
+  }) });
+  assert.equal(await closet.claimMissing([1]), 0, 'not before signing in');
+  await closet.sync({ account: true });
+  const [earned] = await Promise.all([closet.claimMissing([1, 2, 3]), closet.claimMissing([1, 2, 3])]);
+  assert.equal(earned, 40);
+  assert.deepEqual(asked, [1, 3]);
+  assert.equal(await closet.claimMissing([1, 2, 3]), 0);
 });

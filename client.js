@@ -3,9 +3,13 @@ import {
   step, width, contactMotion, isSwing, projectStrike, forceAt, effectIds, shapeCount, shuttleSizeOptions, racketTouches,
   posesBetween, sweptTouch, supportedShuttleY, swingMotion, trialEffectIds, trialEffectLabels, trampolineLift,
   trampolineDent, threeTouchLimit, touchLimitReason, touchLimitFault, hittableBy } from './game.js';
-import { makeStands, drawStands, createBombCrowdMotion, standsBottom, standsWall, mix } from './stands.js';
+import { makeStands, drawStands, createBombCrowdMotion, standsBottom, standsWall, mix, cheerAmount } from './stands.js';
 import { createCrowd } from './crowd.js';
-import { drawBackdrop, backdropIds, backdropCovers, backdropHasFrontRow, backdropArm, backdropDress } from './backgrounds.js';
+import { drawBackdrop, backdropIds, backdropHasFrontRow, backdropArm, backdropDress, gamePaletteForBackdrop } from './backgrounds.js';
+import { auctionBidders, auctionSeatHidden, auctionStandsPalette, auctionStandsStructure } from './auction-backdrop.js';
+import { pavilionStyle, pavilionUmbrellas } from './pavilion-backdrop.js';
+import { drawPlatformTicket, platformDetectives, platformPalette, platformStandsPalette, platformTrainAge } from './platform-backdrop.js';
+import { christmasCrowdPalette, christmasId, christmasSeats, christmasStandsPalette, drawChristmasGifts, launchChristmasGifts } from './christmas-backdrop.js';
 import { drawCard, cardWidth, cardHeight } from './card.js';
 import { bombRallyRules, bonusUnlocked, hotPotatoRules, visibleStages } from './stages.js';
 import { drawHotShuttle } from './hot-flame.js';
@@ -19,7 +23,7 @@ import { createLinkQuality } from './link-quality.js';
 import { createFrameMeter } from './frame-meter.js';
 import { fullscreenElement, fullscreenSupported, toggleFullscreen } from './fullscreen.js';
 import { launchConfetti, confettiAt } from './confetti.js';
-import { createPlayback, followStrikeClock, legacyTuning } from './playback.js';
+import { createPlayback, followStrikeClock, legacyTuning, createExitGlide } from './playback.js';
 import { createRacketSender } from './net-send.js';
 import { createNetMeter } from './net-quality.js';
 import { inviteUrl, normalizeRoomCode, roomFromLink, roomLink, roomFromInvite } from './room-link.js';
@@ -151,6 +155,8 @@ const copyLink = document.querySelector('#copy-link');
 const copyLinkLabel = copyLink.querySelector('span');
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
+const beigePalette = { page: '#2b2722', court: '#efe6d6', ink: '#554839', pageHover: '#40372d', courtHover: '#e4d7c3',
+  floor: '#d4c3aa', line: '#9b8262', net: '#76634e' };
 const palettes = [
   { page: '#182223', court: '#e8ebd6', ink: '#274d3b', pageHover: '#293737', courtHover: '#d7dec6',
     floor: '#c0cbb4', line: '#6d8e72', net: '#476755' },
@@ -158,16 +164,21 @@ const palettes = [
     floor: '#b9c9d1', line: '#718c9e', net: '#506b7d' },
   { page: '#2c2630', court: '#ece4ec', ink: '#5a3f5b', pageHover: '#403543', courtHover: '#e0d3e0',
     floor: '#cfbecd', line: '#967a94', net: '#765874' },
-  { page: '#2b2722', court: '#efe6d6', ink: '#554839', pageHover: '#40372d', courtHover: '#e4d7c3',
-    floor: '#d4c3aa', line: '#9b8262', net: '#76634e' }
+  beigePalette
 ];
-const palette = palettes[Math.floor(Math.random() * palettes.length)];
-for (const [property, value] of Object.entries({
-  page: palette.page, court: palette.court, ink: palette.ink,
-  'page-hover': palette.pageHover, 'court-hover': palette.courtHover
-})) {
-  document.documentElement.style.setProperty('--' + property, value);
+const sessionPalette = palettes[Math.floor(Math.random() * palettes.length)];
+let palette = sessionPalette;
+// The local theme drives shared UI. A plain half online uses the stadium colours.
+const courtBasePalette = () => mode === 'online' ? sessionPalette : palette;
+function paintPalette() {
+  for (const [property, value] of Object.entries({
+    page: palette.page, court: palette.court, ink: palette.ink,
+    'page-hover': palette.pageHover, 'court-hover': palette.courtHover
+  })) {
+    document.documentElement.style.setProperty('--' + property, value);
+  }
 }
+paintPalette();
 
 // ?test=effects opens a CPU match with buttons for trying each random effect (&fast=1: they come sooner).
 // Portals with strict reviews get no test or debug pages, whatever the address says.
@@ -324,8 +335,8 @@ function sizeFront(bounds, ratio) {
   frontCtx.setTransform(court.width / width, 0, 0, court.height / height, 0, 0);
 }
 // the court's mirror and shake, for whichever canvas is being drawn on
-function viewTransform(c, view, scenery) {
-  if (!scenery && mirrored()) {
+function viewTransform(c, view, flipCourt) {
+  if (flipCourt) {
     c.translate(width, 0);
     c.scale(-1, 1);
   }
@@ -365,9 +376,8 @@ function sizeBleed() {
   bleedCtx.setTransform(ratio, 0, 0, ratio, 0, 0);
 }
 // A background's light and weather lie over the court and the strips beside it, but UNDER the menu and the buttons (this canvas sits
-// below them), so nothing on screen is hidden or tinted by it. On the main screen and in CPU games one sky covers everything; online
-// each player's own half has its own, melting into the other's through the middle.
-let backdropCanvas, backdropCtx, fadeCanvas, fadeCtx, backdropDirty = false;
+// below them). In the menu and CPU games one skin covers the court; online each half keeps its own backdrop.
+let backdropCanvas, backdropCtx, backdropDirty = false;
 function sizeBackdropLayer() {
   if (!backdropCanvas) {
     backdropCanvas = document.createElement('canvas');
@@ -375,16 +385,11 @@ function sizeBackdropLayer() {
     backdropCanvas.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;aspect-ratio:auto;background:transparent;pointer-events:none;z-index:1';
     document.body.append(backdropCanvas);
     backdropCtx = backdropCanvas.getContext('2d');
-    fadeCanvas = document.createElement('canvas');
-    fadeCtx = fadeCanvas.getContext('2d');
   }
   const ratio = Math.min(devicePixelRatio || 1, 2);
-  for (const canvas of [backdropCanvas, fadeCanvas]) {
-    canvas.width = Math.round(innerWidth * ratio);
-    canvas.height = Math.round(innerHeight * ratio);
-  }
+  backdropCanvas.width = Math.round(innerWidth * ratio);
+  backdropCanvas.height = Math.round(innerHeight * ratio);
   backdropCtx.setTransform(ratio, 0, 0, ratio, 0, 0);
-  fadeCtx.setTransform(ratio, 0, 0, ratio, 0, 0);
 }
 // Copies the part of the background layer that lies over the court into the court canvas (under the rackets) and clears it here.
 function intoCourt() {
@@ -396,16 +401,18 @@ function intoCourt() {
   ctx.restore();
   backdropCtx.clearRect(b.left, b.top, b.width, b.height);
 }
-let propsGold = false;
+let hideAppProps = false;
 function drawBackdropLayer() {
+  if (!courtBounds) return;
   const sides = overlayFx.backdrops;
-  // the vault piles its own treasure on the floor strip, so the umpire chair, bottle and bag step aside
-  const hide = sides?.[localSide]?.id === 'vault';
-  if (hide !== propsGold) {
-    propsGold = hide;
+  // The skins draw their own props; the plain stadium's chair sits on the screen's left.
+  const screenLeft = mirrored() ? 'right' : 'left';
+  const hide = Boolean((sides?.split ? sides[screenLeft] : sides?.left) && (sides.split || !mirrored()));
+  if (hide !== hideAppProps) {
+    hideAppProps = hide;
     paintAppProps(courtBounds, courtBounds.height / height);
   }
-  if (!courtBounds || (!sides && !backdropDirty)) return;
+  if (!sides && !backdropDirty) return;
   if (!backdropCanvas || backdropCanvas.width !== Math.round(innerWidth * Math.min(devicePixelRatio || 1, 2))) sizeBackdropLayer();
   backdropCtx.clearRect(0, 0, innerWidth, innerHeight);
   backdropDirty = !!sides;
@@ -414,7 +421,8 @@ function drawBackdropLayer() {
   const sx = b.width / width, sy = b.height / height;
   const mid = b.left + center * sx;
   // `edge` is the screen edge that is the player's own back edge (where a background may pile things up)
-  const paint = (target, facts, from, to, edge) => {
+  const paint = (facts, from, to, edge) => {
+    const target = backdropCtx;
     target.save();
     target.beginPath();
     target.rect(from, 0, to - from, innerHeight);
@@ -425,32 +433,53 @@ function drawBackdropLayer() {
     target.restore();
   };
   if (!sides.split) {
-    paint(backdropCtx, sides.left ?? sides.right, 0, innerWidth, mirrored() ? 'right' : 'left');
+    paint(sides.left, 0, innerWidth, mirrored() ? 'right' : 'left');
     return;
   }
-  const reach = 90 * sx;   // how far each half's sky melts across the middle
   for (const side of ['left', 'right']) {
     const facts = sides[side];
     if (!facts) continue;
     const onLeft = (side === 'left') !== mirrored();
-    fadeCtx.clearRect(0, 0, innerWidth, innerHeight);
-    paint(fadeCtx, facts, 0, innerWidth, onLeft ? 'left' : 'right');
-    const mask = fadeCtx.createLinearGradient(mid - reach, 0, mid + reach, 0);
-    mask.addColorStop(0, onLeft ? '#000' : '#0000');
-    mask.addColorStop(1, onLeft ? '#0000' : '#000');
-    fadeCtx.globalCompositeOperation = 'destination-in';
-    fadeCtx.fillStyle = mask;
-    fadeCtx.fillRect(0, 0, innerWidth, innerHeight);
-    fadeCtx.globalCompositeOperation = 'source-over';
-    backdropCtx.drawImage(fadeCanvas, 0, 0, innerWidth, innerHeight);
+    paint(facts, onLeft ? 0 : mid, onLeft ? mid : innerWidth, onLeft ? 'left' : 'right');
   }
 }
 // What the app lays over the whole screen, the strips beside the court included: the bomb's red wash on its half, the soft red
 // where the player's racket cannot go, the racket's own part past the edge, and last the shock veil.
 let overlayFx = {};
+// The app: shuttles outside the 900-wide court are drawn on over the strips beside it, not cut off at its edge.
+let beyondCourt = [];
+let exitGlides = [];
+function appShuttles(view) {
+  const now = performance.now(), live = view.phase === 'live';
+  const glide = (shuttle, i) => (exitGlides[i] ??= createExitGlide({ width, floor }))(shuttle, live, now);
+  return view.shuttles
+    ? { ...view, shuttles: view.shuttles.map((shuttle, i) => glide(shuttle, i + 1)) }
+    : { ...view, shuttle: glide(view.shuttle, 0) };
+}
+const outsideCourt = shuttle => shuttle && (shuttle.x < 40 || shuttle.x > width - 40 || shuttle.y < 40);
+function drawBeyondCourt(b) {
+  const sx = b.width / width, sy = b.height / height;
+  const kept = ctx;
+  bleedCtx.save();
+  bleedCtx.beginPath();
+  bleedCtx.rect(0, 0, innerWidth, innerHeight);
+  bleedCtx.rect(b.left, b.top, b.width, b.height);
+  bleedCtx.clip('evenodd');
+  bleedCtx.translate(b.left, b.top);
+  bleedCtx.scale(sx, sy);
+  ctx = bleedCtx;
+  for (const { draw: paint, flip } of beyondCourt) {
+    ctx.save();
+    if (flip) { ctx.translate(width, 0); ctx.scale(-1, 1); }
+    paint();
+    ctx.restore();
+  }
+  ctx = kept;
+  bleedCtx.restore();
+}
 function drawOverlay() {
   if (!bleedCtx || !courtBounds) return;
-  if (!bleed.length && !overlayFx.bomb && !overlayFx.veil && !bleedDirty) return;
+  if (!bleed.length && !beyondCourt.length && !overlayFx.bomb && !overlayFx.veil && !bleedDirty) return;
   bleedCtx.clearRect(0, 0, innerWidth, innerHeight);
   bleedDirty = false;
   const b = courtBounds;
@@ -467,6 +496,7 @@ function drawOverlay() {
     bleedCtx.restore();
     bleedDirty = true;
   }
+  if (beyondCourt.length) { drawBeyondCourt(b); bleedDirty = true; }
   for (const racket of bleed) {
     const fromLeft = racket.x < width / 2;
     const distance = fromLeft ? racket.x : width - racket.x;
@@ -526,13 +556,13 @@ function paintAppProps(bounds, scale) {
   }
   const strip = bounds.left;
   const floorTop = bounds.top + floor * scale;
-  const frame = palette.court, ink = palette.ink;
+  const { court: frame, ink } = courtBasePalette();
   const wood = mix(frame, ink, 0.42), soft = mix(frame, ink, 0.28), bag = mix(frame, ink, 0.62);
   // Sized to fit the strip with a margin (never cut by the screen edge or the court), the chair behind and the bag in front.
   const fit = Math.min(scale * 0.8, (strip - 14) / 74);
   const chairX = 8 + 27 * fit, chairBase = Math.round(floorTop + 24 * scale);
   const bagX = Math.min(strip - 8 - 28 * fit, chairX + 27 * fit + 4 + 26 * fit), bagBase = Math.round(floorTop + 44 * scale);
-  const markup = strip < 46 || propsGold ? '' : `
+  const markup = strip < 46 || hideAppProps ? '' : `
     <g transform="translate(${chairX} ${chairBase}) scale(${fit})" fill="${wood}">
       <rect x="-23" y="-110" width="5" height="110"/><rect x="18" y="-110" width="5" height="110"/>
       <rect x="-27" y="-118" width="54" height="8"/><rect x="-23" y="-152" width="5" height="34"/><rect x="-23" y="-152" width="30" height="5"/>
@@ -552,15 +582,24 @@ function paintAppBackground(bounds) {
   const scale = bounds.height / height;
   const wallEnd = Math.round(bounds.top + standsBottom * scale);
   const floorTop = Math.round(bounds.top + floor * scale);
-  const bands = `linear-gradient(to bottom, ${standsWall(palette)} 0 ${wallEnd}px, ${palette.court} ${wallEnd}px ${floorTop}px, ${palette.floor} ${floorTop}px)`;
+  const base = courtBasePalette();
+  const bands = `linear-gradient(to bottom, ${standsWall(base)} 0 ${wallEnd}px, ${base.court} ${wallEnd}px ${floorTop}px, ${base.floor} ${floorTop}px)`;
   // The strips beside the court are out of play: a few things stand on the floor out there (an umpire chair, a racket bag),
   // so it reads as the side of the hall. (A racket that goes to the edge shows what it cannot reach in red: see drawRacketBleed.)
   paintAppProps(bounds, scale);
+  document.documentElement.style.setProperty('--app-court-ink', palette.ink);
   const painted = bands;
   if (painted === shownBands) return;
   shownBands = painted;
   document.documentElement.style.background = painted;
-  document.documentElement.style.setProperty('--app-court-ink', palette.ink);
+}
+
+function applyAppBackgroundPalette(background) {
+  const nextPalette = gamePaletteForBackdrop(background) ?? sessionPalette;
+  if (palette === nextPalette) return;
+  palette = nextPalette;
+  paintPalette();
+  if (courtBounds) paintAppBackground(courtBounds);
 }
 
 function setText(element, text) {
@@ -599,8 +638,10 @@ function syncAppMenu(next, message, roomAction) {
 }
 
 function setMode(next, message = '', roomAction = next === 'join' ? 'join' : 'create') {
+  const previousBase = courtBasePalette();
   if (next !== mode) soundCues.reset();
   mode = next;
+  if (portal === 'app' && courtBounds && previousBase !== courtBasePalette()) paintAppBackground(courtBounds);
   menu.hidden = next !== 'menu' || appGrid;
   stagePanel.hidden = next !== 'stages';
   accountPanel.hidden = next !== 'account';
@@ -1389,11 +1430,12 @@ function drawDoublesRackets(view) {
   }
 }
 
-function drawCourt(view) {
+function drawCourt(view, flipCourt) {
   const top = view.netTop ?? netTop;
-  ctx.fillStyle = palette.court;
+  const base = courtBasePalette();
+  ctx.fillStyle = base.court;
   ctx.fillRect(0, 0, width, height);
-  ctx.fillStyle = palette.floor;
+  ctx.fillStyle = base.floor;
   ctx.fillRect(0, floor, width, height - floor);
   const liveBomb = view.bomb?.lit && view.shuttle;
   const bombWash = liveBomb && portal !== 'app';
@@ -1405,13 +1447,89 @@ function drawCourt(view) {
   const backdrops = backdropSides(view);
   // The light and weather over the whole screen are drawn on the full-screen layer (the strips beside the court too).
   if (backdrops) overlayFx.backdrops = backdrops;
-  drawStands(ctx, standsFor(view), {
-    scenery: backdrops ? backdropScenery(backdrops) : undefined, adorn: backdrops ? backdropAdorn(backdrops) : undefined, covers: backdrops ? backdropCoverage(backdrops) : undefined,
-    skip: backdrops ? backdropSkip(backdrops) : undefined, armUp: backdrops ? backdropArmUp(backdrops) : undefined, rowExtra: backdrops ? backdropRow(backdrops) : undefined, trim: backdrops ? backdropTrim(backdrops) : undefined, dress: backdrops ? backdropDressing(backdrops) : undefined,
-    gaze: view.gaze, gazes: view.gazes, palette, cheer: crowdNow.cheer, now, mood: crowdNow.mood,
+  const stands = standsFor(view);
+  const leftAuction = backdrops?.left?.id === 'vault';
+  const rightAuction = backdrops?.right?.id === 'vault';
+  const leftPlatform = backdrops?.left?.id === 'night-platform';
+  const rightPlatform = backdrops?.right?.id === 'night-platform';
+  if (portal === 'app') {
+    const auctionSides = leftAuction && rightAuction ? 'left right'
+      : leftAuction ? (flipCourt ? 'right' : 'left')
+        : rightAuction ? (flipCourt ? 'left' : 'right') : undefined;
+    if (stage.dataset.auction !== auctionSides) {
+      if (auctionSides) stage.dataset.auction = auctionSides;
+      else delete stage.dataset.auction;
+    }
+    const platformSides = leftPlatform && rightPlatform ? 'left right'
+      : leftPlatform ? (flipCourt ? 'right' : 'left')
+        : rightPlatform ? (flipCourt ? 'left' : 'right') : undefined;
+    if (stage.dataset.platform !== platformSides) {
+      if (platformSides) stage.dataset.platform = platformSides;
+      else delete stage.dataset.platform;
+    }
+    const christmas = backdrops?.left?.id === christmasId;
+    const christmasRight = backdrops?.right?.id === christmasId;
+    const christmasSides = christmas && christmasRight ? 'left right'
+      : christmas ? (flipCourt ? 'right' : 'left')
+        : christmasRight ? (flipCourt ? 'left' : 'right') : undefined;
+    if (stage.dataset.christmas !== christmasSides) {
+      if (christmasSides) stage.dataset.christmas = christmasSides;
+      else delete stage.dataset.christmas;
+    }
+  }
+  for (const [side, span] of halves) {
+    const facts = backdrops?.[side];
+    if (!facts) continue;
+    if (facts.id === 'vault') {
+      facts.mirrored = flipCourt;
+      facts.bidders = auctionBidders(stands.people, facts);
+      const cheer = crowdNow.cheer;
+      facts.bid = cheer?.side === side ? clamp(cheerAmount((now - cheer.since) / 1000, cheer.finale), 0, 1) : 0;
+    } else if (facts.id === 'weather') {
+      facts.style = pavilionStyle(facts);
+      facts.umbrellas = pavilionUmbrellas(stands.people, facts);
+    } else if (facts.id === 'night-platform') {
+      facts.split = backdrops.split;
+      facts.mirrored = flipCourt;
+      facts.detectives = platformDetectives(stands.people, facts);
+      facts.trainAge = platformTrainAge(facts, view.score?.[facts.scoreSide] ?? 0);
+    } else if (facts.id === christmasId) {
+      facts.split = backdrops.split;
+      facts.mirrored = flipCourt;
+      facts.gaze = view.gaze ?? view.gazes?.[0];
+      facts.cast = christmasSeats(stands.people, facts.half, facts.split);
+    }
+    drawBackdrop(ctx, facts.id, { ...facts, span }, 'court');
+  }
+  const leftStyle = backdrops?.left?.style;
+  const rightStyle = backdrops?.right?.style;
+  const leftStands = backdropStandsPalette(backdrops?.left, base);
+  const rightStands = backdropStandsPalette(backdrops?.right, base);
+  const standOptions = {
+    adorn: backdrops ? backdropAdorn(backdrops) : undefined,
+    skip: backdrops ? backdropSkip(backdrops) : undefined, armUp: backdrops ? backdropArmUp(backdrops) : undefined,
+    replacePerson: backdrops ? backdropSeating(backdrops) : undefined,
+    rowExtra: backdrops ? backdropRow(backdrops) : undefined, dress: backdrops ? backdropDressing(backdrops) : undefined,
+    bareHead: backdrops ? person => backdrops[person.x < center ? 'left' : 'right']?.cast?.has(person) : undefined,
+    gaze: view.gaze, gazes: view.gazes, palette: base, cheer: crowdNow.cheer, now, mood: crowdNow.mood,
     boo: reduceMotion.matches ? undefined : crowdNow.boo,
     jolt: reduceMotion.matches ? 0 : shockJolt(view.shake), bombDuck: reduceMotion.matches ? undefined : bombDuck
-  });
+  };
+  if (leftStands !== rightStands) {
+    for (const [side, span] of halves) {
+      const facts = backdrops[side];
+      const auction = facts?.id === 'vault';
+      drawStands(ctx, stands, { ...standOptions, span,
+        scenery: backdropScenery(backdrops, side), trim: backdropTrim(backdrops, side),
+        palette: side === 'left' ? leftStands : rightStands, peoplePalette: backdropCrowdPalette(facts),
+        structure: auction ? auctionStandsStructure : facts?.style });
+    }
+  } else {
+    drawStands(ctx, stands, { ...standOptions,
+      scenery: backdrops ? backdropScenery(backdrops) : undefined, trim: backdrops ? backdropTrim(backdrops) : undefined,
+      palette: leftStands, peoplePalette: backdropCrowdPalette(backdrops?.left),
+      structure: leftAuction ? auctionStandsStructure : leftStyle });
+  }
   if (backdrops) backdropFront(backdrops);
   if (bombWash) {
     const left = liveBomb.x < center ? 0 : center;
@@ -1425,11 +1543,19 @@ function drawCourt(view) {
     ctx.restore();
   }
   startConfetti(view);
-  ctx.fillStyle = palette.line;
-  ctx.fillRect(leftLine, floor, rightLine - leftLine, 8);
-  if (view.trampoline) drawTrampoline(view.trampoline);
+  const leftCourt = leftStyle ?? base;
+  const rightCourt = rightStyle ?? base;
+  const leftColor = leftCourt.line;
+  const rightColor = rightCourt.line;
+  ctx.fillStyle = leftColor;
+  ctx.fillRect(leftLine, floor, center - leftLine, 8);
+  ctx.fillStyle = rightColor;
+  ctx.fillRect(center, floor, rightLine - center, 8);
+  if (view.trampoline) drawTrampoline(view.trampoline, leftColor, rightColor);
 
-  ctx.fillStyle = palette.net;
+  ctx.fillStyle = leftCourt === rightCourt ? leftCourt.net :
+    leftCourt === base ? mix(base.net, rightCourt.net, 0.32) :
+      rightCourt === base ? mix(base.net, leftCourt.net, 0.32) : mix(leftCourt.net, rightCourt.net, 0.5);
   // NET CORD: the tape dips and shivers for a moment where the shuttle clipped it.
   const wobble = reduceMotion.matches ? 0 : view.cord?.wobble ?? 0;
   const dip = wobble * Math.abs(Math.sin(wobble * 26)) * 5;
@@ -1450,36 +1576,47 @@ function backdropSides(view) {
   const own = closet.background;
   const score = view.score ?? { left: 0, right: 0 };
   const t = performance.now() / 1000;
-  const make = (side, id, from = side) => (id && backdropIds.includes(id) ? {
+  const make = (side, id, from = side, display = true) => (id && backdropIds.includes(id) ? {
     id, t, lead: score[from] - score[from === 'left' ? 'right' : 'left'], state: backdropRuntime[from], reduced: reduceMotion.matches,
-    half: side === 'left' ? 0 : 1, width, floor
+    half: side === 'left' ? 0 : 1, scoreSide: from, width, floor, display, style: gamePaletteForBackdrop(id)
   } : undefined);
   if (!online) {
     // One sky over the whole court (my score decides the weather); local two-player keeps a sky for each half.
     if (duo) return make('left', own) ? { split: true, left: make('left', own), right: make('right', own), fans: 'half' } : undefined;
     const left = make('left', own);
-    return left ? { split: false, left, right: make('right', own, 'left'), fans: 'left' } : undefined;
+    return left ? { split: false, left, right: make('right', own, 'left', false), fans: 'left' } : undefined;
   }
   const other = opponentLook?.background;
   const sides = { split: true, fans: 'half', left: make('left', mine === 'left' ? own : other), right: make('right', mine === 'right' ? own : other) };
   return sides.left || sides.right ? sides : undefined;
 }
 // The scenery inside the stands: each half has its own.
-const backdropScenery = sides => c => {
+const backdropScenery = (sides, only) => c => {
   for (const [name, [from, to]] of [['left', [0, center]], ['right', [center, width]]]) {
+    if (only && name !== only) continue;
     const facts = sides[name];
     if (!facts) continue;
     c.save();
     c.beginPath();
     c.rect(from, 0, to - from, standsBottom);
     c.clip();
-    drawBackdrop(c, facts.id, facts, 'scenery');
+    drawBackdrop(c, facts.id, { ...facts, span: [from, to] }, 'scenery');
     c.restore();
   }
 };
-// What a background draws in front of the stands and over the court's top, under the rackets and the shuttle (the cheer squad's
-// long banners), and its own row of people in the stands' front row.
+// What a background draws in front of the stands and over the court's top, underneath the rackets and shuttle.
 const halves = [['left', [0, center]], ['right', [center, width]]];
+function backdropStandsPalette(facts, fallback = palette) {
+  if (facts?.id === 'vault') return auctionStandsPalette;
+  if (facts?.id === 'night-platform') return platformStandsPalette;
+  if (facts?.id === christmasId) return christmasStandsPalette;
+  return facts?.style ?? fallback;
+}
+function backdropCrowdPalette(facts) {
+  if (facts?.id === christmasId) return christmasCrowdPalette;
+  if (facts?.id === 'night-platform') return platformPalette;
+}
+
 function backdropFront(sides) {
   for (const [name, [from, to]] of halves) {
     const facts = sides[name];
@@ -1494,7 +1631,12 @@ function backdropFront(sides) {
 }
 const backdropSkip = sides => person => {
   const facts = sides[person.x < center ? 'left' : 'right'];
+  if (facts?.id === 'vault') return auctionSeatHidden(person, facts);
   return person.row === 3 && !!facts && backdropHasFrontRow(facts.id);
+};
+const backdropSeating = sides => (c, person, gaze) => {
+  const facts = sides[person.x < center ? 'left' : 'right'];
+  if (facts?.cast?.get(person) === 'snowman') return drawBackdrop(c, facts.id, facts, 'seat', person, gaze);
 };
 const backdropRow = sides => (c, row) => {
   if (row !== 3) return;
@@ -1503,45 +1645,43 @@ const backdropRow = sides => (c, row) => {
     if (facts && backdropHasFrontRow(facts.id)) drawBackdrop(c, facts.id, { ...facts, span: [from, to] }, 'row');
   }
 };
-const backdropTrim = sides => (c, kind, top, h) => {
+const backdropTrim = (sides, only) => (c, kind, top, h) => {
   for (const [name, [from, to]] of halves) {
+    if (only && name !== only) continue;
     const facts = sides[name];
     if (!facts) continue;
     c.save();
     c.beginPath(); c.rect(from, 0, to - from, 180); c.clip();
-    drawBackdrop(c, facts.id, { ...facts, trim: { kind, top, h } }, 'trim');
+    drawBackdrop(c, facts.id, { ...facts, span: [from, to], trim: { kind, top, h } }, 'trim');
     c.restore();
   }
 };
+const backdropFan = (sides, here, facts, person) =>
+  facts.id === 'weather' || person.team === (sides.fans === 'half' ? here : sides.fans) ||
+  facts.bidders?.includes(person) || facts.detectives?.includes(person) || facts.cast?.has(person);
 const backdropDressing = sides => person => {
   const here = person.x < center ? 'left' : 'right';
   const facts = sides[here];
-  return facts && person.team === (sides.fans === 'half' ? here : sides.fans) ? backdropDress(facts.id, person) : undefined;
+  return facts && backdropFan(sides, here, facts, person) ? backdropDress(facts.id, person, facts) : undefined;
 };
 const backdropArmUp = sides => person => {
   const here = person.x < center ? 'left' : 'right';
   const facts = sides[here];
-  return facts && person.team === (sides.fans === 'half' ? here : sides.fans) ? backdropArm(facts.id, person) : 0;
+  return facts ? backdropArm(facts.id, person, facts) : 0;
 };
-const backdropCoverage = sides => person => {
-  const here = person.x < center ? 'left' : 'right';
-  const facts = sides[here];
-  return !!facts && person.team === (sides.fans === 'half' ? here : sides.fans) && backdropCovers(facts.id, facts);
-};
-// Only the people cheering for the player whose background it is wear what the weather calls for.
 const backdropAdorn = sides => (c, person, gaze, tones) => {
   const here = person.x < center ? 'left' : 'right';
   const facts = sides[here];
-  if (facts && person.team === (sides.fans === 'half' ? here : sides.fans)) drawBackdrop(c, facts.id, facts, 'adorn', person, gaze, tones);
+  if (facts && backdropFan(sides, here, facts, person)) drawBackdrop(c, facts.id, facts, 'adorn', person, gaze, tones);
 };
 
 // TRAMPOLINE: each half of the floor swells into a dome; where the shuttle landed it dents in, then springs back.
-function drawTrampoline({ swell, press }) {
+function drawTrampoline({ swell, press }, leftColor, rightColor) {
   const dent = press ? trampolineDent(press.age) : 0;
   const surface = x => floor - trampolineLift(x, swell) +
     (press ? dent * Math.exp(-(((x - press.x) / 55) ** 2)) : 0);
-  ctx.fillStyle = palette.line;
-  for (const [from, to] of [[leftLine, center - 8], [center + 8, rightLine]]) {
+  for (const [from, to, color] of [[leftLine, center - 8, leftColor], [center + 8, rightLine, rightColor]]) {
+    ctx.fillStyle = color;
     ctx.beginPath();
     ctx.moveTo(from, floor + 8);
     for (let x = from; x <= to; x += 5) ctx.lineTo(x, surface(x));
@@ -1611,12 +1751,15 @@ function drawPops(pops) {
 function draw(view, scenery = false) {
   drawnView = view;
   if (!scenery) noteSkinScore(view);
+  const flipCourt = !scenery && mirrored();
   ctx.clearRect(0, 0, width, height);
   bleed.length = 0;
   overlayFx = {};
+  beyondCourt = [];
+  if (portal === 'app' && !scenery) view = appShuttles(view);
   ctx.save();
-  viewTransform(ctx, view, scenery);
-  drawCourt(view);
+  viewTransform(ctx, view, flipCourt);
+  drawCourt(view, flipCourt);
   if (view.force?.type === 'wind') drawWind(view.force);
   const front = portal === 'app' && frontCtx;
   if (front) {
@@ -1627,7 +1770,7 @@ function draw(view, scenery = false) {
     frontCtx.clearRect(0, 0, width, height);
     ctx = frontCtx;
     ctx.save();
-    viewTransform(ctx, view, scenery);
+    viewTransform(ctx, view, flipCourt);
   }
   if (view.phase !== 'ready') {
     if (scenery) ctx.globalAlpha = demoAlpha.racket;
@@ -1648,6 +1791,14 @@ function draw(view, scenery = false) {
     } else if (view.shuttle && view.hot) drawBurningShuttle(view);
     else if (view.shuttle) drawShuttle(view, (scenery ? demoAlpha.bird : 1) * (view.shuttleAlpha ?? 1));
     ctx.globalAlpha = 1;
+    if (portal === 'app' && !scenery) {
+      const shown = view;
+      if (shown.bomb && shown.shuttle) {
+        if (outsideCourt(shown.shuttle)) beyondCourt.push({ flip: flipCourt, draw: () => drawBomb(shown.shuttle, shown.bomb) });
+      } else for (const shuttle of shown.shuttles ?? [shown.shuttle]) {
+        if (outsideCourt(shuttle)) beyondCourt.push({ flip: flipCourt, draw: () => drawShuttle({ shuttle, phase: shown.phase, flash: 0 }, shown.shuttles ? 1 : shown.shuttleAlpha ?? 1) });
+      }
+    }
     if (view.shuttleClash) {
       const { x, y, age } = view.shuttleClash;
       ctx.save();
@@ -1770,7 +1921,7 @@ linkView.addEventListener('pointerdown', () => { linkNumberUntil = performance.n
 
 let stands;
 let standsScore = -1;
-let confetti, confettiSide;
+let confetti, confettiSide, christmasGifts;
 // A new crowd for every match: the score going back down means a new one began.
 // The deeper into the stages, the fuller the stands: nearly empty for stage 1, packed from the bosses on. (Practice
 // matches keep their random crowd.)
@@ -1790,17 +1941,28 @@ let crowdNow = { cues: [], mood: undefined };
 // At the end of a match, confetti drifts down over the winner's side.
 function startConfetti(view) {
   if (view.phase === 'finished' && view.winner) {
-    if (!confetti && !reduceMotion.matches) { confetti = launchConfetti(view.winner, performance.now()); confettiSide = view.winner; }
+    if (confetti || christmasGifts || reduceMotion.matches) return;
+    const now = performance.now();
+    const backdrop = overlayFx.backdrops?.[view.winner];
+    confettiSide = view.winner;
+    if (backdrop?.id === christmasId && backdrop.scoreSide === view.winner) {
+      christmasGifts = launchChristmasGifts(view.winner, now);
+    } else {
+      confetti = launchConfetti(view.winner, now);
+    }
   } else if (view.phase !== 'finished') {
     confetti = undefined;
+    christmasGifts = undefined;
   }
 }
 
 function drawConfetti() {
-  const pieces = confettiAt(confetti, performance.now());
+  const now = performance.now();
+  if (christmasGifts) return drawChristmasGifts(ctx, christmasGifts, now);
+  const pieces = confettiAt(confetti, now);
   if (!pieces) return;
   const colorOf = color => color === 'ink' ? palette.ink : color === 'net' ? palette.net : color === 'line' ? palette.line : color;
-  const money = overlayFx.backdrops?.[confettiSide]?.id === 'vault';
+  const winnerBackdrop = overlayFx.backdrops?.[confettiSide];
   ctx.save();
   for (const piece of pieces) {
     ctx.fillStyle = colorOf(piece.color);
@@ -1809,7 +1971,9 @@ function drawConfetti() {
     ctx.translate(piece.x, piece.y);
     ctx.rotate(piece.angle);
     ctx.scale(piece.width, 1);
-    if (money) {
+    if (winnerBackdrop?.id === 'night-platform' && winnerBackdrop.scoreSide === confettiSide) {
+      drawPlatformTicket(ctx, piece.size);
+    } else if (winnerBackdrop?.id === 'vault') {
       // the vault background: banknotes and coins fall instead of confetti
       if (Math.round(piece.size * 10) % 3) {
         ctx.fillStyle = '#6fa175';
@@ -2348,7 +2512,9 @@ const goalText = challenge => {
 // Stage UI is exclusive to Reddit. Random CPU matches remain available as practice.
 const stageLabel = challenge => challenge.hidden ? 'SECRET STAGE' : 'STAGE ' + challenge.id;
 let stageProgress;
+let shownStages = [[], false];
 function renderStages(cleared, online) {
+  shownStages = [cleared, online];
   if (!stagesOn) return;
   const done = cleared.filter(id => id <= 20).length;
   const progress = `${done}/20`;
@@ -2372,8 +2538,11 @@ function renderStages(cleared, online) {
     if (portal === 'app' && /\bshop\b/.test(document.documentElement.dataset.features ?? '') && Number.isInteger(challenge.id)) {
       const pay = document.createElement('span');
       pay.className = 'stage-coins';
-      pay.innerHTML = appIcon('coins') + (challenge.boss ? rewards.bossStage : rewards.stage);
-      pay.setAttribute('aria-label', `${challenge.boss ? rewards.bossStage : rewards.stage} coins for the first clear`);
+      const amount = challenge.boss ? rewards.bossStage : rewards.stage;
+      const paid = closet?.claimedStages.includes(challenge.id);
+      if (paid) pay.dataset.claimed = '';
+      pay.innerHTML = appIcon('coins') + (paid ? 'CLAIMED' : amount);
+      pay.setAttribute('aria-label', paid ? `${amount} coins received` : `${amount} coins for the first clear`);
       top.append(pay);
     }
     if (cleared.includes(challenge.id)) button.dataset.cleared = '';
@@ -2666,6 +2835,7 @@ if (portal === 'reddit') {
 // ---- The rackets: the account shows the one in hand and the ones owned, the shop sells the day's three ------------------------
 var previewTimer;
 var shopTimer;
+let shopShelfDate;
 
 function stopPreview() {
   if (previewTimer) cancelAnimationFrame(previewTimer);
@@ -2716,7 +2886,7 @@ function racketIcon(racket, size) {
     queueMicrotask(runLiveIcons);
     return `<canvas class="live-icon" data-kind="racket" data-id="${racket.id}" data-size="${size}" data-colour="${colour ?? ''}" width="${size * 3}" height="${size * 3}" style="width:${size}px;height:${size}px" aria-hidden="true"></canvas>`;
   }
-  const key = racket.id + ':' + size + ':' + (colour ?? '');
+  const key = racket.id + ':' + size + ':' + (colour ?? '') + ':' + palette.ink;
   let url = skinPictures.get(key);
   if (!url) {
     const canvas = document.createElement('canvas');
@@ -2758,30 +2928,55 @@ function runLiveIcons() {
   liveIconTimer = requestAnimationFrame(frame);
 }
 
-// A background as a small still picture: a slice of the stands in that setting (weather ones show their fine weather).
+// A background as a small still picture: a slice of the stands in that setting.
 const sampleStands = makeStands(7, 0.75);
 const backdropPictures = new Map();
 function drawBackdropScene(context, id, { x, y, w, h, scale, t, lead, state }) {
+  const auction = id === 'vault';
+  const pavilion = id === 'weather';
+  const station = id === 'night-platform';
+  const christmas = id === christmasId;
   context.save();
   context.beginPath();
   context.rect(x, y, w, h);
   context.clip();
-  context.translate(x - (450 - w / scale / 2) * scale, y);
+  const focus = auction ? 155 : pavilion ? 151 : station || christmas ? 198 : center;
+  context.translate(x - (focus - w / scale / 2) * scale, y);
   context.scale(scale, scale);
-  context.fillStyle = palette.court;
-  context.fillRect(0, 0, 900, standsBottom + 40);
-  const facts = backdropIds.includes(id) ? { id, t, lead, state, reduced: false, half: 0, width: 900, floor: standsBottom + 30 } : undefined;
+  const style = gamePaletteForBackdrop(id);
+  context.fillStyle = style?.court ?? palette.court;
+  context.fillRect(0, 0, width, standsBottom + 40);
+  const facts = backdropIds.includes(id) ? { id, t, lead, state, reduced: reduceMotion.matches, half: 0, width, floor: standsBottom + 30, style } : undefined;
+  if (auction) {
+    facts.bidders = auctionBidders(sampleStands.people, facts);
+    facts.bid = Math.max(0, Math.sin(t * 2));
+  } else if (pavilion) {
+    facts.umbrellas = pavilionUmbrellas(sampleStands.people, facts);
+    facts.style = pavilionStyle(facts);
+  } else if (station) {
+    facts.detectives = platformDetectives(sampleStands.people, facts);
+    facts.trainAge = t % 6;
+  } else if (christmas) {
+    facts.cast = christmasSeats(sampleStands.people, 0);
+  }
+  if (facts) drawBackdrop(context, id, { ...facts, span: [0, width] }, 'court');
+  const fan = person => pavilion || person.team === 'left' || facts?.bidders?.includes(person) || facts?.detectives?.includes(person) || facts?.cast?.has(person);
   drawStands(context, sampleStands, {
-    palette, now: t * 1000, scenery: facts ? c => drawBackdrop(c, id, facts, 'scenery') : undefined,
-    adorn: facts ? (c, person, gaze, tones) => person.team === 'left' && drawBackdrop(c, id, facts, 'adorn', person, gaze, tones) : undefined,
-    armUp: facts ? person => (person.team === 'left' ? backdropArm(id, person) : 0) : undefined,
-    dress: facts ? person => (person.team === 'left' ? backdropDress(id, person) : undefined) : undefined,
-    skip: facts && backdropHasFrontRow(id) ? person => person.row === 3 : undefined,
-    rowExtra: facts && backdropHasFrontRow(id) ? (c, row) => { if (row === 3) drawBackdrop(c, id, { ...facts, span: [0, 900] }, 'row'); } : undefined,
+    palette: backdropStandsPalette(facts), peoplePalette: backdropCrowdPalette(facts),
+    structure: auction ? auctionStandsStructure : facts?.style,
+    now: t * 1000, scenery: facts ? c => drawBackdrop(c, id, facts, 'scenery') : undefined,
+    adorn: facts ? (c, person, gaze, tones) => fan(person) && drawBackdrop(c, id, facts, 'adorn', person, gaze, tones) : undefined,
+    armUp: facts ? person => backdropArm(id, person, facts) : undefined,
+    dress: facts ? person => fan(person) ? backdropDress(id, person, facts) : undefined : undefined,
+    bareHead: christmas ? person => facts.cast.has(person) : undefined,
+    replacePerson: christmas ? backdropSeating({ left: facts }) : undefined,
+    skip: auction ? person => auctionSeatHidden(person, facts) :
+      facts && backdropHasFrontRow(id) ? person => person.row === 3 : undefined,
+    rowExtra: facts && backdropHasFrontRow(id) ? (c, row) => { if (row === 3) drawBackdrop(c, id, { ...facts, span: [0, width] }, 'row'); } : undefined,
     trim: facts ? (c, kind, top, h) => drawBackdrop(c, id, { ...facts, trim: { kind, top, h } }, 'trim') : undefined
   });
-  if (facts) drawBackdrop(context, id, { ...facts, span: [0, 900] }, 'front');
-  if (facts) drawBackdrop(context, id, { ...facts, half: 0, area: { x0: 0, y0: 0, x1: 900, y1: standsBottom + 40 } }, 'overlay');
+  if (facts) drawBackdrop(context, id, { ...facts, span: [0, width] }, 'front');
+  if (facts) drawBackdrop(context, id, { ...facts, area: { x0: 0, y0: 0, x1: width, y1: standsBottom + 40 } }, 'overlay');
   context.restore();
 }
 function backdropIcon(item, size) {
@@ -2789,19 +2984,20 @@ function backdropIcon(item, size) {
     queueMicrotask(runLiveIcons);
     return `<canvas class="live-icon" data-kind="background" data-id="${item.id}" data-size="${size}" width="${size * 3}" height="${size * 3}" style="width:${size}px;height:${size}px" aria-hidden="true"></canvas>`;
   }
-  let url = backdropPictures.get(item.id + ':' + size);
+  const key = item.id + ':' + size + ':' + palette.ink;
+  let url = backdropPictures.get(key);
   if (!url) {
     const scale = 3;
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = size * scale;
     const context = canvas.getContext('2d');
     const view = size * scale;
-    drawBackdropScene(context, item.id, { x: 0, y: 0, w: view, h: view, scale: view / 190, t: 0.4, lead: 1, state: {} });
+    drawBackdropScene(context, item.id, { x: 0, y: 0, w: view, h: view, scale: view / 190, t: 0.4, lead: item.id === 'weather' ? -1 : 1, state: {} });
     context.lineWidth = 2 * scale * 0.6;
     context.strokeStyle = palette.ink;
     context.strokeRect(1, 1, view - 2, view - 2);
     url = canvas.toDataURL();
-    backdropPictures.set(item.id + ':' + size, url);
+    backdropPictures.set(key, url);
   }
   return `<img src="${url}" width="${size}" height="${size}" alt="" aria-hidden="true" draggable="false">`;
 }
@@ -3048,6 +3244,7 @@ function showShopCategory(category) {
     equippedNote.textContent = 'The standard sounds are on. Sounds you buy will be listed here.';
   }
   if (changed && shelves) { shopHint.picked = undefined; byId('shop-message').textContent = ''; }
+  setText(byId('shop-when'), shopClockText());
   const coins = category === 'coins';
   for (const id of ['shop-when', 'shop-shelf', 'app-shop-actions', 'shop-message']) byId(id).hidden = !shelves;
   byId('app-shop-packs').hidden = !coins;
@@ -3116,14 +3313,19 @@ function mountCoinButton() {
   amount.addEventListener('click', toggle);
 }
 
-function renderShop() {
-  const today = new Date().toISOString().slice(0, 10);
-  const shelf = shelfFor(today, 3, appShopCategory === 'background' ? 'background' : 'racket');
+function renderShop(now = new Date()) {
+  const today = now.toISOString().slice(0, 10);
+  shopShelfDate = today;
+  const backgrounds = appShopCategory === 'background';
+  const shelf = shelfFor(today, 3, backgrounds ? 'background' : 'racket');
   const picked = shelf.find(racket => racket.id === shopHint.picked);
   const coins = byId('shop-coins');
   shopAmount(coins, closet.coins);
   coins.setAttribute('aria-label', `Coins: ${closet.coins}`);
-  byId('shop-shelf').replaceChildren(...shelf.map((racket, index) => {
+  const shelfElement = byId('shop-shelf');
+  shelfElement.dataset.category = backgrounds ? 'background' : 'racket';
+  if (appGrid) shelfElement.setAttribute('aria-label', backgrounds ? 'Shop backgrounds' : 'Shop rackets');
+  shelfElement.replaceChildren(...shelf.map((racket, index) => {
     const owned = closet.has(racket.id);
     const tile = document.createElement('button');
     tile.type = 'button';
@@ -3146,7 +3348,8 @@ function renderShop() {
     name.className = 'rname';
     name.textContent = racket.name;
     tile.innerHTML = racketIcon(racket, 56);
-    tile.append(code, name, price);
+    if (!backgrounds) tile.append(code);
+    tile.append(name, price);
     tile.addEventListener('click', () => {
       shopHint.picked = racket.id;
       byId('shop-message').textContent = owned ? appGrid ? 'Equip it on the right.' : 'You have it. Put it on in ACCOUNT.' : '';
@@ -3156,13 +3359,13 @@ function renderShop() {
   }));
   const pick = byId('shop-pick');
   const buy = byId('shop-buy');
-  if (!picked) { pick.textContent = 'PICK A SLOT'; buy.disabled = true; }
+  if (!picked) { pick.textContent = backgrounds ? 'PICK A BACKGROUND' : 'PICK A SLOT'; buy.disabled = true; }
   else {
-    const slot = 'A' + (shelf.indexOf(picked) + 1);
+    const slot = backgrounds ? picked.name : 'A' + (shelf.indexOf(picked) + 1);
     const owned = closet.has(picked.id);
     pick.textContent = owned ? `${slot} · YOURS` : `${slot} · ◎ ${picked.price}`;
     buy.disabled = owned || !closet.signedIn;
-    if (!closet.signedIn && !owned) byId('shop-message').textContent = 'Sign in to buy rackets.';
+    if (!closet.signedIn && !owned) byId('shop-message').textContent = backgrounds ? 'Sign in to buy backgrounds.' : 'Sign in to buy rackets.';
   }
   const tray = byId('shop-tray');
   const dropped = racketById(shopHint.dropped);
@@ -3184,8 +3387,7 @@ async function buySelected() {
   if (appGrid && result.ok) renderRackets();
 }
 
-function shopClockText() {
-  const now = new Date();
+function shopClockText(now = new Date()) {
   const next = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
   const left = Math.max(0, Math.floor((next - now.getTime()) / 1000));
   const two = value => String(value).padStart(2, '0');
@@ -3195,7 +3397,7 @@ function shopClockText() {
 async function syncCloset() {
   if (!closet || !appAccount) return;
   const profile = (await appAccount.me()) ?? appAccount.profile;
-  await closet.sync(profile);
+  await syncWallet(profile);
   coinStore?.recover().then(earned => { if (earned > 0 && mode === 'shop') renderShop(); });
 }
 
@@ -3213,7 +3415,15 @@ function openShop() {
   }
   byId('shop-when').textContent = shopClockText();
   stopShopClock();
-  shopTimer = setInterval(() => { byId('shop-when').textContent = shopClockText(); }, 1000);
+  shopTimer = setInterval(() => {
+    const now = new Date();
+    setText(byId('shop-when'), shopClockText(now));
+    if (!byId('shop-shelf').hidden && now.toISOString().slice(0, 10) !== shopShelfDate) {
+      shopHint.picked = undefined;
+      byId('shop-message').textContent = '';
+      renderShop(now);
+    }
+  }, 1000);
 }
 
 const accountText = {
@@ -3259,7 +3469,7 @@ function renderAccountRecords() {
 async function renderAccount() {
   renderAccountRecords();
   const profile = (await appAccount.me()) ?? appAccount.profile;
-  if (closet) closet.sync(profile).then(() => renderRackets());
+  if (closet) syncWallet(profile).then(() => renderRackets());
   const providers = appAccount.providers();
   byId('ac-name').textContent = profile?.name ?? '…';
   byId('ac-status').textContent = !profile ? 'No connection.' : profile.account ? 'Signed in' : 'Playing as a guest';
@@ -3286,6 +3496,12 @@ function openAccount() {
 }
 
 // The coins a stage clear just paid: shown with the result when there is room for it.
+// The wallet from the server, then the coins of any stage cleared before signing in or while offline.
+async function syncWallet(who) {
+  await closet.sync(who);
+  closet.claimMissing(stageProgress?.cleared ?? []).then(earned => { if (earned > 0) noteCoins(earned); }, () => {});
+}
+
 function noteCoins(earned) {
   if (/CLEARED/.test(recordText ?? '')) recordText += ` · +${earned} COINS`;
   const label = byId('shop-coins');
@@ -3295,12 +3511,15 @@ function noteCoins(earned) {
 function initAppShop(storage) {
   // The account is made a little later, so the closet reaches it through the page's own variable.
   closet = createCloset(storage, {
+    onClaimedChange: () => renderStages(...shownStages),
     // Only a test build lists `shopdemo` (scripts/build-portal.mjs); a store build never does, and the website has no list.
     demo: /\bshopdemo\b/.test(document.documentElement.dataset.features ?? ''),
+    onBackgroundChange: applyAppBackgroundPalette,
     account: {
       wallet: () => appAccount.wallet(), buy: id => appAccount.buy(id), equip: id => appAccount.equip(id), claimStage: stage => appAccount.claimStage(stage)
     }
   });
+  applyAppBackgroundPalette(closet.background);
   byId('ac-shop').hidden = false;
   byId('ac-shop').addEventListener('click', openShop);
   byId('shop-account').addEventListener('click', openAccount);

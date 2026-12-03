@@ -21,6 +21,63 @@ html[data-app-menu="grid"] {
 }
 html[data-app-menu="grid"] body { overflow: hidden; }
 
+/* Keep the court visible under lettering that sits over the auction crowd. */
+#stage[data-auction] {
+  --auction-text: #322719;
+  --auction-text-edge: #f6ebd4;
+}
+#stage[data-auction] :is(h1, #event-banner, #shuttle-calls, #queue-status, #lobby-message, #winner, #record, #touch-rule, #goal, #app-profile),
+#stage[data-auction~="left"] :is(#side-label, #cpu-label, #you-flag, #doubles-turn)[data-side="left"],
+#stage[data-auction~="right"] :is(#side-label, #cpu-label, #you-flag, #doubles-turn)[data-side="right"] {
+  --edge: .8px;
+  color: var(--auction-text);
+  text-shadow: var(--edge) 0 0 var(--auction-text-edge), calc(-1 * var(--edge)) 0 0 var(--auction-text-edge),
+    0 var(--edge) 0 var(--auction-text-edge), 0 calc(-1 * var(--edge)) 0 var(--auction-text-edge);
+}
+#stage[data-auction] :is(h1, #event-banner, #you-flag) { --edge: clamp(.8px, .2cqh, 1.3px); }
+#stage[data-auction] #app-profile .app-menu-icon { filter: drop-shadow(0 0 1px var(--auction-text-edge)); }
+#stage[data-auction] #event-banner:is([data-bomb-urgent], [data-touch-fault]) { color: #851e15; }
+#stage[data-auction][data-phase="ready"] #event-banner { opacity: 1; }
+#stage[data-auction] :is(#goal, #record) { opacity: .85; }
+#stage[data-auction] #score { color: var(--auction-text); }
+#stage[data-auction]:not([data-phase="ready"], [data-phase="finished"]) #score { opacity: .62; }
+
+#stage[data-platform~="left"] :is(#side-label, #cpu-label)[data-side="left"],
+#stage[data-platform~="right"] :is(#side-label, #cpu-label)[data-side="right"] {
+  color: #fff0d3;
+  text-shadow: 1px 0 #40535d, -1px 0 #40535d, 0 1px #40535d, 0 -1px #40535d;
+}
+
+#stage[data-platform] {
+  --backdrop-title-ink: #f2f8f6;
+  --backdrop-title-shadow: #354853;
+}
+#stage:is([data-christmas], [data-platform]) :is(h1, #event-banner, #shuttle-calls, #queue-status, #lobby-message, #winner, #you-flag, #app-profile),
+#stage:is([data-christmas], [data-platform]) :is(.app-menu-panel, #account-panel) > header > h2 {
+  --title-edge: clamp(.8px, .24cqh, 1.4px);
+  --title-shadow: var(--backdrop-title-shadow, #293b32);
+  color: var(--backdrop-title-ink, #fff6df);
+  text-shadow: var(--title-edge) 0 var(--title-shadow), calc(-1 * var(--title-edge)) 0 var(--title-shadow),
+    0 var(--title-edge) var(--title-shadow), 0 calc(-1 * var(--title-edge)) var(--title-shadow);
+}
+#stage:is([data-christmas], [data-platform]) #app-profile .app-menu-icon { filter: drop-shadow(0 0 1px var(--title-shadow)); }
+#stage:is([data-christmas], [data-platform])[data-phase="ready"] #event-banner { opacity: 1; }
+#stage:is([data-christmas], [data-platform]) #event-banner:is([data-bomb-urgent], [data-touch-fault]) {
+  --title-shadow: #5b2820;
+  color: #ffd6bc;
+}
+
+#stage[data-christmas~="left"] :is(#side-label, #cpu-label)[data-side="left"],
+#stage[data-christmas~="right"] :is(#side-label, #cpu-label)[data-side="right"] {
+  padding: .15em .55em;
+  color: #fff6df;
+  background: #2e453a;
+  font-size: max(12px, 1.55cqw);
+  font-weight: 700;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
 .app-menu-icon { width: 20px; height: 20px; flex: none; vertical-align: middle; }
 html:not([data-app-menu="grid"]) .app-grid-icon,
 html[data-app-menu="grid"] .app-classic-icon { display: none; }
@@ -221,6 +278,7 @@ html[data-app-menu="grid"] #app-daily-rankings #teaser-board li {
 html[data-app-menu="grid"] #app-custom-shop #shop-coins { padding: 0; font-size: 15px; background: none; line-height: 1.1; white-space: nowrap; }
 html[data-app-menu="grid"] #app-custom-shop #shop-when { margin: 0; opacity: .7; }
 #app-custom-shop #shop-shelf { align-items: stretch; }
+html[data-portal="app"] #shop-shelf[data-category="background"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 #app-custom-shop .tile {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
   padding: 4px; min-width: 0; min-height: 0; overflow: hidden;
@@ -397,7 +455,7 @@ html[data-app-menu="grid"] #stage-list button[data-boss][data-cleared] { --stage
 #stage-list .stage-top .stage-check { margin-right: auto; text-align: left; padding-left: 6px; }
 .stage-coins { display: inline-flex; align-items: center; gap: 3px; font-size: max(11px, 1.5cqw); line-height: 1; opacity: .85; }
 .stage-coins .app-menu-icon { width: 13px; height: 13px; }
-#stage-list button[data-cleared] .stage-coins { opacity: .4; }
+#stage-list .stage-coins[data-claimed] { opacity: .4; }
 #app-daily-reward { margin: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; font-size: clamp(11px, 1.9cqw, 16px); }
 #app-daily-reward span { display: inline-flex; align-items: center; gap: 4px; }
 #app-daily-reward .app-menu-icon { width: 14px; height: 14px; }

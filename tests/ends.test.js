@@ -14,7 +14,7 @@ class Peer {
   sides() { return this.sent.filter(message => message.type === 'start').map(message => message.side); }
 }
 
-function room(t, coin, quick = false, [hostLimit, guestLimit] = [], roomMode) {
+function room(t, coin, quick = false, [hostLimit, guestLimit] = [], roomMode, beforeJoin) {
   let time = 0;
   let tick;
   t.mock.method(performance, 'now', () => time);
@@ -27,9 +27,11 @@ function room(t, coin, quick = false, [hostLimit, guestLimit] = [], roomMode) {
   rooms.attach(b);
   if (quick) {
     a.say({ type: 'queue', touchLimit: hostLimit });
+    beforeJoin?.(a);
     b.say({ type: 'queue', touchLimit: guestLimit });
   } else {
     a.say({ type: 'create', touchLimit: hostLimit, roomMode });
+    beforeJoin?.(a);
     b.say({ type: 'join', code: a.sent[0].code, touchLimit: guestLimit });
   }
   const finish = () => {
@@ -59,6 +61,26 @@ test('a Bomb room serves bombs to both players and rerolls the target on replay'
 });
 
 for (const quick of [false, true]) {
+  test(`${quick ? 'quick match' : 'room code'}: backgrounds follow the player through a rematch`, t => {
+    const look = background => ({ type: 'look', background });
+    const { a, b, finish } = room(t, 0, quick, [], undefined, host => host.say(look('vault')));
+    assert.deepEqual(b.sent.at(-1), look('vault'));
+
+    b.say(look('weather'));
+    assert.deepEqual(a.sent.at(-1), look('weather'));
+    const received = a.sent.length;
+    b.say(look('classic'));
+    assert.equal(a.sent.length, received, 'a racket ID is not a background');
+
+    finish();
+    a.say({ type: 'restart', round: 1 });
+    assert.deepEqual(a.sides(), ['left', 'right']);
+    assert.deepEqual(a.sent.at(-1), look('weather'));
+    assert.deepEqual(b.sent.at(-1), look('vault'));
+
+    a.say(look('stadium'));
+    assert.deepEqual(b.sent.at(-1), look(null));
+  });
   test(`${quick ? 'quick match' : 'room code'}: the first match's sides follow the coin`, t => {
     assert.deepEqual(room(t, 0, quick).a.sides(), ['left']);
     t.mock.restoreAll();
