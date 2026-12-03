@@ -296,27 +296,58 @@ function snowmanEyes(c, y, dx, dy) {
   }
 }
 
+// The end hangs from under the wrap: it is drawn first, so the wrap covers the join.
+function snowScarf(c, scarf, fold) {
+  c.beginPath();
+  c.moveTo(2, 1);
+  c.quadraticCurveTo(10, 7, 10.5, 15);
+  c.lineTo(4.5, 16);
+  c.quadraticCurveTo(4, 9, 0, 4);
+  c.closePath();
+  c.fillStyle = fold;
+  c.fill();
+  for (const x of [5.2, 7.5, 9.8]) stroke(c, [[x, 15.5], [x + .4, 18.3]], fold, 1.2);
+  c.beginPath();
+  c.moveTo(-10.5, -4.5);
+  c.quadraticCurveTo(0, 1.5, 10.5, -4.5);
+  c.quadraticCurveTo(13, -1.5, 11, 1.5);
+  c.quadraticCurveTo(0, 8, -11, 1.5);
+  c.quadraticCurveTo(-13, -1.5, -10.5, -4.5);
+  c.fillStyle = scarf;
+  c.fill();
+}
+
 function seatedSnowman(c, p, gaze) {
   const { x, y, s, row } = p;
-  const frost = '#e8ebda', coal = '#516052';
-  const scarf = row % 2 ? '#786f8b' : '#a06b60';
+  const coal = '#516052';
+  const [scarf, fold] = row % 2 ? ['#786f8b', '#665e78'] : ['#a06b60', '#8a594f'];
   c.translate(x, y);
   c.scale(s, s);
   c.lineCap = 'round';
-  stroke(c, [[-10, 5], [-16, 0], [-18, -6]], '#88745d', 1.8);
-  stroke(c, [[10, 5], [16, -2], [19, -5]], '#88745d', 1.8);
-  oval(c, 0, 13, 14.5, 13, '#d7dec9');
-  oval(c, 0, 1.4, 10.5, 10.3, frost);
-  oval(c, 0, -15, 10.1, 12, frost);
-  stroke(c, [[0, -25], [-3, -30], [-2, -32]], '#88745d', 1.3);
-  stroke(c, [[0, -25], [3, -30]], '#88745d', 1.3);
-  rect(c, -8, -5, 16, 3, scarf);
-  poly(c, [[4, -3], [8, -3], [9, 5], [5, 4]], scarf);
-  snowmanEyes(c, -17, gaze ? gaze.x - x : 0, gaze ? gaze.y - (y - 17 * s) : 0);
-  poly(c, [[-1, -15], [8, -12.5], [0, -11.5]], '#ba8759');
-  stroke(c, [[-4, -10], [-1, -8], [3, -9]], coal, 1);
-  dot(c, 0, 3, 1.1, coal);
-  dot(c, 0, 12, 1.2, coal);
+  c.lineJoin = 'round';
+  stroke(c, [[-13, 12], [-23, 3]], '#88745d', 1.8);
+  stroke(c, [[-19, 7], [-24, 8]], '#88745d', 1.3);
+  stroke(c, [[13, 12], [23, 3]], '#88745d', 1.8);
+  stroke(c, [[19, 7], [24, 8]], '#88745d', 1.3);
+  // Two balls: a wide body and a round head, with a soft shadow where the head sits.
+  oval(c, 0, 17, 18, 17, '#e2e7d8');
+  oval(c, 0, 1.5, 9.5, 3.4, '#c9d2c0');
+  oval(c, 0, -12, 12.2, 12.2, '#eef0e2');
+  snowmanEyes(c, -15, gaze ? gaze.x - x : 0, gaze ? gaze.y - (y - 15 * s) : 0);
+  poly(c, [[-0.5, -12.2], [8, -9.6], [-0.5, -8.6]], '#c08a55');
+  for (const [dx, dy] of [[-4.5, -6.6], [-1.6, -5.2], [1.6, -5.2], [4.5, -6.6]]) dot(c, dx, dy, .85, coal);
+  snowScarf(c, scarf, fold);
+  dot(c, -1, 12, 1.4, coal);
+  dot(c, -1, 20, 1.4, coal);
+  // A knitted hat.
+  c.beginPath();
+  c.moveTo(-10.5, -20.5);
+  c.bezierCurveTo(-10, -32, 10, -32, 10.5, -20.5);
+  c.closePath();
+  c.fillStyle = scarf;
+  c.fill();
+  rect(c, -11.5, -22.8, 23, 3.8, fold);
+  dot(c, 0, -30.5, 3.2, '#eef0e2');
 }
 
 function snowman(c, x, y, direction, size, gaze) {
@@ -331,8 +362,11 @@ function snowman(c, x, y, direction, size, gaze) {
   oval(c, 0, -12, 15, 13.5, snowColour);
   oval(c, 0, -30, 11.5, 11.5, snowColour);
   dot(c, 0, -49, 10.2, '#f6f6e9');
-  rect(c, -8, -42, 16, 4, scarf);
-  poly(c, [[3, -40], [8, -40], [10, -31], [5, -32]], '#82544d');
+  c.save();
+  c.translate(0, -40);
+  c.scale(.9, .9);
+  snowScarf(c, scarf, '#82544d');
+  c.restore();
   rect(c, -7, -65, 14, 10, coal);
   rect(c, -12, -57, 24, 3, coal);
   rect(c, -7, -59, 14, 2, scarf);
