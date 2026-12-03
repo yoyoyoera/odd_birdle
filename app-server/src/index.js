@@ -120,13 +120,13 @@ export function createHandler({ fetcher = fetch, now = () => Date.now(), appleRo
         if (!result.ok) return fail(result.reason, result.status);
         const account = await db.prepare('SELECT * FROM users WHERE id = ?1').bind(result.userId).first();
         await ensureDeleteCode(db, env, account);
-        return reply({ ok: true, ...profileOf(account), secret: result.secret, merged: result.merged });
+        return reply({ ok: true, ...profileOf(account, now()), secret: result.secret, merged: result.merged });
       }
 
       if (!user) return fail('unauthorized', 401);
 
       switch (route) {
-        case 'GET /me': return reply({ ok: true, ...profileOf(user) });
+        case 'GET /me': return reply({ ok: true, ...profileOf(user, now()) });
         case 'GET /me/delete-code': return reply({ ok: true, code: await ensureDeleteCode(db, env, user) });
         case 'PUT /me/nickname': {
           const data = await body(request);

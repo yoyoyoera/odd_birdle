@@ -3520,7 +3520,10 @@ async function renderAccount() {
   byId('ac-apple').hidden = !providers.includes('apple');
   byId('ac-google').hidden = !providers.includes('google');
   byId('ac-nick').hidden = !profile?.account || profile.nicknameLocked;
-  setText(byId('ac-nick-label'), profile?.nickname ? 'CHANGE NICKNAME' : 'SET NICKNAME');
+  // The wait is the server's; counting down from when the answer arrived does not depend on the phone's date.
+  nickname.has = Boolean(profile?.nickname);
+  nickname.freeAt = profile?.nicknameWaitMs ? performance.now() + profile.nicknameWaitMs : 0;
+  showNicknameButton();
   byId('ac-signout').hidden = !profile?.account;
   const cleared = dailyState?.calendar?.length ?? 0;
   const streak = dailyState ? currentStreak(dailyState) : 0;
@@ -3539,6 +3542,22 @@ function openAccount() {
 }
 
 // The coins a stage clear just paid: shown with the result when there is room for it.
+const nickname = { has: false, freeAt: 0 };
+let nicknameTimer;
+
+// Once a day: until then the button is off and says how long is left.
+function showNicknameButton() {
+  clearTimeout(nicknameTimer);
+  const left = nickname.freeAt - performance.now();
+  const button = byId('ac-nick');
+  button.disabled = left > 0;
+  const minutes = Math.ceil(left / 60000);
+  setText(byId('ac-nick-label'), left > 0
+    ? `NICKNAME IN ${minutes >= 60 ? `${Math.floor(minutes / 60)}H ` : ''}${minutes % 60}M`
+    : nickname.has ? 'CHANGE NICKNAME' : 'SET NICKNAME');
+  if (left > 0) nicknameTimer = setTimeout(showNicknameButton, Math.min(left, 15000));
+}
+
 // The wallet from the server, then the coins of any stage cleared before signing in or while offline.
 async function syncWallet(who) {
   await closet.sync(who);

@@ -64,14 +64,17 @@ export async function ensureDeleteCode(db, env, user) {
   return code;
 }
 
-export function profileOf(user) {
+export function profileOf(user, now = Date.now()) {
   return {
     userId: user.id,
     name: nameOf(user),
     alias: user.alias,
     nickname: user.nickname ?? undefined,
     account: Boolean(user.is_account),
-    nicknameLocked: Boolean(user.nickname_locked)
+    nicknameLocked: Boolean(user.nickname_locked),
+    // How long until the nickname may change again (the app shows it on the button); absent when it may change now.
+    nicknameWaitMs: user.nickname_changed_at && user.nickname_changed_at + nicknameChangeMs > now
+      ? user.nickname_changed_at + nicknameChangeMs - now : undefined
   };
 }
 

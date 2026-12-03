@@ -300,6 +300,7 @@ test('signing in turns the guest into an account and keeps their records', async
   assert.equal(nick.body.ok, true);
   assert.equal((await ctx.call('GET', '/daily', { auth: g })).body.board[0].name, 'Birdie_9');
   assert.equal((await ctx.call('PUT', '/me/nickname', { auth: g, body: { nickname: 'Another' } })).body.reason, 'nickname-taken-today');
+  assert.ok((await ctx.call('GET', '/me', { auth: g })).body.nicknameWaitMs > 0, 'the app is told how long is left');
   ctx.clock.now += 25 * 3600 * 1000;
   assert.equal((await ctx.call('PUT', '/me/nickname', { auth: g, body: { nickname: 'Another' } })).body.ok, true);
   assert.equal((await ctx.call('PUT', '/me/nickname', { auth: g, body: { nickname: 'shit' } })).status, 429, 'once a day');
