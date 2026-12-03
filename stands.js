@@ -124,7 +124,13 @@ function drawPerson(ctx, p, tones, look) {
   ctx.fill();
   tilted(() => {
     ctx.fillStyle = face;
-    ctx.fillRect(x - 4 * s, y - 6 * s, 8 * s, 9 * s);
+    // The neck ends round on the shirt, like a neckline, not square.
+    ctx.beginPath();
+    ctx.moveTo(x - 4 * s, y - 6 * s);
+    ctx.lineTo(x + 4 * s, y - 6 * s);
+    ctx.arc(x, y, 4 * s, 0, Math.PI);
+    ctx.closePath();
+    ctx.fill();
     if (p.style >= 0.35 && p.style < 0.5) {
       ctx.fillStyle = hair;
       ctx.beginPath();
