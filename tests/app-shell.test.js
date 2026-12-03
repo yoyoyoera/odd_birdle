@@ -186,6 +186,28 @@ test('game gestures are blocked while the room code permits text selection and p
   }
 });
 
+test('a touch on the court during a match is cancelled (no iOS magnifier), controls and menus keep theirs', () => {
+  const listeners = {};
+  const doc = { addEventListener: (type, fn) => { (listeners[type] ??= []).push(fn); }, hidden: false };
+  let now = { mode: 'online', phase: 'countdown' };
+  const shell = startAppShell({ plugins: undefined, platform: 'ios', doc, state: () => now, setPaused() {}, toMenu() {} });
+  const touch = (onControl = false) => {
+    let prevented = false;
+    listeners.touchstart[0]({ target: { closest: () => (onControl ? {} : null) }, preventDefault: () => { prevented = true; } });
+    return prevented;
+  };
+  assert.equal(touch(), true);
+  assert.equal(touch(true), false, 'a button still clicks');
+  shell.background();
+  shell.foreground();
+  assert.equal(touch(), false, 'a tap on the pause screen resumes');
+  shell.release();
+  now = { mode: 'menu', phase: 'ready' };
+  assert.equal(touch(), false);
+  now = { mode: 'solo', phase: 'finished' };
+  assert.equal(touch(), false);
+});
+
 test('release lets go of the hold a running match left behind, for an invite link that ends it', () => {
   const calls = [];
   const shell = startAppShell({

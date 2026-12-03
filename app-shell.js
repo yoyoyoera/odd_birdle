@@ -44,6 +44,9 @@ export function backAction({ mode, phase, paused = false, guideOpen = false, can
 // Buttons that still do their own job on the pause screen instead of resuming: sound, touch speed.
 const keepTargets = '#studio-links, #touch-tune';
 
+// Where a touch during a match keeps its normal behaviour (a click, typing, a slider).
+const touchKeepTargets = 'button, a, input, label, output, select, textarea, [role="button"], #touch-tune, #guide';
+
 export function startAppShell({
   plugins = globalThis.window?.Capacitor?.Plugins,
   platform = appPlatform(),
@@ -65,6 +68,14 @@ export function startAppShell({
       if (!event.target?.closest?.('#code-input')) event.preventDefault();
     }, { passive: false });
   }
+  // iOS shows its text magnifier on a long press or a double-tap-and-hold even where selection is off. Cancelling the
+  // touch itself is what stops it. Only during a match (pointer events still arrive, so the racket moves), and never on a
+  // control or on the pause screen: a cancelled touch makes no click, and a tap there resumes.
+  doc?.addEventListener?.('touchstart', event => {
+    if (held || !matchRunning(state())) return;
+    if (event.target?.closest?.(touchKeepTargets)) return;
+    event.preventDefault();
+  }, { passive: false });
   let away = false;   // the app is in the background (or the tab hidden)
   let held = false;   // the player's pause: stays until a tap, or back to the menu
 
