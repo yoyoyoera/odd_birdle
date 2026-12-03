@@ -3814,9 +3814,8 @@ function initAppAccount(storage) {
     say(code ? `Your delete code: ${code}\nKeep it. Entering it at oddbirdle.pages.dev/delete erases your data, even after you remove the app.` : accountText.offline);
   });
   // Privacy, terms and contact open outside the game (the phone's browser or mail app).
-  const site = serverBase;
-  byId('ac-privacy').addEventListener('click', () => window.open(site + 'privacy', '_blank'));
-  byId('ac-terms').addEventListener('click', () => window.open(site + 'terms', '_blank'));
+  byId('ac-privacy').addEventListener('click', () => window.open('https://studiyo.pages.dev/en/privacy/oddbirdle/', '_blank'));
+  byId('ac-terms').addEventListener('click', () => window.open('https://studiyo.pages.dev/terms/oddbirdle/#english', '_blank'));
   byId('ac-contact').addEventListener('click', () => window.open('mailto:verejohn21@gmail.com?subject=Odd%20Birdle', '_blank'));
   const showStats = () => { byId('ac-usage').firstElementChild.textContent = 'ANONYMOUS STATS: ' + (statsOff() ? 'OFF' : 'ON'); };
   byId('ac-usage').addEventListener('click', () => { setStatsOff(!statsOff()); showStats(); });
