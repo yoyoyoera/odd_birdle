@@ -106,10 +106,9 @@ function court(c, { span: [from, to] }) {
   drawCourtWall(c, from, to);
 }
 
-function scenery(c) {
-  rect(c, 0, 0, width, standsBottom, wall);
-  rect(c, 0, 1, width, 3, brass);
-  for (let x = 48; x < width - 15; x += 130) {
+// The framed bays repeat in world coordinates, so one cut by the court's edge carries on in the strip beyond it.
+function bays(c, from, to) {
+  for (let x = 48 + Math.ceil((from - 48 - 110) / 130) * 130; x - 2 < to; x += 130) {
     rect(c, x-2, 7, 112, 49, mix(wall, panel, 0.7));
     rect(c, x, 9, 108, 45, bay);
     stroke(c, brass, 2, [[x,52], [x,9], [x+108,9]]);
@@ -118,6 +117,12 @@ function scenery(c) {
       polygon(c, brass, [[x+dx,17], [x+dx+3,20], [x+dx,23], [x+dx-3,20]]);
     }
   }
+}
+
+function scenery(c) {
+  rect(c, 0, 0, width, standsBottom, wall);
+  rect(c, 0, 1, width, 3, brass);
+  bays(c, 0, width);
 }
 
 function trim(c, { trim: { kind, top, h } }) {
@@ -226,6 +231,12 @@ function overlay(c, p) {
     if (to <= from) continue;
     rect(c, from, y0, to-from, standsBottom-y0, wall);
     rect(c, from, 1, to-from, 3, brass);
+    c.save();
+    c.beginPath();
+    c.rect(from, 0, to-from, standsBottom);
+    c.clip();
+    bays(c, from, to);
+    c.restore();
     rect(c, from, 152, to-from, standsBottom - 152, auctionStandsStructure.board);
     drawRail(c, from, to);
     rect(c, from, standsBottom, to-from, floor-standsBottom, auctionPalette.court);
