@@ -130,7 +130,8 @@ export function createAccount({ base, storage, request = (...args) => fetch(...a
         if (!signInReady) {
           await plugin.initialize({
             google: { webClientId: googleWebClientId, iOSClientId: googleIosClientId, iOSServerClientId: googleWebClientId, mode: 'online' },
-            apple: { clientId: appleBundle }
+            // Apple only where it is offered: on Android the plugin refuses the whole setup without a redirect address.
+            ...(platform === 'ios' ? { apple: { clientId: appleBundle } } : {})
           });
           signInReady = true;
         }
