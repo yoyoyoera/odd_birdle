@@ -393,7 +393,16 @@ html[data-app-menu="grid"] :is(#stage #game-control, #result-actions button, #sh
 html[data-app-menu="grid"] :is(#account-panel button, #shop-panel button, #sound-toggle, #touch-tune-toggle, #guide-skip, .tune-step):active:not(:disabled),
 html[data-app-menu="grid"] :is(#stage #game-control, #result-actions button, #shop-panel #shop-side button:not(#shop-coins-add)):active:not(:disabled),
 html[data-app-menu="grid"] #touch-tune-toggle[aria-expanded="true"] { background: var(--app-menu-pressed); }
-html[data-app-menu="grid"] #account-panel :is(#ac-apple, .rk[aria-selected="true"]) { background: var(--app-menu-strong); }
+/* The sign-in buttons follow Apple's and Google's own rules (colours, logo, wording), not the menu theme. */
+html[data-app-menu="grid"] #account-panel #ac-side #ac-providers button {
+  justify-content: center; letter-spacing: 0; text-transform: none; font-weight: 600;
+  font-family: -apple-system, system-ui, Roboto, sans-serif; font-size: clamp(14px, 1.9cqw, 18px);
+}
+html[data-app-menu="grid"] #account-panel #ac-side #ac-providers #ac-apple { background: #000; color: #fff; }
+html[data-app-menu="grid"] #account-panel #ac-side #ac-providers #ac-google { background: #fff; color: #1f1f1f; box-shadow: inset 0 0 0 1px #747775; }
+html[data-app-menu="grid"] #account-panel #ac-side #ac-providers button:active { filter: brightness(.88); }
+#ac-providers .ac-logo { width: 1.15em; height: 1.15em; flex: none; }
+html[data-app-menu="grid"] #account-panel :is(.rk[aria-selected="true"]) { background: var(--app-menu-strong); }
 html[data-app-menu="grid"] :is(#account-panel button, #shop-panel button):disabled { opacity: 1; color: var(--app-menu-muted); }
 html[data-app-menu="grid"] #account-panel #ac-delete {
   color: var(--app-account-danger); background: color-mix(in srgb, var(--court) 84%, var(--app-account-danger));

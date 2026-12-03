@@ -95,7 +95,7 @@ if (name === 'app') {
   }
   for (const [id, name] of [
     ['quick', 'bolt'], ['duo', 'users'], ['copy-link', 'share-2'],
-    ['ac-apple', 'brand-apple'], ['ac-google', 'brand-google'], ['ac-nick', 'user-edit'],
+    ['ac-nick', 'user-edit'],
     ['ac-signout', 'logout'], ['ac-code', 'key'], ['ac-delete', 'trash']
   ]) {
     html = html.replace(new RegExp(`<button id="${id}"[^>]*>`), open => open + icon(name, 'app-grid-icon'));
@@ -221,8 +221,6 @@ if (name === 'app') {
     html[data-portal="app"] #ac-providers, html[data-portal="app"] #ac-actions { display: flex; flex-wrap: wrap; gap: 10px; }
     html[data-portal="app"] #ac-providers button { min-height: 46px; }
     html[data-portal="app"] #ac-nick { align-self: flex-start; min-height: 46px; }
-    html[data-portal="app"] #ac-apple { background: var(--ink); color: var(--court); }
-    html[data-portal="app"] #ac-google { background: transparent; box-shadow: inset 0 0 0 2px var(--ink); }
     html[data-portal="app"] #ac-delete { color: #a82f23; }
     /* The racket in hand, held up over the nickname with one shuttle bouncing on it. */
     html[data-portal="app"] #ac-card { align-items: flex-start; }
