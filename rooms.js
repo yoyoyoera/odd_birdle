@@ -1,6 +1,6 @@
 import { createGame, step, threeTouchLimit } from './game.js';
-import { bombRallyRules } from './stages.js';
-import { plainBackground, plainSound, racketById } from './rackets.js';
+import { hexColour, plainBackground, plainSound, racketById } from './rackets.js';
+import { bombRallyRules, hotPotatoRules } from './stages.js';
 
 // Quick match: at most this many players wait at once.
 const maxQueue = 200;
@@ -32,6 +32,17 @@ export function distanceKm(a, b) {
 export function parseGeo(text) {
   const [lat, lon] = String(text ?? '').split(',').map(Number);
   return Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? { lat, lon } : undefined;
+}
+
+// What one player may tell the other they have on: only things in the catalog; the plain ones are sent on as null.
+function cleanLook(previous, message) {
+  const next = { ...previous };
+  for (const [key, plain] of [['background', plainBackground.id], ['sound', plainSound.id], ['racket', undefined]]) {
+    const value = message[key];
+    if (value === null || (typeof value === 'string' && racketById(value)?.kind === key)) next[key] = value === plain ? null : value;
+  }
+  if (message.colour === null || (typeof message.colour === 'string' && hexColour.test(message.colour))) next.colour = message.colour;
+  return next;
 }
 
 export function createRooms(randomIndex, { silenceMs = silentMs, checkMs = 5000, matchCheckMs = 1000 } = {}) {
@@ -102,7 +113,7 @@ export function createRooms(randomIndex, { silenceMs = silentMs, checkMs = 5000,
   const newGame = (left, right, roomMode) => createGame({
     bombEffects: states.get(left)?.bombEffects === true && states.get(right)?.bombEffects === true,
     touchLimit: states.get(left)?.threeTouches && states.get(right)?.threeTouches ? threeTouchLimit : undefined,
-    rules: roomMode === 'bomb' ? bombRallyRules : undefined
+    rules: roomMode === 'bomb' ? bombRallyRules : roomMode === 'hot' ? hotPotatoRules : undefined
   });
 
   function dequeue(peer) {
@@ -254,19 +265,14 @@ export function createRooms(randomIndex, { silenceMs = silentMs, checkMs = 5000,
         return;
       }
 
+      // Cosmetics only: what this player has on, kept and passed to the other player (nothing about play).
       if (message.type === 'look') {
-        if (!known) return;
-        const previous = known.look ?? {};
-        const { background, sound } = message;
-        const next = { ...previous };
-        if (background === null || racketById(background)?.kind === 'background') {
-          next.background = background === plainBackground.id ? null : background;
-        }
-        if (sound === null || racketById(sound)?.kind === 'sound') {
-          next.sound = sound === plainSound.id ? null : sound;
-        }
-        if (next.background === previous.background && next.sound === previous.sound) return;
-        known.look = next;
+        const state = states.get(peer);
+        if (!state) return;
+        const previous = state.look ?? {};
+        const next = cleanLook(previous, message);
+        if (['background', 'sound', 'racket', 'colour'].every(key => next[key] === previous[key])) return;
+        state.look = next;
         if (room?.game) send(peer === room.left ? room.right : room.left, { type: 'look', ...next });
         return;
       }
@@ -324,12 +330,12 @@ export function createRooms(randomIndex, { silenceMs = silentMs, checkMs = 5000,
       if (message.type === 'create' || message.type === 'join') dequeue(peer);
 
       if (message.type === 'create') {
-        if (message.roomMode === 'bomb' && !appRoomModes) {
-          send(peer, { type: 'error', message: 'Bomb rooms are available on the app.' });
+        if (['bomb', 'hot'].includes(message.roomMode) && !appRoomModes) {
+          send(peer, { type: 'error', message: 'This room mode is available on the app.' });
           return;
         }
         const code = newCode();
-        const roomMode = message.roomMode === 'bomb' ? 'bomb' : undefined;
+        const roomMode = ['bomb', 'hot'].includes(message.roomMode) ? message.roomMode : undefined;
         room = { code, left: peer, expiresAt: Date.now() + roomLifetime, roomMode };
         side = 'left';
         rooms.set(code, room);
@@ -423,5 +429,11 @@ export function createRooms(randomIndex, { silenceMs = silentMs, checkMs = 5000,
     expiryTimer = undefined;
   }
 
-  return { attach, get size() { return peers.size; } };
+  // Counts only (no names, no places): checked before the server is updated.
+  function status() {
+    const playing = [...rooms.values()].filter(room => room.game && room.game.view().phase !== 'finished').length;
+    return { connections: peers.size, waiting: queue.length, rooms: rooms.size, playing };
+  }
+
+  return { attach, status, get size() { return peers.size; } };
 }

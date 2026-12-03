@@ -55,3 +55,21 @@ test('the room shares each player’s equipped sound with their opponent', t => 
   guest.say({ type: 'look', background: 'weather' }); // An older app sends only its background.
   assert.deepEqual(host.sent.at(-1), { type: 'look', background: 'weather', sound: 'sound-cat' });
 });
+
+test('a HOT POTATO room plays with health, passes the racket skin on and is counted', t => {
+  const rooms = createRooms(() => 0);
+  const host = new FakePeer();
+  const guest = new FakePeer();
+  t.after(() => { host.close(); guest.close(); });
+  rooms.attach(host, { appRoomModes: true });
+  rooms.attach(guest, { appRoomModes: true });
+  host.say({ type: 'look', racket: 'compass', colour: '#ecdcb8' });
+  host.say({ type: 'create', roomMode: 'hot' });
+  const made = host.sent.find(message => message.type === 'room');
+  assert.equal(made.roomMode, 'hot');
+  assert.deepEqual(rooms.status(), { connections: 2, waiting: 0, rooms: 1, playing: 0 });
+  guest.say({ type: 'join', code: made.code });
+  assert.ok(guest.sent.find(message => message.type === 'start').state.hot, 'health is in the view');
+  assert.deepEqual(guest.sent.at(-1), { type: 'look', racket: 'compass', colour: '#ecdcb8' });
+  assert.equal(rooms.status().playing, 1);
+});

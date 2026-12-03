@@ -37,7 +37,7 @@ import { createAccount } from './app-account.js';
 import { createErrorReporter, placeOf } from './app-errors.js';
 import { createCloset } from './app-closet.js';
 import { createCoinStore } from './app-coins.js';
-import { catalog, racketById, shelfFor, hexToHsl, hslToHex } from './rackets.js';
+import { catalog, racketById, shelfFor, hexToHsl, hslToHex, hexColour } from './rackets.js';
 import { drawSkin } from './racket-skins.js';
 import { rewards } from './rewards.js';
 // The phone app tells the server when something breaks (set up with the app shell below; empty elsewhere).
@@ -742,9 +742,9 @@ function connect(request, via = request.type === 'join' ? 'code' : 'create') {
     const message = JSON.parse(data);
     switch (message.type) {
       case 'room':
-        if (request.roomMode === 'bomb' && message.roomMode !== 'bomb') {
+        if (['bomb', 'hot'].includes(request.roomMode) && message.roomMode !== request.roomMode) {
           leave('', true);
-          setMode('multiplay', 'Bomb rooms require a server update.');
+          setMode('multiplay', 'This room mode requires a server update.');
           return;
         }
         roomCode.value = message.code;
@@ -756,7 +756,9 @@ function connect(request, via = request.type === 'join' ? 'code' : 'create') {
         const { background, sound: soundId } = message;
         opponentLook = {
           background: backdropIds.includes(background) ? background : undefined,
-          sound: racketById(soundId)?.kind === 'sound' ? soundId : undefined
+          sound: racketById(soundId)?.kind === 'sound' ? soundId : undefined,
+          racket: racketById(message.racket)?.kind === 'racket' ? message.racket : undefined,
+          colour: hexColour.test(message.colour) ? message.colour : undefined
         };
         if (closet) sound.prepareSamples(soundSkinSamples(opponentLook.sound));
         break;
@@ -1340,6 +1342,7 @@ function racketPath(context, x, y, polygon, scale = 1) {
 
 // What a skin needs to know about the moment, kept between frames (one per racket on screen).
 const skinRuntime = { state: {}, last: undefined, vx: 0, vy: 0, score: { left: 0, right: 0 }, flash: undefined };
+const otherRuntime = { state: {}, last: undefined, vx: 0, vy: 0 };
 
 // A point was just scored: remember whose, so the Mini Court can light up. A score that goes back down is a new match.
 function noteSkinScore(view) {
@@ -1354,24 +1357,25 @@ function noteSkinScore(view) {
 
 // The facts a skin is drawn from, for the local racket this frame. Directions are the player's own view (the court is flipped
 // when it is mirrored).
-function skinFacts(position, r, side) {
+function skinFacts(position, r, side, other = false) {
   const now = performance.now();
   const flip = mirrored() ? -1 : 1;
-  const last = skinRuntime.last;
+  const runtime = other ? otherRuntime : skinRuntime;
+  const last = runtime.last;
   if (last && now > last.time) {
     const seconds = Math.min(0.1, (now - last.time) / 1000);
-    skinRuntime.vx += ((position.x - last.x) / seconds * flip - skinRuntime.vx) * 0.35;
-    skinRuntime.vy += ((position.y - last.y) / seconds - skinRuntime.vy) * 0.35;
+    runtime.vx += ((position.x - last.x) / seconds * flip - runtime.vx) * 0.35;
+    runtime.vy += ((position.y - last.y) / seconds - runtime.vy) * 0.35;
   }
-  skinRuntime.last = { x: position.x, y: position.y, time: now };
+  runtime.last = { x: position.x, y: position.y, time: now };
   const shuttle = drawnView?.shuttle;
   const toward = shuttle ? { dx: (shuttle.x - position.x) * flip, dy: shuttle.y - position.y, dist: Math.hypot(shuttle.x - position.x, shuttle.y - position.y) } : undefined;
   const squash = squashes[side];
-  const flash = skinRuntime.flash ? { mine: skinRuntime.flash.mine, age: (now - skinRuntime.flash.at) / 1000 } : undefined;
+  const flash = skinRuntime.flash ? { mine: skinRuntime.flash.mine !== other, age: (now - skinRuntime.flash.at) / 1000 } : undefined;
   return {
-    x: position.x, y: position.y, r, t: now / 1000, ink: palette.ink, colour: closet?.colour(closet.equipped), effect: drawnView?.effect, shake: drawnView?.shake ?? 0, score: drawnView?.score?.[side] ?? 0, toward,
-    vx: skinRuntime.vx, vy: skinRuntime.vy, sinceHit: squash ? (now - squash.start) / 1000 : 9, flash, mirror: mirrored(),
-    reduced: reduceMotion.matches, state: skinRuntime.state
+    x: position.x, y: position.y, r, t: now / 1000, ink: palette.ink, colour: other ? opponentLook?.colour ?? racketById(opponentLook?.racket)?.colours?.[0] : closet?.colour(closet.equipped), effect: drawnView?.effect, shake: drawnView?.shake ?? 0, score: drawnView?.score?.[side] ?? 0, toward,
+    vx: runtime.vx, vy: runtime.vy, sinceHit: squash ? (now - squash.start) / 1000 : 9, flash, mirror: mirrored(),
+    reduced: reduceMotion.matches, state: runtime.state
   };
 }
 
@@ -1383,10 +1387,13 @@ function drawRacket(position, fill, stroke, side) {
   const r = position.radius ?? position.r ?? racketRadius;
   // Two players on one device: both rackets have a side that cannot be reached, so both show it.
   const own = portal === 'app' && side !== undefined && (side === localSide || duo);
-  const skin = own ? racketById(closet?.equipped) : undefined;
-  const facts = skin && skin.id !== 'classic' ? skinFacts(position, r, side) : undefined;
+  // Online, the other player's racket wears what they have on.
+  const theirs = portal === 'app' && mode === 'online' && side !== undefined && side !== localSide;
+  const skin = own ? racketById(closet?.equipped) : theirs ? racketById(opponentLook?.racket) : undefined;
+  const facts = skin && skin.id !== 'classic' ? skinFacts(position, r, side, theirs) : undefined;
   // The plain racket takes the colour the player picked.
   if (own && !facts && closet?.colour('classic')) fill = closet.colour('classic') + '77';
+  if (theirs && !facts && opponentLook?.racket === 'classic' && opponentLook.colour) fill = opponentLook.colour + '99';
   ctx.beginPath();
   if (facts) {
     ctx.globalAlpha *= 0.94;
@@ -1574,9 +1581,9 @@ function drawCourt(view, flipCourt) {
 // The backgrounds on each half of the court (the app only): mine on my half, the opponent's on theirs (the plain stadium when they
 // have none, as the CPU does). Each reads the score from its own player's side.
 const backdropRuntime = { left: {}, right: {} };
-let opponentLook;   // The background and sound equipped by the other player.
+let opponentLook;   // What the other player has on: background, sound, racket and its colour.
 function sendAppLook() {
-  if (portal === 'app' && closet) send({ type: 'look', background: closet.background, sound: closet.sound });
+  if (portal === 'app' && closet) send({ type: 'look', background: closet.background, sound: closet.sound, racket: closet.equipped, colour: closet.colour(closet.equipped) ?? null });
 }
 function backdropSides(view) {
   if (portal !== 'app' || !closet) return undefined;

@@ -5,6 +5,8 @@ import { originSource, requiresRematchReady } from './origins.js';
 export default {
   fetch(request, env) {
     const url = new URL(request.url);
+    // How many people are connected and playing right now (counts only), to look at before a deploy.
+    if (url.pathname === '/status' && request.method === 'GET') return env.ROOMS.getByName('lobby-2').fetch(request);
     if (url.pathname !== '/play' || request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') {
       return new Response('Not found', { status: 404 });
     }
@@ -27,6 +29,7 @@ export class RoomHub extends DurableObject {
   }
 
   fetch(request) {
+    if (new URL(request.url).pathname === '/status') return Response.json(this.rooms.status(), { headers: { 'cache-control': 'no-store' } });
     if (this.rooms.size >= 256) return new Response('Lobby full', { status: 503 });
     const pair = new WebSocketPair();
     pair[1].accept();
