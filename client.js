@@ -28,7 +28,7 @@ import { createRacketSender } from './net-send.js';
 import { createNetMeter } from './net-quality.js';
 import { inviteUrl, normalizeRoomCode, roomFromLink, roomLink, roomFromInvite } from './room-link.js';
 import { createDemo } from './demo.js';
-import { startHeartbeat, track, trackAppDay, trackVisit } from './analytics.js';
+import { setStatsOff, startHeartbeat, statsOff, track, trackAppDay, trackVisit } from './analytics.js';
 import { features } from './features.js';
 import { createAppStorage } from './app-storage.js';
 import { shareCardImage, shareInvite } from './app-share.js';
@@ -2681,7 +2681,7 @@ function renderTeaser() {
     const entry = board.find(item => item.rank === index + 1);
     const li = document.createElement('li');
     const place = document.createElement('span'); place.className = 'place'; place.textContent = '#' + (index + 1);
-    const who = document.createElement('span'); who.className = 'who'; who.textContent = entry ? (portal === 'app' ? entry.name : 'u/' + entry.name) : (index === 0 && state ? 'be the first' : '—');
+    const who = document.createElement('span'); who.className = 'who'; who.textContent = entry ? (portal === 'app' ? (hiddenNames().includes(entry.name) ? 'hidden' : entry.name) : 'u/' + entry.name) : (index === 0 && state ? 'be the first' : '—');
     const time = document.createElement('span'); time.className = 'time'; time.textContent = entry ? entry.seconds + 's' : '';
     if (!entry) li.dataset.empty = '';
     li.append(place, who, time);
@@ -2692,11 +2692,14 @@ function renderTeaser() {
       flag.className = 'flag';
       if (appGrid) flag.innerHTML = appIcon('flag');
       else flag.textContent = '⚑';
-      flag.setAttribute('aria-label', 'Report ' + entry.name);
+      flag.setAttribute('aria-label', 'Report and block ' + entry.name);
       flag.addEventListener('click', async () => {
         flag.disabled = true;
         const answer = await appAccount.report(state.plan.date, entry.rank);
-        showNotice(answer.ok ? 'REPORTED' : 'COULD NOT REPORT');
+        // Reporting also blocks the name on this phone, whether or not the report got through.
+        hideName(entry.name);
+        who.textContent = 'hidden';
+        showNotice(answer.ok ? 'REPORTED AND HIDDEN' : 'HIDDEN. COULD NOT REPORT');
       });
       li.append(flag);
     }
@@ -2717,6 +2720,13 @@ function renderTeaser() {
   else { label.textContent = 'CHALLENGE'; button.disabled = dailyPending; }
 }
 const renderDaily = renderTeaser;
+
+function hiddenNames() {
+  try { return JSON.parse(localStorage.getItem('oddbirdle-hidden-names')) ?? []; } catch { return []; }
+}
+function hideName(name) {
+  try { localStorage.setItem('oddbirdle-hidden-names', JSON.stringify([...new Set([...hiddenNames(), name])].slice(-200))); } catch { /* not kept */ }
+}
 
 // The button: start a try right away, or (today already cleared) post the card of the clear.
 function onChallenge() {
@@ -3267,7 +3277,8 @@ async function renderPacks() {
   box.replaceChildren(...coinStore.packs.map(pack => {
     const button = document.createElement('button');
     button.type = 'button';
-    button.disabled = !closet.signedIn;
+    // No price from the store yet: nothing to agree to, so nothing to press.
+    button.disabled = !closet.signedIn || !packPrices[pack.id];
     const amount = document.createElement('span');
     amount.innerHTML = appIcon('coins');
     amount.append(' +' + pack.coins);
@@ -3710,7 +3721,7 @@ function initAppAccount(storage) {
     let value;
     try {
       const answer = dialog
-        ? await dialog.prompt({ title: 'Nickname', message: '3 to 16 letters, numbers, _ or -', inputText: appAccount.profile?.nickname ?? '',
+        ? await dialog.prompt({ title: 'Nickname', message: '3 to 16 letters, numbers, _ or -. By saving you agree to the Terms: no offensive, hateful or personal-information names.', inputText: appAccount.profile?.nickname ?? '',
           okButtonTitle: 'Save', cancelButtonTitle: 'Cancel' })
         : { cancelled: false, value: window.prompt('Nickname (3 to 16 letters, numbers, _ or -)', appAccount.profile?.nickname ?? '') };
       if (answer.cancelled || answer.value == null) return;
@@ -3734,6 +3745,14 @@ function initAppAccount(storage) {
     const code = await appAccount.deleteCode();
     say(code ? `Your delete code: ${code}\nKeep it. Entering it at oddbirdle.pages.dev/delete erases your data, even after you remove the app.` : accountText.offline);
   });
+  // Privacy, terms and contact open outside the game (the phone's browser or mail app).
+  const site = serverBase;
+  byId('ac-privacy').addEventListener('click', () => window.open(site + 'privacy', '_blank'));
+  byId('ac-terms').addEventListener('click', () => window.open(site + 'terms', '_blank'));
+  byId('ac-contact').addEventListener('click', () => window.open('mailto:verejohn21@gmail.com?subject=Odd%20Birdle', '_blank'));
+  const showStats = () => { byId('ac-usage').firstElementChild.textContent = 'ANONYMOUS STATS: ' + (statsOff() ? 'OFF' : 'ON'); };
+  byId('ac-usage').addEventListener('click', () => { setStatsOff(!statsOff()); showStats(); });
+  showStats();
   initAppDeleteWarning(() => {
     appMatchRecord.clear();
     say('Your data was deleted.');

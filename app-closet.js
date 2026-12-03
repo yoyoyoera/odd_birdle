@@ -67,7 +67,9 @@ export function createCloset(storage, { account, demo = false, onBackgroundChang
     async sync(profile) {
       // A test build: every skin is already owned, so each can be tried on.
       if (demo) { signedIn = true; load(); state.owned = catalog.map(item => item.id); state.coins = Math.max(state.coins, 600); save(); return true; }
-      signedIn = Boolean(profile?.account);
+      // Offline or no answer: keep what this device already has.
+      if (!profile) return false;
+      signedIn = Boolean(profile.account);
       if (!signedIn) { apply(fresh()); return false; }
       const wallet = await account.wallet();
       if (wallet?.ok) { apply(wallet); return true; }

@@ -30,11 +30,22 @@ if (mine) {
   }
 }
 
+// The player's own switch in the app (ACCOUNT › ANONYMOUS STATS).
+export function statsOff() {
+  try { return localStorage.getItem('oddbirdle-no-stats') === '1'; } catch { return false; }
+}
+export function setStatsOff(off) {
+  try {
+    if (off) localStorage.setItem('oddbirdle-no-stats', '1');
+    else localStorage.removeItem('oddbirdle-no-stats');
+  } catch { /* not kept */ }
+}
+
 // Fire-and-forget anonymous counts; failures never touch the game.
 export function track(name, details = {}) {
   const event = cleanEvent({ name, ...details });
   // GamePix and Y8 builds make no connection but the match server, so nothing is counted there.
-  if (!event || local || mine || silent()) return;
+  if (!event || local || mine || silent() || statsOff()) return;
   try {
     const body = JSON.stringify(event);
     const endpoint = serverBase + 'event';

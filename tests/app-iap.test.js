@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import { generateKeyPairSync } from 'node:crypto';
 import { createTestDb } from '../app-server/test-db.js';
 import { createHandler } from '../app-server/src/index.js';
-import { coinPacks } from '../app-server/src/iap.js';
+import { coinPacks, retryConsumes, consumeRetryMs } from '../app-server/src/iap.js';
+import { clean, deleteUser, guestKeepMs } from '../app-server/src/users.js';
+import { grant } from '../app-server/src/wallet.js';
 import { appAccountToken } from '../app-server/src/apple-store.js';
 import { sha256Hex } from '../app-server/src/util.js';
 import { makeChain } from './helpers/apple-chain.js';
@@ -39,7 +41,7 @@ async function setup({ play } = {}) {
     return g;
   };
   const coins = async who => (await call('GET', '/wallet', { auth: who })).body.coins;
-  return { db, chain, call, player, calls, coins };
+  return { db, env, fetcher, chain, call, player, calls, coins };
 }
 
 const transaction = async (who, extra = {}) => ({
@@ -131,4 +133,73 @@ test('a Google Play purchase is refused when it is pending, unpaid, someone else
   assert.equal((await ctx.call('POST', '/shop/iap', { auth: me, body: { platform: 'android', productId: 'nope', purchaseToken: 'c'.repeat(40) } })).body.reason, 'unknown-product');
   assert.equal((await ctx.call('POST', '/shop/iap', { auth: me, body: { platform: 'android', productId: pack, purchaseToken: 'short' } })).status, 400);
   assert.equal(await ctx.coins(me), 0);
+});
+
+const rows = (ctx, table) => ctx.db.raw.prepare(`SELECT * FROM ${table}`).all();
+
+test('deleting an account keeps its purchases without its id, and they never pay again', async () => {
+  const ctx = await setup();
+  const me = await ctx.player();
+  const signed = ctx.chain.jws(await transaction(me));
+  await ctx.call('POST', '/shop/iap', { auth: me, body: { platform: 'ios', signedTransaction: signed } });
+  await ctx.call('POST', '/rewards/stage', { auth: me, body: { stage: 3 } });
+  assert.equal((await ctx.call('DELETE', '/me', { auth: me })).status, 200);
+  const [row, ...rest] = rows(ctx, 'purchase_archive');
+  assert.equal(rest.length, 0, 'only purchases are kept');
+  assert.deepEqual([row.store, row.transaction_id, row.product, row.coins], ['ios', '2000000123', pack, coinPacks[pack]]);
+  assert.ok(row.purchased_at > 0);
+  assert.match(row.pseudonym, /^[0-9a-f]{32}$/);
+  assert.ok(!JSON.stringify(row).includes(me.userId));
+  assert.equal(rows(ctx, 'ledger').length, 0);
+  assert.equal(rows(ctx, 'iap_receipts').length, 0);
+  const other = await ctx.player();
+  const reused = await ctx.call('POST', '/shop/iap', { auth: other, body: { platform: 'ios', signedTransaction: signed } });
+  assert.equal(reused.body.reason, 'other-account');
+  assert.equal(await grant(ctx.db, other.userId, row.key, row.coins, 'iap'), false);
+  assert.equal(await ctx.coins(other), 0);
+});
+
+test('unused-guest cleanup archives purchase rows too, and the archive is purged after 5 years', async () => {
+  const ctx = await setup();
+  const guest = await ctx.player({ account: false });
+  const bought = Date.now();
+  // A row from before `iap_receipts`: the product is told by the coins.
+  ctx.db.raw.prepare("INSERT INTO ledger VALUES(?, 'iap:android:GPA.9', ?, 'iap', ?)").run(guest.userId, coinPacks[pack], bought);
+  await clean(ctx.db, bought + guestKeepMs + 60_000);
+  const [row] = rows(ctx, 'purchase_archive');
+  assert.deepEqual([row.store, row.transaction_id, row.product], ['android', 'GPA.9', pack]);
+  const year = 365 * 24 * 3600 * 1000;
+  await clean(ctx.db, bought + 5 * year);
+  assert.equal(rows(ctx, 'purchase_archive').length, 1);
+  await clean(ctx.db, bought + 5 * year + 3 * 24 * 3600 * 1000);
+  assert.equal(rows(ctx, 'purchase_archive').length, 0);
+});
+
+test('a failed consume is retried by the daily job, even after the account is deleted, and given up after a week', async () => {
+  let me, down = true, consumed = 0;
+  const ctx = await setup({
+    play: async url => {
+      if (!url.endsWith(':consume')) return Response.json(await googleAnswer(me));
+      if (down) return Response.json({}, { status: 500 });
+      consumed++;
+      return Response.json({});
+    }
+  });
+  me = await ctx.player();
+  const buy = () => ctx.call('POST', '/shop/iap', { auth: me, body: { platform: 'android', productId: pack, purchaseToken: 'd'.repeat(40) } });
+  assert.equal((await buy()).body.earned, coinPacks[pack]);
+  const retry = (at = Date.now()) => retryConsumes(ctx.db, ctx.env, at, ctx.fetcher);
+  assert.equal(await retry(), 0);
+  await deleteUser(ctx.db, me.userId);
+  assert.equal(rows(ctx, 'iap_receipts')[0].consume_token, 'd'.repeat(40));
+  down = false;
+  assert.equal(await retry(), 1);
+  assert.equal(await retry(), 0);
+  assert.equal(consumed, 1);
+  assert.equal(rows(ctx, 'iap_receipts')[0].consume_token, null);
+
+  down = true;
+  ctx.db.raw.prepare("UPDATE iap_receipts SET consume_token = 'old-token-value'").run();
+  assert.equal(await retry(Date.now() + consumeRetryMs + 1000), 0);
+  assert.equal(rows(ctx, 'iap_receipts')[0].consume_token, null);
 });

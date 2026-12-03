@@ -31,8 +31,8 @@ test('app build: marked, offline, no ads or analytics, with the full mobile menu
   assert.match(html, /<html lang="en" data-portal="app" data-orientation="landscape" data-app-menu="classic" data-features="stages online daily shop">/);
   assert.match(html, /<nav id="app-main-menu"[^>]*hidden>/);
   assert.match(html, /data-app-open="stages" hidden><svg[^>]*><use href="#app-icon-stairs"\/><\/svg>STAGES/);
-  const disabledHotPotato = /<button type="button"[^>]* disabled><svg[^>]*><use href="#app-icon-flame"\/><\/svg>\s*<span[^>]*>HOT POTATO<\/span>/g;
-  assert.equal([...html.matchAll(disabledHotPotato)].length, 1); // the CPU one is playable; room mode is not yet
+  const disabledHotPotato = /<button type="button"[^>]* disabled hidden><svg[^>]*><use href="#app-icon-flame"\/><\/svg>\s*<span[^>]*>HOT POTATO<\/span>/g;
+  assert.equal([...html.matchAll(disabledHotPotato)].length, 1); // the CPU one is playable; the room mode stays hidden until it works
   assert.doesNotMatch(html, /id="app-menu-layout"/);
   assert.doesNotMatch(html, /id="stage-(?:prev|next)"/);
   assert.match(html, /<button id="copy-link"[^>]*><svg[^>]*><use href="#app-icon-share-2"/);

@@ -40,7 +40,8 @@ export async function grant(db, userId, key, amount, reason, now = Date.now()) {
   if (!Number.isInteger(amount) || amount <= 0) return false;
   await ensure(db, userId, now);
   const [added] = await db.batch([
-    db.prepare('INSERT OR IGNORE INTO ledger(user_id, key, amount, reason, created_at) VALUES(?1, ?2, ?3, ?4, ?5)').bind(userId, key, amount, reason, now),
+    // A key in the archive (a deleted player's purchase) never pays again.
+    db.prepare('INSERT OR IGNORE INTO ledger(user_id, key, amount, reason, created_at) SELECT ?1, ?2, ?3, ?4, ?5 WHERE NOT EXISTS (SELECT 1 FROM purchase_archive WHERE key = ?2)').bind(userId, key, amount, reason, now),
     db.prepare('UPDATE wallets SET coins = coins + ?3 WHERE user_id = ?1 AND changes() > 0').bind(userId, key, amount)
   ]);
   return added.meta.changes > 0;

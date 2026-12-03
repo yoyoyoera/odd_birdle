@@ -1,11 +1,16 @@
 import { aliasFor } from './alias.js';
 import { codeFrom, normalizeCode, randomHex, randomToken, sameText, sha256Hex, hmac, toHex } from './util.js';
 import { checkNickname } from './nickname.js';
+import { coinPackList } from '../../coin-packs.js';
 
 const day = 24 * 60 * 60 * 1000;
 export const guestKeepMs = 90 * day;
 export const nicknameChangeMs = day;
 export const reportsToHide = 3;
+export const purchaseKeepYears = 5;
+
+// For purchases made before `iap_receipts` existed, the product is told by the number of coins.
+const productByCoins = 'CASE l.amount ' + coinPackList.map(pack => `WHEN ${Number(pack.coins)} THEN '${pack.id}'`).join(' ') + ' END';
 
 export const nameOf = user => user.nickname ?? user.alias;
 
@@ -81,8 +86,16 @@ export async function setNickname(db, user, input, now = Date.now()) {
 }
 
 // Everything about a player: used by "Delete my data" (from the app) and by the code on the web page.
-export async function deleteUser(db, userId) {
+// Purchase records are the exception: they move to `purchase_archive`, without the player's id, in the same transaction.
+export async function deleteUser(db, userId, now = Date.now()) {
   await db.batch([
+    db.prepare(`INSERT OR IGNORE INTO purchase_archive(key, store, transaction_id, product, coins, purchased_at, pseudonym, archived_at)
+      SELECT l.key, CASE WHEN l.key LIKE 'iap:ios:%' THEN 'ios' ELSE 'android' END,
+        substr(l.key, CASE WHEN l.key LIKE 'iap:ios:%' THEN 9 ELSE 13 END),
+        COALESCE(r.product, ${productByCoins}), l.amount, l.created_at, ?2, ?3
+      FROM ledger l LEFT JOIN iap_receipts r ON r.key = l.key WHERE l.user_id = ?1 AND l.reason = 'iap'`).bind(userId, randomHex(16), now),
+    // A receipt still waiting to be consumed stays until the daily job has done it.
+    db.prepare('DELETE FROM iap_receipts WHERE consume_token IS NULL AND key IN (SELECT key FROM ledger WHERE user_id = ?1)').bind(userId),
     db.prepare('DELETE FROM wallets WHERE user_id = ?1').bind(userId),
     db.prepare('DELETE FROM owned_rackets WHERE user_id = ?1').bind(userId),
     db.prepare('DELETE FROM ledger WHERE user_id = ?1').bind(userId),
@@ -121,12 +134,16 @@ export async function reportPlayer(db, reporter, date, rank, now = Date.now()) {
 // Guests nobody has used for 90 days, and tokens and counters that no longer matter.
 export async function clean(db, now = Date.now()) {
   const old = await db.prepare('SELECT id FROM users WHERE is_account = 0 AND last_seen < ?1').bind(now - guestKeepMs).all();
-  for (const { id } of old.results) await deleteUser(db, id);
+  for (const { id } of old.results) await deleteUser(db, id, now);
+  const expired = new Date(now);
+  expired.setUTCFullYear(expired.getUTCFullYear() - purchaseKeepYears);
   await db.batch([
     db.prepare('DELETE FROM tokens WHERE started_at < ?1').bind(now - 2 * day),
     db.prepare('DELETE FROM nonces WHERE expires_at < ?1').bind(now),
     db.prepare('DELETE FROM throttle WHERE window < ?1').bind(Math.floor(now / 3600000) - 3),
-    db.prepare('DELETE FROM errors WHERE last_seen < ?1').bind(now - 60 * day)
+    db.prepare('DELETE FROM errors WHERE last_seen < ?1').bind(now - 60 * day),
+    db.prepare('DELETE FROM purchase_archive WHERE purchased_at < ?1').bind(expired.getTime()),
+    db.prepare('DELETE FROM iap_receipts WHERE consume_token IS NULL AND key NOT IN (SELECT key FROM ledger)')
   ]);
   return old.results.length;
 }

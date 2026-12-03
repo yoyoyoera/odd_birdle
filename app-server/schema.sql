@@ -121,3 +121,25 @@ CREATE TABLE IF NOT EXISTS ledger (
   created_at INTEGER NOT NULL,
   PRIMARY KEY (user_id, key)
 );
+
+-- Purchases (iap.js). `iap_receipts`: which product a ledger key was, and for Google Play the purchase token while Play has
+-- not yet been told the coins were handed out (NULL once done). No player id.
+CREATE TABLE IF NOT EXISTS iap_receipts (
+  key TEXT PRIMARY KEY,
+  product TEXT NOT NULL,
+  consume_token TEXT,
+  created_at INTEGER NOT NULL
+);
+-- Payment and supply records of deleted players, kept 5 years (Korean e-commerce law), then purged. `pseudonym` is random,
+-- made at deletion, and is not worked out from the account, so it cannot be turned back into one.
+CREATE TABLE IF NOT EXISTS purchase_archive (
+  key TEXT PRIMARY KEY,
+  store TEXT NOT NULL,
+  transaction_id TEXT NOT NULL,
+  product TEXT,
+  coins INTEGER NOT NULL,
+  purchased_at INTEGER NOT NULL,
+  pseudonym TEXT NOT NULL,
+  archived_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS purchase_archive_age ON purchase_archive(purchased_at);

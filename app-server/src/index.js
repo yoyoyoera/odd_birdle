@@ -9,7 +9,7 @@ import { consumeNonce, issueNonce, signIn, verifyIdToken } from './login.js';
 import { exchangeCode, open, revokeToken, seal } from './apple.js';
 import { parseReport, recordError } from './errors.js';
 import { buyRacket, claimStage, equipRacket, walletOf } from './wallet.js';
-import { redeemApple, redeemGoogle } from './iap.js';
+import { redeemApple, redeemGoogle, retryConsumes } from './iap.js';
 
 const base = '/api/app/v1';
 
@@ -39,13 +39,13 @@ async function body(request) {
 }
 
 // Revokes Apple's side of the sign-in (if there is one) and removes the player's data.
-async function eraseUser(env, db, userId, fetcher) {
+async function eraseUser(env, db, userId, fetcher, now) {
   const { results } = await db.prepare("SELECT refresh_token_enc FROM identities WHERE user_id = ?1 AND provider = 'apple'").bind(userId).all();
   for (const row of results) {
     const token = row.refresh_token_enc ? await open(env, row.refresh_token_enc) : undefined;
     if (token) await revokeToken(env, token, fetcher).catch(() => false);
   }
-  await deleteUser(db, userId);
+  await deleteUser(db, userId, now);
 }
 
 // `appleRoot` is only for tests (a made-up chain); in production it stays Apple's own root.
@@ -93,7 +93,7 @@ export function createHandler({ fetcher = fetch, now = () => Date.now(), appleRo
         if (!data || typeof data.code !== 'string') return fail('bad-request');
         const user = await findByDeleteCode(db, env, data.code);
         if (!user) return fail('not-found', 404);
-        await eraseUser(env, db, user.id, fetcher);
+        await eraseUser(env, db, user.id, fetcher, now());
         return reply({ ok: true });
       }
 
@@ -134,7 +134,7 @@ export function createHandler({ fetcher = fetch, now = () => Date.now(), appleRo
           return result.ok ? reply(result) : fail(result.reason, result.status);
         }
         case 'DELETE /me':
-          await eraseUser(env, db, user.id, fetcher);
+          await eraseUser(env, db, user.id, fetcher, now());
           return reply({ ok: true });
         case 'POST /logout': {
           const secret = /\.([A-Za-z0-9_-]+)$/.exec(header)?.[1];
@@ -196,6 +196,6 @@ const handler = createHandler();
 
 export default {
   fetch: (request, env) => handler(request, env),
-  // Once a day: guests nobody has used for 90 days, old tokens and counters.
-  scheduled: (event, env) => clean(env.DB)
+  // Once a day: guests nobody has used for 90 days, old tokens, counters and purchase records, and failed consume calls.
+  scheduled: (event, env) => Promise.all([clean(env.DB), retryConsumes(env.DB, env)])
 };
