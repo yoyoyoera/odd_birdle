@@ -138,7 +138,8 @@ export function createAccount({ base, storage, request = (...args) => fetch(...a
         const hashed = await sha256Hex(nonce);
         result = (await plugin.login({
           provider,
-          options: provider === 'apple' ? { scopes: [], nonce: hashed } : { scopes: ['openid'], nonce: hashed }
+          // The Android plugin refuses any `scopes` option unless the activity is changed for it, so none is sent there.
+          options: provider === 'apple' ? { scopes: [], nonce: hashed } : platform === 'android' ? { nonce: hashed } : { scopes: ['openid'], nonce: hashed }
         })).result;
       } catch (error) {
         // Closing the sign-in window is not an error worth showing.

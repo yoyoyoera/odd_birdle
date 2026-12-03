@@ -121,10 +121,12 @@ test('signing in: one-time value from the server, its hash goes to the provider,
 
 test('Android sets up Google only: an Apple block without a redirect address would break Google sign-in too', async () => {
   let setup;
-  const plugins = { SocialLogin: { initialize: async options => { setup = options; }, login: async () => ({ result: { idToken: 'the.id.token' } }) } };
+  let asked;
+  const plugins = { SocialLogin: { initialize: async options => { setup = options; }, login: async options => { asked = options; return { result: { idToken: 'the.id.token' } }; } } };
   assert.equal((await make({ plugins, platform: 'android' }).account.signIn('google')).ok, true);
   assert.ok(setup.google);
   assert.equal('apple' in setup, false);
+  assert.equal('scopes' in asked.options, false);
 });
 
 test('closing the sign-in window is a quiet cancel, and a refused sign-in says why', async () => {

@@ -3409,12 +3409,14 @@ function renderShop(now = new Date()) {
   }));
   const pick = byId('shop-pick');
   const buy = byId('shop-buy');
-  if (!picked) { pick.textContent = kind === 'background' ? 'PICK A BACKGROUND' : kind === 'sound' ? 'PICK A SOUND' : 'PICK A SLOT'; buy.disabled = true; }
+  // Signed out, the buy button is the way in: it says LOG IN and opens the account screen (where the phone's sign-in buttons are).
+  buy.textContent = closet.signedIn ? 'BUY' : 'LOG IN';
+  if (!picked) { pick.textContent = kind === 'background' ? 'PICK A BACKGROUND' : kind === 'sound' ? 'PICK A SOUND' : 'PICK A SLOT'; buy.disabled = closet.signedIn; }
   else {
     const slot = kind === 'racket' ? 'A' + (shelf.indexOf(picked) + 1) : picked.name;
     const owned = closet.has(picked.id);
     pick.textContent = owned ? `${slot} · YOURS` : `${slot} · ◎ ${picked.price}`;
-    buy.disabled = owned || !closet.signedIn;
+    buy.disabled = closet.signedIn && owned;
     if (!closet.signedIn && !owned) byId('shop-message').textContent = `Sign in to buy ${shopGroup[kind]}.`;
   }
   const tray = byId('shop-tray');
@@ -3598,7 +3600,7 @@ function initAppShop(storage) {
   byId('ac-shop').hidden = false;
   byId('ac-shop').addEventListener('click', openShop);
   byId('shop-account').addEventListener('click', openAccount);
-  byId('shop-buy').addEventListener('click', buySelected);
+  byId('shop-buy').addEventListener('click', () => (closet.signedIn ? buySelected() : openAccount()));
   const platform = window.Capacitor?.getPlatform?.() ?? 'web';
   if (!sellsCoins()) return;
   coinStore = createCoinStore({
