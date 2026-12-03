@@ -87,14 +87,11 @@ test('the compass needle turns toward the shuttle without jumping', () => {
 test('the flame skin keeps its own flame, apart from the shuttle\'s', () => {
   const a = {}, b = {};
   for (let i = 0; i < 40; i++) {
-    drawSkin(fakeContext(), 'flame', facts({ state: a, t: i / 60, vx: 400, vy: 0 }));
-    drawSkin(fakeContext(), 'flame', facts({ state: b, t: i / 60, vx: -400, vy: 0 }));
+    drawSkin(fakeContext(), 'flame', facts({ state: a, t: i / 60, x: 100 + i * 6, vx: 400, vy: 0 }));
+    drawSkin(fakeContext(), 'flame', facts({ state: b, t: i / 60, x: 400 - i * 6, vx: -400, vy: 0 }));
   }
-  assert.ok(a.move && b.move && a.move !== b.move);
-  assert.ok(Math.abs(a.move.angle - b.move.angle) > 2, 'the two tails lean opposite ways');
-  const mirrored = {};
-  for (let i = 0; i < 40; i++) drawSkin(fakeContext(), 'flame', facts({ state: mirrored, t: i / 60, vx: 400, vy: 0, mirror: true }));
-  assert.ok(Math.abs(mirrored.move.angle - b.move.angle) < 0.3, 'on a flipped court the tail is turned back to the screen\'s way');
+  assert.ok(a.path && b.path && a.path !== b.path);
+  assert.ok(a.path.at(-1).x < a.path[0].x && b.path.at(-1).x > b.path[0].x, 'the two tails trail opposite ways');
   assert.ok(a.heat > 0.6, 'a fast racket burns brighter');
 });
 

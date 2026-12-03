@@ -2900,7 +2900,7 @@ function paintSkinIcon(context, racket, size, t, colour) {
     drawSkin(context, racket.id, {
       x: centre, y: centre, r, t, ink: palette.ink, colour, score: 1 + Math.floor(t / 1.4) % 15,
       toward: racket.id === 'eyes' ? { dx: Math.cos(a), dy: Math.sin(a * 0.8) * 0.8, dist: 90 } : { dx: Math.cos(a), dy: Math.sin(a), dist: 90 },
-      vx: Math.cos(a + 1.5) * 260, vy: Math.sin(a + 1.5) * 200, sinceHit: 9,
+      vx: Math.cos(a + 1.5) * 260, vy: Math.sin(a + 1.5) * 200, sinceHit: 9, demo: true,
       flash: racket.id === 'minicourt' ? { mine: true, age: (t % 1.6) / 1.6 * 0.5 } : undefined, mirror: false, reduced: false, state: iconStates.get(racket.id) ?? iconStates.set(racket.id, {}).get(racket.id)
     });
   }

@@ -37,7 +37,7 @@ export function aimFlame(dx, dy, t, move = flame) {
 }
 
 // `move` keeps the flame's turning for one burning thing; a second one (a racket) passes its own.
-export function drawHotShuttle(ctx, { x, y, rings, size, vx, vy, heat, t, ink, move }) {
+export function drawHotShuttle(ctx, { x, y, rings, size, vx, vy, heat, t, ink, move, tail = true }) {
   const body = () => {
     ctx.beginPath();
     for (const ring of rings) {
@@ -47,7 +47,7 @@ export function drawHotShuttle(ctx, { x, y, rings, size, vx, vy, heat, t, ink, m
   };
   const alpha = ctx.globalAlpha;
   // A bird that has only just arrived has no tail yet.
-  if (heat > 0.22) {
+  if (tail && heat > 0.22) {
     const grown = (heat - 0.22) / 0.78;
     const strength = tailStrength(rings, size);
     // Away from where it is going; a slow bird's flame leans up.

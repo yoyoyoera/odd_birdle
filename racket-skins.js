@@ -322,13 +322,83 @@ function circleRings(r) {
   return [ring];
 }
 
-// --- 7. Flame: HOT POTATO's burning shuttle on a racket: a tail that follows the swing, and fire licking all the way round -----
-// The tail is the shuttle's own (it points away from the way the racket moves and turns smoothly); the short tongues around
-// the whole rim are extra. All of it is outside the circle: the hitbox is the plain circle, and the game draws its ring over this.
+// --- 7. Flame: a tail along the way the racket has just come, and fire licking all the way round -----------------------
+// The tail follows the real path (so it always trails behind) and splits into three tongues; a racket that holds still
+// has none. All of it is outside the circle: the hitbox is the plain circle, and the game draws its ring over this.
+const trailSeconds = 0.24;
+const trailLength = 4.2;   // in radii, measured along the path from the centre
+
+// Points are kept in radii and in screen directions, so the copy drawn past the court edge (other units, same moment)
+// can use the same path. Returns the path from the racket backwards, as offsets from its centre.
+export function flameTrail(state, p) {
+  const flip = p.mirror ? -1 : 1;
+  let path = state.path ?? [];
+  const head = path[0];
+  if (p.demo) {   // a still picture in a list: pretend it came straight from behind
+    const speed = Math.hypot(p.vx || 0, p.vy || 0) || 1;
+    path = Array.from({ length: 12 }, (_, i) => ({ t: p.t - i * 0.02, x: -(p.vx || 0) * flip / speed * i * 0.4, y: -(p.vy || 0) / speed * i * 0.4 }));
+  } else if (!head || p.t > head.t) {
+    const point = { t: p.t, x: p.x * flip / p.r, y: p.y / p.r };
+    const jumped = head && (p.t - head.t > 0.25 || Math.hypot(point.x - head.x, point.y - head.y) > 8);
+    path = [point, ...(jumped ? [] : path.filter(old => p.t - old.t <= trailSeconds))];
+  }
+  state.path = path;
+  return path.map(point => ({ x: point.x - path[0].x, y: point.y - path[0].y }));
+}
+
+// The path cut to trailLength and resampled evenly; `length` is how much of it there is.
+function spine(points, count = 16) {
+  const at = [0];
+  for (let i = 1; i < points.length; i++) at.push(at[i - 1] + Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y));
+  const length = Math.min(trailLength, at[at.length - 1] ?? 0);
+  const out = [];
+  for (let i = 0, j = 1; i < count; i++) {
+    const want = length * i / (count - 1);
+    while (j < points.length - 1 && at[j] < want) j++;
+    const from = points[j - 1] ?? { x: 0, y: 0 }, to = points[j] ?? from;
+    const u = clamp((want - (at[j - 1] ?? 0)) / ((at[j] - at[j - 1]) || 1), 0, 1);
+    out.push({ x: from.x + (to.x - from.x) * u, y: from.y + (to.y - from.y) * u });
+  }
+  return { out, length };
+}
+
+function flameTail(c, p, points) {
+  const { out, length } = spine(points);
+  const strength = clamp((length - 0.7) / 2, 0, 1);
+  if (!strength) return;
+  const { x, y, r, t } = p;
+  const last = out.length - 1;
+  const alpha = c.globalAlpha;
+  c.globalAlpha = alpha * strength;
+  for (const [colour, wide, long] of [['#d9622f', 1, 1], ['#f09a50', 0.64, 0.8], ['#ffd27f', 0.3, 0.52]]) {
+    c.fillStyle = colour;
+    for (const [side, reach, phase] of [[1, 0.68, 2.2], [-1, 0.78, 4.1], [0, 1, 0]]) {
+      const left = [], right = [];
+      const end = Math.max(2, Math.round(last * reach * long));
+      for (let i = 0; i <= end; i++) {
+        const u = i / end;
+        const before = out[Math.max(0, i - 2)], after = out[Math.min(last, i + 2)];
+        const dx = after.x - before.x, dy = after.y - before.y, d = Math.hypot(dx, dy) || 1;
+        const nx = -dy / d, ny = dx / d;
+        // The outer tongues part from the middle one as they go, and every tongue wags more toward its tip.
+        const shift = side * 0.95 * Math.sin(Math.min(1, u * 1.25) * Math.PI / 2) + Math.sin(t * 19 - u * 6 + phase) * 0.2 * u;
+        const half = (side ? 0.34 : 0.72) * wide * Math.pow(1 - u, 0.85);
+        const px = out[i].x + nx * shift, py = out[i].y + ny * shift;
+        left.push([x + (px + nx * half) * r, y + (py + ny * half) * r]);
+        right.push([x + (px - nx * half) * r, y + (py - ny * half) * r]);
+      }
+      c.beginPath();
+      [...left, ...right.reverse()].forEach(([px, py], i) => c[i ? 'lineTo' : 'moveTo'](px, py));
+      c.closePath();
+      c.fill();
+    }
+  }
+  c.globalAlpha = alpha;
+}
+
 function flame(c, p) {
   const { x, y, r } = p;
   const { state } = step(p);
-  state.move ??= { angle: -Math.PI / 2, spin: 0, time: undefined };
   const speed = Math.hypot(p.vx || 0, p.vy || 0);
   state.heat = state.heat === undefined ? 0.62 : state.heat + (clamp(0.62 + speed / 1100, 0.62, 1) - state.heat) * 0.12;
   const heat = state.heat, t = p.reduced ? 0 : p.t, alpha = c.globalAlpha;
@@ -363,10 +433,12 @@ function flame(c, p) {
     }
   }
   c.globalAlpha = alpha;
-  // The shuttle's own tail, body and glowing rim on top.
+  const points = flameTrail(state, p);
+  if (!p.reduced) flameTail(c, p, points);
+  // HOT POTATO's body and glowing rim on top (without the shuttle's own tail).
   drawHotShuttle(c, {
-    x, y, rings: circleRings(r * 0.96), size: r * 0.95, vx: (p.vx || 0) * flip, vy: p.vy || 0,
-    heat, t, ink: p.ink, move: state.move
+    x, y, rings: circleRings(r * 0.96), size: r * 0.95,
+    heat, t, ink: p.ink, tail: false
   });
   // Inside the disc: a flame of its own, short tongues around a glowing core, in the colours of the fire outside.
   c.save();
