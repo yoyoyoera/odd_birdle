@@ -75,7 +75,7 @@ public class CoinStorePlugin extends Plugin {
         whenReady(call, billing -> billing.queryProductDetailsAsync(
             QueryProductDetailsParams.newBuilder().setProductList(products).build(),
             (result, details) -> {
-                if (result.getResponseCode() == BillingClient.BillingResponseCode.OK) then.accept(details);
+                if (result.getResponseCode() == BillingClient.BillingResponseCode.OK) then.accept(details.getProductDetailsList());
                 else call.reject("products failed", "unavailable");
             }));
     }
