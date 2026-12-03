@@ -69,9 +69,8 @@ html[data-app-menu="grid"] body { overflow: hidden; }
 
 #stage[data-christmas~="left"] :is(#side-label, #cpu-label)[data-side="left"],
 #stage[data-christmas~="right"] :is(#side-label, #cpu-label)[data-side="right"] {
-  padding: .15em .55em;
   color: #fff6df;
-  background: #2e453a;
+  text-shadow: 1px 0 #293b32, -1px 0 #293b32, 0 1px #293b32, 0 -1px #293b32;
   font-size: max(12px, 1.55cqw);
   font-weight: 700;
   line-height: 1.15;
