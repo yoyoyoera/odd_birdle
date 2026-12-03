@@ -5,12 +5,14 @@ import { pathToFileURL } from 'node:url';
 
 // Visits and starts per place the game is played; events from before sources existed count as site.
 function bySource(rows, count) {
-  const sources = ['site', 'crazygames', 'itch', 'newgrounds', 'y8'];
+  const sources = ['site', 'app', 'crazygames', 'itch', 'newgrounds', 'y8'];
   const of = (name, source) => rows.filter(row => row.name === name && (row.source || 'site') === source)
     .reduce((sum, row) => sum + Number(row.n), 0);
   const lines = [`출처별 방문: ${sources.map(source => `${source} ${of('page_view', source)}`).join(' · ')}`,
     `출처별 게임 시작: ${sources.map(source => `${source} ${of('game_start', source)}`).join(' · ')}`];
   // origin_rejected keeps the turned-away host in the mode column.
+  const day = suffix => of('app_' + suffix, 'app');
+  lines.push(`앱: 첫 실행 ${day('day0')} · 다음 날 ${day('day1')} · 2~6일 ${day('day2_6')} · 7일째 ${day('day7')} · 8일 이후 ${day('day8')}`);
   const rejected = rows.filter(row => row.name === 'origin_rejected');
   if (rejected.length) lines.push(`거절된 출처: ${rejected.map(row => `${row.mode} ${row.n}`).join(', ')}`);
   return lines;

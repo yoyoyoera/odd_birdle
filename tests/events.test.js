@@ -119,8 +119,8 @@ test('stats split visits by source and list refused hosts', async () => {
     { name: 'game_start', mode: 'cpu', level: 'random', source: 'itch', n: '2' },
     { name: 'origin_rejected', mode: 'games.example.com', n: '4' }
   ]);
-  assert.match(text, /출처별 방문: site 3 · crazygames 5 · itch 0 · newgrounds 0 · y8 0/);
-  assert.match(text, /출처별 게임 시작: site 0 · crazygames 0 · itch 2 · newgrounds 0 · y8 0/);
+  assert.match(text, /출처별 방문: site 3 · app 0 · crazygames 5 · itch 0 · newgrounds 0 · y8 0/);
+  assert.match(text, /출처별 게임 시작: site 0 · app 0 · crazygames 0 · itch 2 · newgrounds 0 · y8 0/);
   assert.match(text, /거절된 출처: games.example.com 4/);
 });
 

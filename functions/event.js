@@ -6,7 +6,8 @@ export async function onRequestPost({ request, env }) {
   if (Number(request.headers.get('content-length') ?? 0) > 256) return new Response(null, { status: 413 });
   const origin = request.headers.get('Origin');
   // Counted by where the game is embedded; the origin comes from the browser, not the page.
-  const source = originSource(origin);
+  // The phone apps send from their own two origins; they are counted only here (matches have their own rules).
+  const source = ['capacitor://app.oddbirdle', 'https://app.oddbirdle'].includes(origin) ? 'app' : originSource(origin);
   if (!source) {
     console.log('rejected event origin', origin);
     // Record which hosts were turned away (host only) so portal origins can be added.
