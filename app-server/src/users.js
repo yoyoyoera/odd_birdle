@@ -84,7 +84,11 @@ export async function setNickname(db, user, input, now = Date.now()) {
   if (user.nickname_changed_at && now - user.nickname_changed_at < nicknameChangeMs) return { ok: false, reason: 'nickname-taken-today', status: 429 };
   const checked = checkNickname(input);
   if (!checked.ok) return { ...checked, status: 422 };
-  await db.prepare('UPDATE users SET nickname = ?2, nickname_changed_at = ?3 WHERE id = ?1').bind(user.id, checked.nickname, now).run();
+  // One name, one player: another's nickname or alias is refused, whatever the capitals. The check and the change are one
+  // statement, so two players asking at the same moment cannot both get it. A refusal does not use up the day's change.
+  const done = await db.prepare(`UPDATE users SET nickname = ?2, nickname_changed_at = ?3 WHERE id = ?1 AND NOT EXISTS (
+    SELECT 1 FROM users WHERE id <> ?1 AND (lower(nickname) = lower(?2) OR lower(alias) = lower(?2)))`).bind(user.id, checked.nickname, now).run();
+  if (!done.meta.changes) return { ok: false, reason: 'nickname-in-use', status: 409 };
   return { ok: true, name: checked.nickname };
 }
 

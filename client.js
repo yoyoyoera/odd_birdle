@@ -3483,6 +3483,7 @@ function openShop() {
 const accountText = {
   'nickname-invalid': 'Use 3 to 16 letters, numbers, _ or -.',
   'nickname-banned': 'That name is not allowed.',
+  'nickname-in-use': 'That name is already in use.',
   'nickname-taken-today': 'You can change your nickname once a day.',
   'nickname-locked': 'Your nickname was taken down after reports.',
   'login-required': 'Sign in first.',

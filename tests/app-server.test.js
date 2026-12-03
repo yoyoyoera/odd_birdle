@@ -306,6 +306,26 @@ test('signing in turns the guest into an account and keeps their records', async
   assert.equal((await ctx.call('PUT', '/me/nickname', { auth: g, body: { nickname: 'shit' } })).status, 429, 'once a day');
 });
 
+test('one name, one player: a taken nickname or alias is refused whatever the capitals, and the day is not used up', async () => {
+  const ctx = server();
+  const account = async () => {
+    const g = await ctx.guest();
+    ctx.db.raw.prepare('UPDATE users SET is_account = 1 WHERE id = ?').run(g.userId);
+    return g;
+  };
+  const first = await account();
+  const second = await account();
+  const put = (who, nickname) => ctx.call('PUT', '/me/nickname', { auth: who, body: { nickname } });
+  assert.equal((await put(first, 'Mapangi')).body.ok, true);
+  assert.equal((await put(second, 'mAPANGI')).body.reason, 'nickname-in-use');
+  const alias = ctx.db.raw.prepare('SELECT alias FROM users WHERE id = ?').get(first.userId).alias;
+  assert.equal((await put(second, alias.toLowerCase())).body.reason, 'nickname-in-use');
+  assert.equal((await put(second, 'Other_Name')).body.ok, true);
+  // One's own name in other capitals is not "taken".
+  ctx.clock.now += 25 * 3600 * 1000;
+  assert.equal((await put(first, 'MAPANGI')).body.ok, true);
+});
+
 test('a guest cannot choose a nickname', async () => {
   const ctx = server();
   const g = await ctx.guest();
