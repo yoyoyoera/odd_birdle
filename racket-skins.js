@@ -325,32 +325,41 @@ function circleRings(r) {
 // --- 7. Flame: a tail along the way the racket has just come, and fire licking all the way round -----------------------
 // The tail follows the real path (so it always trails behind) and splits into three tongues; a racket that holds still
 // has none. All of it is outside the circle: the hitbox is the plain circle, and the game draws its ring over this.
-const trailSeconds = 0.24;
+const trailSeconds = 0.9;     // how long the way is remembered
+const swingSeconds = 0.16;    // the movement in this window is how long the tail wants to be
+const retract = 0.17;         // after a swing the tail draws back in over about this time, never all at once
 const trailLength = 4.2;   // in radii, measured along the path from the centre
 
 // Points are kept in radii and in screen directions, so the copy drawn past the court edge (other units, same moment)
-// can use the same path. Returns the path from the racket backwards, as offsets from its centre.
+// can use the same path. Returns the path from the racket backwards, as offsets from its centre, and keeps in
+// state.reach how much of it (in radii) is alight.
 export function flameTrail(state, p) {
   const flip = p.mirror ? -1 : 1;
   let path = state.path ?? [];
   const head = path[0];
+  let jumped = false;
   if (p.demo) {   // a still picture in a list: pretend it came straight from behind
     const speed = Math.hypot(p.vx || 0, p.vy || 0) || 1;
     path = Array.from({ length: 12 }, (_, i) => ({ t: p.t - i * 0.02, x: -(p.vx || 0) * flip / speed * i * 0.4, y: -(p.vy || 0) / speed * i * 0.4 }));
+    state.reach = trailLength;
   } else if (!head || p.t > head.t) {
     const point = { t: p.t, x: p.x * flip / p.r, y: p.y / p.r };
-    const jumped = head && (p.t - head.t > 0.25 || Math.hypot(point.x - head.x, point.y - head.y) > 8);
+    jumped = Boolean(head) && (p.t - head.t > 0.25 || Math.hypot(point.x - head.x, point.y - head.y) > 12);
     path = [point, ...(jumped ? [] : path.filter(old => p.t - old.t <= trailSeconds))];
+    let recent = 0;
+    for (let i = 1; i < path.length && p.t - path[i].t <= swingSeconds; i++) recent += Math.hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y);
+    const kept = jumped || !head ? 0 : (state.reach ?? 0) * Math.exp(-(p.t - head.t) / retract);
+    state.reach = Math.min(trailLength, Math.max(recent, kept));
   }
   state.path = path;
   return path.map(point => ({ x: point.x - path[0].x, y: point.y - path[0].y }));
 }
 
 // The path cut to trailLength and resampled evenly; `length` is how much of it there is.
-function spine(points, count = 16) {
+function spine(points, reach, count = 16) {
   const at = [0];
   for (let i = 1; i < points.length; i++) at.push(at[i - 1] + Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y));
-  const length = Math.min(trailLength, at[at.length - 1] ?? 0);
+  const length = Math.min(reach, at[at.length - 1] ?? 0);
   const out = [];
   for (let i = 0, j = 1; i < count; i++) {
     const want = length * i / (count - 1);
@@ -363,8 +372,8 @@ function spine(points, count = 16) {
 }
 
 function flameTail(c, p, points) {
-  const { out, length } = spine(points);
-  const strength = clamp((length - 0.7) / 2, 0, 1);
+  const { out, length } = spine(points, p.reach);
+  const strength = clamp((length - 0.3) / 2, 0, 1);
   if (!strength) return;
   const { x, y, r, t } = p;
   const last = out.length - 1;
@@ -434,7 +443,7 @@ function flame(c, p) {
   }
   c.globalAlpha = alpha;
   const points = flameTrail(state, p);
-  if (!p.reduced) flameTail(c, p, points);
+  if (!p.reduced) flameTail(c, { ...p, reach: state.reach ?? 0 }, points);
   // HOT POTATO's body and glowing rim on top (without the shuttle's own tail).
   drawHotShuttle(c, {
     x, y, rings: circleRings(r * 0.96), size: r * 0.95,
