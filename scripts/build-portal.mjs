@@ -406,7 +406,9 @@ if (name === 'app') {
     if (!/\.(?:html|js|css)$/.test(file)) continue;
     const text = readFileSync(new URL(file, out), 'utf8');
     for (const match of text.matchAll(/https?:\/\/[^"'\s)<>`]+/g)) {
-      if (!(file === 'portal.js' && match[0] === (serverArg ?? 'https://oddbirdle.pages.dev/'))) outside.push(file + ': ' + match[0]);
+      // The privacy and terms pages open in the phone's browser; nothing of them is loaded into the app.
+      const legal = file === 'client.js' && ['https://studiyo.pages.dev/en/privacy/oddbirdle/', 'https://studiyo.pages.dev/terms/oddbirdle/#english'].includes(match[0]);
+      if (!legal && !(file === 'portal.js' && match[0] === (serverArg ?? 'https://oddbirdle.pages.dev/'))) outside.push(file + ': ' + match[0]);
     }
   }
   if (outside.length) throw new Error('app build still reaches outside: ' + outside.join(', '));
