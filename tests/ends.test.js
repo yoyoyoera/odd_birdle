@@ -71,11 +71,12 @@ for (const quick of [false, true]) {
     const received = a.sent.length;
     b.say(look('classic'));
     assert.equal(a.sent.length, received, 'a racket ID is not a background');
+    b.say({ type: 'look', sound: 'sound-cat' });
 
     finish();
     a.say({ type: 'restart', round: 1 });
     assert.deepEqual(a.sides(), ['left', 'right']);
-    assert.deepEqual(a.sent.at(-1), look('weather'));
+    assert.deepEqual(a.sent.at(-1), { ...look('weather'), sound: 'sound-cat' });
     assert.deepEqual(b.sent.at(-1), look('vault'));
 
     a.say(look('stadium'));

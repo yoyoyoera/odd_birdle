@@ -1,6 +1,6 @@
 import { createGame, step, threeTouchLimit } from './game.js';
 import { bombRallyRules } from './stages.js';
-import { racketById } from './rackets.js';
+import { plainBackground, plainSound, racketById } from './rackets.js';
 
 // Quick match: at most this many players wait at once.
 const maxQueue = 200;
@@ -93,8 +93,8 @@ export function createRooms(randomIndex, { silenceMs = silentMs, checkMs = 5000,
     send(room.left, { type: 'start', side: 'left', code: room.code, round: room.round, time, state });
     send(room.right, { type: 'start', side: 'right', code: room.code, round: room.round, time, state });
     for (const [peer, opponent] of [[room.left, room.right], [room.right, room.left]]) {
-      const background = states.get(opponent)?.background;
-      if (background) send(peer, { type: 'look', background });
+      const look = states.get(opponent)?.look;
+      if (look) send(peer, { type: 'look', ...look });
     }
   }
 
@@ -255,12 +255,19 @@ export function createRooms(randomIndex, { silenceMs = silentMs, checkMs = 5000,
       }
 
       if (message.type === 'look') {
-        const id = message.background;
-        if (!known || (id !== null && racketById(id)?.kind !== 'background')) return;
-        const background = id === 'stadium' ? null : id;
-        if ((known.background ?? null) === background) return;
-        known.background = background;
-        if (room?.game) send(peer === room.left ? room.right : room.left, { type: 'look', background });
+        if (!known) return;
+        const previous = known.look ?? {};
+        const { background, sound } = message;
+        const next = { ...previous };
+        if (background === null || racketById(background)?.kind === 'background') {
+          next.background = background === plainBackground.id ? null : background;
+        }
+        if (sound === null || racketById(sound)?.kind === 'sound') {
+          next.sound = sound === plainSound.id ? null : sound;
+        }
+        if (next.background === previous.background && next.sound === previous.sound) return;
+        known.look = next;
+        if (room?.game) send(peer === room.left ? room.right : room.left, { type: 'look', ...next });
         return;
       }
 

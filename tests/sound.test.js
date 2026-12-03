@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { renderEffects, sampleRate } from '../sound-synth.js';
 import { createCueTracker } from '../sound-cues.js';
+import { catalog } from '../rackets.js';
+import { matchSoundSample, soundSkinCue, soundSkinPreview, soundSkinSamples } from '../sound-skins.js';
 
 test('every sound renders finite, audible and not clipping wildly', () => {
   for (const [name, [samples, gain]] of Object.entries(renderEffects())) {
@@ -13,6 +16,80 @@ test('every sound renders finite, audible and not clipping wildly', () => {
     }
     assert.ok(peak > 0.05 && peak * gain < 4, `${name} peak ${peak}`);
   }
+});
+
+test('every paid sound has offline audio files and a shop preview', () => {
+  const paid = catalog.filter(item => item.kind === 'sound' && item.price > 0);
+  assert.equal(paid.length, 9);
+  for (const { id } of paid) {
+    const names = soundSkinSamples(id);
+    assert.ok(names.length);
+    for (const name of names) {
+      const wav = readFileSync(new URL(`../mobile-app/sound-skins/${name}.wav`, import.meta.url));
+      assert.equal(wav.toString('ascii', 8, 12), 'WAVE');
+      assert.ok(wav.length > 2000);
+    }
+    for (const { cue, sample } of soundSkinPreview(id)) {
+      assert.equal(cue, 'hit');
+      assert.ok(names.includes(sample));
+    }
+    assert.equal(soundSkinCue(id, 'hit', { shuttle: { size: 21, vx: 1400, vy: 300 } }),
+      soundSkinCue(id, 'hit', { shuttle: { size: 21, vx: 150, vy: -50 } }), `${id} should sound the same on a smash`);
+    for (const cue of ['pointWon', 'pointLost', 'win', 'lose']) {
+      assert.equal(soundSkinCue(id, cue), undefined, `${id} should use the standard ${cue} cue`);
+    }
+  }
+  assert.equal(soundSkinCue('sound-drums', 'hit', { side: 'right' }), 'drum-high');
+  assert.equal(soundSkinCue('sound-glass', 'hit', { shuttle: { size: 34 } }), 'glass-large');
+  assert.equal(soundSkinCue('sound-cat', 'tick'), undefined);
+});
+
+test('the xylophone starts on C again when a new rally starts', () => {
+  const tracker = createCueTracker();
+  const live = { phase: 'live', flash: 0, score: { left: 0, right: 0 } };
+  for (let i = 0; i < 3; i++) {
+    tracker.cues(live, i * 300);
+    const [cue] = tracker.cues({ ...live, flash: .22 }, i * 300 + 16);
+    assert.equal(soundSkinCue('sound-xylophone', cue, { hit: tracker.hitIndex }), `xylo-${[72, 74, 76][i]}`);
+  }
+  const next = { ...live, score: { left: 1, right: 0 } };
+  tracker.cues(next, 1400);
+  const [cue] = tracker.cues({ ...next, flash: .22 }, 1500);
+  assert.equal(soundSkinCue('sound-xylophone', cue, { hit: tracker.hitIndex }), 'xylo-72');
+});
+
+test('each online player hears the sound equipped by the racket that hit', () => {
+  const tracker = createCueTracker();
+  const live = { phase: 'live', flash: 0, score: { left: 0, right: 0 } };
+  const left = { localSide: 'left', ownSound: 'sound-xylophone', opponentSound: 'sound-cat' };
+  const right = { localSide: 'right', ownSound: 'sound-cat', opponentSound: 'sound-xylophone' };
+  const sample = (cue, player) => matchSoundSample(cue, {
+    ...player, hitter: tracker.hitter, hit: tracker.hitIndex
+  });
+  const tap = (hitter, now) => {
+    tracker.cues(live, now - 10);
+    const [cue] = tracker.cues({ ...live, flash: .22, shuttle: { touchesBy: hitter } }, now);
+    return cue;
+  };
+
+  const first = tap('left', 30);
+  assert.equal(sample(first, left), 'xylo-72');
+  assert.equal(sample(first, right), 'xylo-72');
+  assert.equal(tap('left', 60), undefined); // The server confirming the predicted hit.
+  const reply = tap('right', 110);
+  assert.equal(sample(reply, left), 'cat-hit');
+  assert.equal(sample(reply, right), 'cat-hit');
+  assert.equal(sample(reply, { ...left, opponentSound: undefined }), undefined);
+  assert.equal(sample(tap('left', 400), left), 'xylo-74');
+
+  tracker.cues(live, 600);
+  const [cue] = tracker.cues({ ...live, flash: .22, lastPlayer: 'leftB', shuttle: { touchesBy: 'left' } }, 620);
+  assert.equal(cue, 'hit');
+  assert.equal(sample(cue, left), undefined); // A CPU partner on the same side.
+
+  const [point] = tracker.cues({ ...live, score: { left: 0, right: 1 } }, 700);
+  assert.equal(point, 'pointLost');
+  assert.equal(matchSoundSample(point, { ...left, ownSound: 'sound-coins', opponentSound: 'sound-arcade', hitter: 'right' }), undefined);
 });
 
 test('screen changes become sound cues once each', () => {

@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createCloset, closetKey } from '../app-closet.js';
+import { catalog, kindOf } from '../rackets.js';
 
 // The rackets only (the plain stadium background is always owned too).
-const rackets = closet => closet.owned.filter(id => id !== 'stadium');
+const rackets = closet => closet.owned.filter(id => kindOf(id) === 'racket');
 
 const memory = () => { const items = new Map(); return { getItem: key => items.get(key) ?? null, setItem: (key, value) => items.set(key, String(value)), items }; };
 const wallet = (extra = {}) => ({ ok: true, coins: 100, owned: ['classic', 'eyes'], equipped: 'classic', ...extra });
@@ -12,6 +13,36 @@ const account = (overrides = {}) => ({
   wallet: async () => wallet(), buy: async () => ({ ok: false, reason: 'coins' }), equip: async () => wallet(), claimStage: async () => ({ ok: false }), ...overrides
 });
 const member = { account: true };
+
+test('a test build owns every sound before sign-in and remembers the one equipped', async () => {
+  const storage = memory();
+  const closet = createCloset(storage, { demo: true });
+  assert.deepEqual(closet.owned.filter(id => kindOf(id) === 'sound'), catalog.filter(item => item.kind === 'sound').map(item => item.id));
+  assert.equal(closet.equip('sound-cat'), true);
+  assert.equal(closet.sound, 'sound-cat');
+  assert.equal(closet.equipped, 'classic');
+  assert.equal(createCloset(storage, { demo: true }).sound, 'sound-cat');
+  await closet.sync();
+  assert.equal(closet.sound, 'sound-cat');
+});
+
+test('a synced sound can be selected locally and stays selected across wallet refreshes', async () => {
+  const sent = [];
+  const sounds = [];
+  const storage = memory();
+  const response = wallet({ owned: ['classic', 'sound-duck'] });
+  const closet = createCloset(storage, { account: account({ wallet: async () => response, equip: id => sent.push(id) }), onSoundChange: id => sounds.push(id) });
+  assert.equal(closet.sound, 'standard-sound');
+  await closet.sync(member);
+  assert.equal(closet.equip('sound-cat'), false);
+  assert.equal(closet.equip('sound-duck'), true);
+  assert.deepEqual(sounds, ['sound-duck']);
+  assert.deepEqual(sent, []);
+  await closet.sync(member);
+  assert.equal(createCloset(storage).sound, 'sound-duck');
+  await closet.sync({ account: false });
+  assert.equal(closet.sound, 'standard-sound');
+});
 
 test('a new closet is a guest\'s: the plain racket, no coins, nothing to buy with', async () => {
   const closet = createCloset(memory(), { account: account() });

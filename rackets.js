@@ -1,6 +1,4 @@
-// What the shop sells: racket skins. A skin changes only how your racket looks, never where it hits (the hitbox is always the
-// plain circle). The drawing is in racket-skins.js; this file is the list, the prices (in coins) and the daily shelf, and the
-// server reads it too. The old shapes that changed the hitbox are kept in racket-shapes.js for later.
+// The catalog and daily shelf are shared by the app and the wallet server. Racket skins keep the plain circular hitbox.
 export const plainRadius = 22;
 
 // `colours` (only the skins whose look allows it): the first is the skin's own colour; the player can change it to any colour.
@@ -10,6 +8,7 @@ function skin(id, name, price, note, colours) {
 }
 // A background is cosmetic. The app shows each player's background on their half of an online match.
 const backdrop = (id, name, price, note) => ({ kind: 'background', id, name, price, note });
+const sound = (id, name, note, price = 180) => ({ kind: 'sound', id, name, price, note });
 
 const palette6 = ['#a9d678'];
 
@@ -27,7 +26,17 @@ export const catalog = [
   backdrop('night-platform', 'Midnight Platform', 360, 'A late train rolls through the station when you score.'),
   backdrop('weather', 'Rain Pavilion', 480, 'Parasol in the lead, cloudy at a tie, and terracotta umbrellas in the rain.'),
   backdrop('vault', 'Diamond Auction', 600, 'An antique gold auction hall with a diamond display, bidders and stacks of gold.'),
-  backdrop('christmas-eve', 'Christmas Eve', 480, 'Snow on the rails, Santa and Rudolph in the stands, and presents when you win.')
+  backdrop('christmas-eve', 'Christmas Eve', 480, 'Snow on the rails, Santa and Rudolph in the stands, and presents when you win.'),
+  sound('standard-sound', 'Standard', 'The original game sounds.', 0),
+  sound('sound-duck', 'Duck', 'A quick quack on each hit.'),
+  sound('sound-xylophone', 'Xylophone', 'Each return climbs the scale. A new rally starts on C.'),
+  sound('sound-drums', 'Desk Drums', 'A low thump from the left and a dry tap from the right.'),
+  sound('sound-glass', 'Glass Cup', 'Small shuttles ring high and big shuttles ring low.'),
+  sound('sound-spring', 'Rubber Spring', 'A soft spring pop on each hit.'),
+  sound('sound-arcade', 'Arcade', 'An 8-bit blip on each hit.'),
+  sound('sound-coins', 'Silver Coins', 'A clink of coins on each hit.'),
+  sound('sound-moktak', 'Moktak', 'A hollow wooden tap on each hit.'),
+  sound('sound-cat', 'Cat', 'A short, real meow on every return.')
 ];
 
 // Any #rrggbb the player picks, for a skin that has colours at all; otherwise (or when the saved value is damaged) its own first colour.
@@ -64,6 +73,7 @@ export const itemById = racketById;
 function backdropById(id) { return catalog.find(item => item.id === id); }
 export const plainRacket = catalog[0];
 export const plainBackground = backdropById('stadium');
+export const plainSound = itemById('standard-sound');
 export const kindOf = id => racketById(id)?.kind;
 
 // The daily selection is the same for everyone, online or offline.

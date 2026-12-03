@@ -5,6 +5,8 @@
 import { execFileSync } from 'node:child_process';
 import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { catalog } from '../rackets.js';
+import { soundSkinSamples } from '../sound-skins.js';
 
 // Portals that must make no outside requests carry the font themselves instead of asking Google Fonts.
 // The Android app is one of them: it has to start in airplane mode.
@@ -39,6 +41,23 @@ mkdirSync(out, { recursive: true });
 cpSync(new URL('dist/', root), out, { recursive: true, filter: source => !/(?:fonts\.html|og\.png|ads\.txt)$/.test(source) });
 // The app's back button and background pause; only the app build carries it (client.js loads it there).
 if (name === 'app') cpSync(new URL('app-shell.js', root), new URL('app-shell.js', out));
+if (name === 'app' && appFeatures.includes('shop')) {
+  // Load local audio as a JS module. iOS serves WAV files on its custom scheme as media responses, not HTTP responses.
+  const audio = new URL('mobile-app/sound-skins/', root);
+  const sampleNames = new Set(catalog.filter(item => item.kind === 'sound').flatMap(item => soundSkinSamples(item.id)));
+  const samples = Object.fromEntries([...sampleNames].map(name => {
+    const file = `${name}.wav`;
+    const wav = readFileSync(new URL(file, audio));
+    if (wav.length < 44 || wav.toString('ascii', 0, 4) !== 'RIFF' || wav.toString('ascii', 8, 16) !== 'WAVEfmt ' ||
+        wav.readUInt32LE(16) !== 16 || wav.readUInt16LE(20) !== 1 || wav.readUInt16LE(22) !== 1 ||
+        wav.readUInt32LE(24) !== 44100 || wav.readUInt16LE(34) !== 16 || wav.toString('ascii', 36, 40) !== 'data' ||
+        wav.readUInt32LE(40) !== wav.length - 44 || (wav.length - 44) % 2 !== 0) {
+      throw new Error(`${file} must be a 44.1 kHz, mono, 16-bit PCM WAV`);
+    }
+    return [name, wav.subarray(44).toString('base64')];
+  }));
+  writeFileSync(new URL('sound-skin-samples.js', out), `export const pcm = ${JSON.stringify(samples, null, 2)};\n`);
+}
 
 const indexUrl = new URL('index.html', out);
 let html = readFileSync(indexUrl, 'utf8');

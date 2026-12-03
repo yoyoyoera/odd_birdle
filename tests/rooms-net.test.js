@@ -30,3 +30,28 @@ test('the server echoes a ping so a client can measure its round trip', () => {
 test('the lag window covers a phone on mobile data (buffer up to 250ms plus the trip)', () => {
   assert.ok(lagWindowMs >= 500);
 });
+
+test('the room shares each player’s equipped sound with their opponent', t => {
+  const rooms = createRooms(() => 0);
+  const host = new FakePeer();
+  const guest = new FakePeer();
+  t.after(() => { host.close(); guest.close(); });
+  rooms.attach(host);
+  rooms.attach(guest);
+
+  host.say({ type: 'look', background: 'vault', sound: 'sound-duck' });
+  host.say({ type: 'create' });
+  const { code } = host.sent.find(message => message.type === 'room');
+  guest.say({ type: 'look', sound: 'sound-cat' });
+  guest.say({ type: 'join', code });
+  assert.deepEqual(host.sent.at(-1), { type: 'look', sound: 'sound-cat' });
+  assert.deepEqual(guest.sent.at(-1), { type: 'look', background: 'vault', sound: 'sound-duck' });
+
+  guest.sent.length = 0;
+  host.say({ type: 'look', sound: 'eyes' });
+  assert.deepEqual(guest.sent, []);
+  host.say({ type: 'look', sound: 'standard-sound' });
+  assert.deepEqual(guest.sent.at(-1), { type: 'look', background: 'vault', sound: null });
+  guest.say({ type: 'look', background: 'weather' }); // An older app sends only its background.
+  assert.deepEqual(host.sent.at(-1), { type: 'look', background: 'weather', sound: 'sound-cat' });
+});

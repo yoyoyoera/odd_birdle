@@ -26,7 +26,9 @@ class FakeContext {
   createWaveShaper() { return { connect: next => next }; }
   createGain() { return { gain: { value: 1, setTargetAtTime() {} }, connect: next => next }; }
   createBuffer() { return { copyToChannel() {} }; }
-  createBufferSource() { return { playbackRate: {}, connect: next => next, start() {} }; }
+  createBufferSource() {
+    return { playbackRate: {}, connect: next => next, start: () => this.calls.push('play') };
+  }
 }
 globalThis.window = { AudioContext: FakeContext };
 const { canResume, createSound } = await import('../sound.js');
@@ -88,4 +90,14 @@ test('wake() and the first touch after a call or the background start the sound 
   sound.wake();
   sound.unlock();
   assert.deepEqual(context.calls, []);
+});
+
+test('a missing custom sample never plays the standard hit by mistake', async () => {
+  const sound = createSound();
+  assert.equal(await sound.preview([{ cue: 'hit', sample: 'missing-skin', at: 0 }]), false);
+  const context = contexts.at(-1);
+  sound.play('hit', false, 'missing-skin');
+  assert.ok(!context.calls.includes('play'));
+  sound.play('hit');
+  assert.ok(context.calls.includes('play'));
 });

@@ -15,23 +15,36 @@ const bombBeats = [2.4, 1.8, 1.3, 0.9, 0.6, 0.38, 0.25, 0.16, 0.09, 0.035];
 export function createCueTracker() {
   let previous;
   let lastHit = -Infinity;
+  let hitter;
+  const rallyHits = new Map();
   return {
+    get hitter() { return hitter; },
+    get hitIndex() { return Math.max(0, (rallyHits.get(hitter) ?? 0) - 1); },
     reset() {
       previous = undefined;
+      hitter = undefined;
+      rallyHits.clear();
+      lastHit = -Infinity;
     },
     cues(view, now, localSide = 'left', sharedDevice = false) {
       const cues = [];
       if (!view) return cues;
       const text = view.eventText ?? '';
       const fresh = (view.pops ?? []).filter(pop => pop.progress < 0.12).length;
+      if (view.phase !== 'live' || (view.score && previous?.score &&
+          (view.score.left !== previous.score.left || view.score.right !== previous.score.right))) rallyHits.clear();
       if (previous) {
         if (view.bombBurst && (!previous.bombBurst || view.bombBurst.age < previous.bombBurst.age)) cues.push('shock');
         const fuse = view.bomb?.lit ? view.bomb.fuse : undefined;
         if (bombBeats.some(beat => previous.fuse > beat && fuse <= beat)) cues.push('tick');
         // The trampoline's throw-back lights the hit ring but is not a racket hit: it has its own sound.
         const trampolineThrow = view.trampoline?.press && view.trampoline.press.age < 0.3;
-        if ((view.flash ?? 0) > (previous.flash ?? 0) + 0.05 && now - lastHit > sameHitMs && !trampolineThrow) {
+        const struckBy = view.lastPlayer ?? view.shuttle?.touchesBy ?? view.strike?.side;
+        const differentHitter = struckBy && hitter && struckBy !== hitter;
+        if ((view.flash ?? 0) > (previous.flash ?? 0) + 0.05 && (differentHitter || now - lastHit > sameHitMs) && !trampolineThrow) {
           lastHit = now;
+          hitter = struckBy;
+          rallyHits.set(hitter, (rallyHits.get(hitter) ?? 0) + 1);
           // While BALLOON is on, a racket hit is a deep "doong" (the shuttle is a balloon).
           cues.push(view.effect === 'balloon' ? 'doong' : 'hit');
         }

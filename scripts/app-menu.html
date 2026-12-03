@@ -77,16 +77,18 @@
           <div id="app-shop-categories" role="group" aria-label="Shop category">
             <button type="button" data-app-shop-category="racket" aria-pressed="true">RACKET</button>
             <button type="button" data-app-shop-category="background" aria-pressed="false">BACKGROUND</button>
-            <button type="button" data-app-shop-category="sound" aria-pressed="false" hidden>SOUND</button>
+            <button type="button" data-app-shop-category="sound" aria-pressed="false">SOUND</button>
           </div>
-          <p id="app-shop-empty" role="status" hidden></p>
           <div id="app-shop-packs" hidden></div>
           <p id="app-shop-pack-message" role="status" hidden></p>
           <div id="app-shop-actions"></div>
         </section>
         <section id="app-equipped" class="app-menu-surface">
           <h3>EQUIPPED</h3>
-          <div id="app-equipped-preview"><strong id="app-equipped-name"></strong><p id="app-equipped-empty" hidden></p></div>
+          <div id="app-equipped-preview">
+            <button id="app-sound-preview" type="button" data-app-icon="volume" hidden>LISTEN</button>
+            <strong id="app-equipped-name"></strong>
+          </div>
         </section>
       </div>
     </section>

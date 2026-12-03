@@ -50,6 +50,7 @@ const stagesOn = portal === 'reddit' || (portal === 'app' && features.stages);
 import { landscapeOnly, touchLayout } from './touch-layout.js';
 import { createSound } from './sound.js';
 import { createCueTracker } from './sound-cues.js';
+import { matchSoundSample, soundSkinPreview, soundSkinSamples } from './sound-skins.js';
 import {
   createJuiceTracker, dustAt, hintSeen, juiceKeys, juiceTiming, makeDust, markHintSeen, noteCpuWin,
   resetJuiceRecords, shockFlicker, shockJolt, squashAmount
@@ -640,6 +641,7 @@ function syncAppMenu(next, message, roomAction) {
 function setMode(next, message = '', roomAction = next === 'join' ? 'join' : 'create') {
   const previousBase = courtBasePalette();
   if (next !== mode) soundCues.reset();
+  if (mode === 'shop' && next !== 'shop') sound.stopPreview();
   mode = next;
   if (portal === 'app' && courtBounds && previousBase !== courtBasePalette()) paintAppBackground(courtBounds);
   menu.hidden = next !== 'menu' || appGrid;
@@ -731,10 +733,9 @@ function connect(request, via = request.type === 'join' ? 'code' : 'create') {
   socket = connection;
   connection.addEventListener('open', () => {
     if (socket !== connection) return;
+    sendAppLook();
     if (queueing) updateQueue();
     else send({ ...request, restartBarrier: coordinatedBreak, touchLimit: threeTouchLimit });
-    // Tell the other player which background is on, so each half of the court shows its owner's.
-    if (portal === 'app' && closet?.background) send({ type: 'look', background: closet.background });
   });
   connection.addEventListener('message', ({ data }) => {
     if (socket !== connection) return;
@@ -751,10 +752,15 @@ function connect(request, via = request.type === 'join' ? 'code' : 'create') {
         roomOpen(message.code);
         track('room_create');
         break;
-      case 'look':
-        // What the other player has on (checked: a plain id of something we know, or nothing).
-        opponentLook = typeof message.background === 'string' && backdropIds.includes(message.background) ? { background: message.background } : undefined;
+      case 'look': {
+        const { background, sound: soundId } = message;
+        opponentLook = {
+          background: backdropIds.includes(background) ? background : undefined,
+          sound: racketById(soundId)?.kind === 'sound' ? soundId : undefined
+        };
+        if (closet) sound.prepareSamples(soundSkinSamples(opponentLook.sound));
         break;
+      }
       case 'queued':
         quick.queued = true;
         showQueueStatus();
@@ -1059,7 +1065,7 @@ function predictedView(view, time) {
     const projected = drawStrike(prediction.shuttle, prediction.motion, Math.min(elapsed, 280), prediction.force);
     if (!prediction.confirmed && view.shuttle.flight === prediction.shuttle.flight && elapsed < 280) {
       prediction.lastPose = projected;
-      return { ...view, shuttle: projected, flash: Math.max(0, 0.22 - elapsed / 1000) };
+      return { ...view, shuttle: { ...projected, touchesBy: localSide }, flash: Math.max(0, 0.22 - elapsed / 1000) };
     }
     const pose = prediction.lastPose ?? projected;
     prediction.correction = { started: time, x: pose.x - view.shuttle.x, y: pose.y - view.shuttle.y };
@@ -1568,7 +1574,10 @@ function drawCourt(view, flipCourt) {
 // The backgrounds on each half of the court (the app only): mine on my half, the opponent's on theirs (the plain stadium when they
 // have none, as the CPU does). Each reads the score from its own player's side.
 const backdropRuntime = { left: {}, right: {} };
-let opponentLook;   // { background } the other player sent
+let opponentLook;   // The background and sound equipped by the other player.
+function sendAppLook() {
+  if (portal === 'app' && closet) send({ type: 'look', background: closet.background, sound: closet.sound });
+}
 function backdropSides(view) {
   if (portal !== 'app' || !closet) return undefined;
   const online = mode === 'online';
@@ -2236,9 +2245,14 @@ function advanceFrame(time) {
   // Windy Day: a quiet wind bed runs under the whole stage.
   sound.setBed('wind', mode === 'solo' && selectedStage?.rules.permanent === 'wind' && !stageIntroRemaining && !gamePaused && view.phase !== 'finished');
   if ((mode === 'solo' || mode === 'online') && !stageIntroRemaining) {
-    for (const cue of soundCues.cues(drawing, time, mode === 'solo' ? 'left' : localSide, duo)) {
+    const ownSide = mode === 'online' ? localSide : 'left';
+    for (const cue of soundCues.cues(drawing, time, ownSide, duo)) {
       sound.play(cue, Boolean(view.shuttleCalls) &&
-        (cue.startsWith('shuttle') || cue === 'pointWon' || cue === 'pointLost' || cue === 'win' || cue === 'lose'));
+        (cue.startsWith('shuttle') || cue === 'pointWon' || cue === 'pointLost' || cue === 'win' || cue === 'lose'),
+      closet && matchSoundSample(cue, {
+        localSide: ownSide, ownSound: closet.sound, opponentSound: mode === 'online' ? opponentLook?.sound : undefined,
+        hitter: soundCues.hitter, hit: soundCues.hitIndex, shuttle: drawing.shuttle, mirrored: mirrored()
+      }));
     }
   }
   const pose = drawing.shuttle;
@@ -2890,6 +2904,7 @@ function paintSkinIcon(context, racket, size, t, colour) {
 const iconStates = new Map();
 function racketIcon(racket, size) {
   if (racket.kind === 'background') return backdropIcon(racket, size);
+  if (racket.kind === 'sound') return appIcon('volume');
   const colour = closet?.colour(racket.id);
   if (racket.id !== 'classic' && !reduceMotion.matches) {
     // Moving skins move in the lists too, so their charm shows; one shared timer paints all of them (see runLiveIcons).
@@ -3015,6 +3030,7 @@ function backdropIcon(item, size) {
 // The racket in hand, held up while one shuttle bounces on it: tok, tok, tok.
 function startPreview() {
   stopPreview();
+  if (appShopCategory === 'sound') return;
   const previewState = {};
   const sceneState = {};
   const canvas = byId('ac-preview');
@@ -3085,14 +3101,17 @@ function renderRackets() {
   const wrap = byId('ac-rackets-wrap');
   wrap.hidden = !closet;
   if (!closet) return;
-  setText(byId('ac-rackets-note'), appShopCategory === 'background' ? 'Backgrounds change what you see behind the court.' : 'Skins change how your racket looks.');
-  const kind = appShopCategory === 'background' ? 'background' : 'racket';
-  const wearing = kind === 'background' ? closet.background : closet.equipped;
+  const kind = appShopCategory === 'coins' ? 'racket' : appShopCategory;
+  const wearing = { background: closet.background, sound: closet.sound, racket: closet.equipped }[kind];
+  setText(byId('ac-rackets-note'), kind === 'background' ? 'Backgrounds change what you see behind the court.'
+    : kind === 'sound' ? 'Tap a sound to equip it.' : 'Skins change how your racket looks.');
   if (appGrid) setText(byId('app-equipped-name'), racketById(wearing).name);
   const row = byId('ac-rackets');
-  const first = !row.dataset.ready;
+  const first = row.dataset.category !== kind;
   const kept = row.scrollLeft;
-  if (first) { row.dataset.ready = '1'; dragScroll(row); }
+  row.dataset.category = kind;
+  if (!row.dataset.ready) { row.dataset.ready = '1'; dragScroll(row); }
+  if (appGrid) row.setAttribute('aria-label', `Owned ${shopGroup[kind]}`);
   row.replaceChildren(...closet.owned.filter(id => racketById(id)?.kind === kind).map(id => {
     const racket = racketById(id);
     const button = document.createElement('button');
@@ -3102,8 +3121,16 @@ function renderRackets() {
     button.setAttribute('aria-label', racket.name);
     button.setAttribute('aria-selected', String(id === wearing));
     button.innerHTML = racketIcon(racket, 44);
+    if (kind === 'sound') {
+      const label = document.createElement('span');
+      label.textContent = racket.name;
+      button.append(label);
+    }
     button.addEventListener('click', () => {
-      if (closet.equip(id)) { renderRackets(); startPreview(); }
+      if (!closet.equip(id)) return;
+      renderRackets();
+      if (kind === 'sound') previewShopSound(id);
+      else startPreview();
     });
     return button;
   }));
@@ -3234,34 +3261,35 @@ function renderColours() {
 }
 
 const shopHint = { picked: undefined, dropped: undefined };
+const shopGroup = { racket: 'rackets', background: 'backgrounds', sound: 'sounds' };
+
+function previewShopSound(id) {
+  sound.preview(soundSkinPreview(id)).then(played => {
+    if (played === false && mode === 'shop' && appShopCategory === 'sound') {
+      setText(byId('shop-message'), 'Sound preview is unavailable.');
+    }
+  });
+}
 
 function showShopCategory(category) {
   const changed = category !== appShopCategory;
+  if (changed) sound.stopPreview();
   appShopCategory = category;
-  const shelves = category === 'racket' || category === 'background';
+  const shelves = Object.hasOwn(shopGroup, category);
   for (const button of byId('app-shop-categories').querySelectorAll('[data-app-shop-category]')) {
     button.setAttribute('aria-pressed', String(button.dataset.appShopCategory === category));
   }
   byId('app-shop-coins-open')?.setAttribute('aria-pressed', String(category === 'coins'));
-  // What you have on is of the kind you are looking at: rackets show the racket in hand and your rackets, backgrounds the one on and
-  // yours; sounds will list theirs once there are some to own.
-  const kind = category === 'background' || category === 'sound' ? category : 'racket';
+  const kind = shelves ? category : 'racket';
   const equipped = byId('app-equipped');
   if (equipped) equipped.dataset.category = kind;
-  const equippedNote = byId('app-equipped-empty');
-  if (equippedNote) {
-    equippedNote.hidden = kind !== 'sound';
-    equippedNote.textContent = 'The standard sounds are on. Sounds you buy will be listed here.';
-  }
+  byId('app-sound-preview').hidden = kind !== 'sound';
   if (changed && shelves) { shopHint.picked = undefined; byId('shop-message').textContent = ''; }
   setText(byId('shop-when'), shopClockText());
   const coins = category === 'coins';
   for (const id of ['shop-when', 'shop-shelf', 'app-shop-actions', 'shop-message']) byId(id).hidden = !shelves;
   byId('app-shop-packs').hidden = !coins;
   byId('app-shop-pack-message').hidden = !coins;
-  const empty = byId('app-shop-empty');
-  empty.hidden = shelves || coins;
-  empty.textContent = shelves || coins ? '' : 'No sounds available.';
   if (shelves && closet) { renderShop(); renderRackets(); startPreview(); }
   if (coins) renderPacks();
 }
@@ -3330,15 +3358,15 @@ function mountCoinButton() {
 function renderShop(now = new Date()) {
   const today = now.toISOString().slice(0, 10);
   shopShelfDate = today;
-  const backgrounds = appShopCategory === 'background';
-  const shelf = shelfFor(today, 3, backgrounds ? 'background' : 'racket');
+  const kind = appShopCategory === 'coins' ? 'racket' : appShopCategory;
+  const shelf = shelfFor(today, 3, kind);
   const picked = shelf.find(racket => racket.id === shopHint.picked);
   const coins = byId('shop-coins');
   shopAmount(coins, closet.coins);
   coins.setAttribute('aria-label', `Coins: ${closet.coins}`);
   const shelfElement = byId('shop-shelf');
-  shelfElement.dataset.category = backgrounds ? 'background' : 'racket';
-  if (appGrid) shelfElement.setAttribute('aria-label', backgrounds ? 'Shop backgrounds' : 'Shop rackets');
+  shelfElement.dataset.category = kind;
+  if (appGrid) shelfElement.setAttribute('aria-label', `Shop ${shopGroup[kind]}`);
   shelfElement.replaceChildren(...shelf.map((racket, index) => {
     const owned = closet.has(racket.id);
     const tile = document.createElement('button');
@@ -3362,24 +3390,25 @@ function renderShop(now = new Date()) {
     name.className = 'rname';
     name.textContent = racket.name;
     tile.innerHTML = racketIcon(racket, 56);
-    if (!backgrounds) tile.append(code);
+    if (kind === 'racket') tile.append(code);
     tile.append(name, price);
     tile.addEventListener('click', () => {
       shopHint.picked = racket.id;
       byId('shop-message').textContent = owned ? appGrid ? 'Equip it on the right.' : 'You have it. Put it on in ACCOUNT.' : '';
+      if (kind === 'sound') previewShopSound(racket.id);
       renderShop();
     });
     return tile;
   }));
   const pick = byId('shop-pick');
   const buy = byId('shop-buy');
-  if (!picked) { pick.textContent = backgrounds ? 'PICK A BACKGROUND' : 'PICK A SLOT'; buy.disabled = true; }
+  if (!picked) { pick.textContent = kind === 'background' ? 'PICK A BACKGROUND' : kind === 'sound' ? 'PICK A SOUND' : 'PICK A SLOT'; buy.disabled = true; }
   else {
-    const slot = backgrounds ? picked.name : 'A' + (shelf.indexOf(picked) + 1);
+    const slot = kind === 'racket' ? 'A' + (shelf.indexOf(picked) + 1) : picked.name;
     const owned = closet.has(picked.id);
     pick.textContent = owned ? `${slot} · YOURS` : `${slot} · ◎ ${picked.price}`;
     buy.disabled = owned || !closet.signedIn;
-    if (!closet.signedIn && !owned) byId('shop-message').textContent = backgrounds ? 'Sign in to buy backgrounds.' : 'Sign in to buy rackets.';
+    if (!closet.signedIn && !owned) byId('shop-message').textContent = `Sign in to buy ${shopGroup[kind]}.`;
   }
   const tray = byId('shop-tray');
   const dropped = racketById(shopHint.dropped);
@@ -3387,14 +3416,14 @@ function renderShop(now = new Date()) {
   tray.innerHTML = dropped ? racketIcon(dropped, 38) : '';
 }
 
-const shopFailure = { coins: 'Not enough coins.', login: 'Sign in to buy rackets.', owned: 'You already have it.', shelf: 'It left the shelf. Look again.', offline: 'No connection.' };
+const shopFailure = { coins: 'Not enough coins.', login: 'Sign in to buy it.', owned: 'You already have it.', shelf: 'It left the shelf. Look again.', offline: 'No connection.' };
 
 async function buySelected() {
   const racket = racketById(shopHint.picked);
   if (!racket) return;
   byId('shop-buy').disabled = true;
   const result = await closet.buy(racket.id);
-  const added = appGrid ? `${racket.name} added to your ${racket.kind === 'background' ? 'backgrounds' : 'rackets'}.` : `${racket.name} dropped. Put it on in ACCOUNT.`;
+  const added = appGrid ? `${racket.name} added to your ${shopGroup[racket.kind]}.` : `${racket.name} dropped. Put it on in ACCOUNT.`;
   byId('shop-message').textContent = result.ok ? added : shopFailure[result.reason] ?? 'Could not buy it.';
   shopHint.dropped = result.ok ? racket.id : undefined;
   renderShop();
@@ -3529,11 +3558,17 @@ function initAppShop(storage) {
     // Only a test build lists `shopdemo` (scripts/build-portal.mjs); a store build never does, and the website has no list.
     demo: /\bshopdemo\b/.test(document.documentElement.dataset.features ?? ''),
     onBackgroundChange: applyAppBackgroundPalette,
+    onSoundChange: id => {
+      sound.prepareSamples(soundSkinSamples(id));
+      sendAppLook();
+    },
     account: {
       wallet: () => appAccount.wallet(), buy: id => appAccount.buy(id), equip: id => appAccount.equip(id), claimStage: stage => appAccount.claimStage(stage)
     }
   });
   applyAppBackgroundPalette(closet.background);
+  sound.prepareSamples(soundSkinSamples(closet.sound));
+  byId('app-sound-preview').addEventListener('click', () => previewShopSound(closet.sound));
   byId('ac-shop').hidden = false;
   byId('ac-shop').addEventListener('click', openShop);
   byId('shop-account').addEventListener('click', openAccount);
@@ -3695,7 +3730,8 @@ function initAppDeleteWarning(onDeleted) {
 function initAppAccount(storage) {
   const platform = window.Capacitor?.getPlatform?.() ?? 'web';
   appAccount = createAccount({ base: serverBase, storage, plugins: window.Capacitor?.Plugins, platform });
-  const say = text => { byId('ac-message').textContent = text; };
+  // The side column scrolls: bring the answer into view, or a refusal looks like nothing happened.
+  const say = text => { byId('ac-message').textContent = text; if (text) byId('ac-message').scrollIntoView({ block: 'nearest' }); };
   // The daily card sits on the menu, with the first five to clear it; the account is one tap away from it.
   byId('daily-teaser').hidden = false;
   byId('teaser-account').hidden = false;
@@ -3725,7 +3761,7 @@ function initAppAccount(storage) {
     let value;
     try {
       const answer = dialog
-        ? await dialog.prompt({ title: 'Nickname', message: '3 to 16 letters, numbers, _ or -. By saving you agree to the Terms: no offensive, hateful or personal-information names.', inputText: appAccount.profile?.nickname ?? '',
+        ? await dialog.prompt({ title: 'Nickname', message: '3 to 16 letters, numbers, _ or -. You can change it once a day. By saving you agree to the Terms: no offensive, hateful or personal-information names.', inputText: appAccount.profile?.nickname ?? '',
           okButtonTitle: 'Save', cancelButtonTitle: 'Cancel' })
         : { cancelled: false, value: window.prompt('Nickname (3 to 16 letters, numbers, _ or -)', appAccount.profile?.nickname ?? '') };
       if (answer.cancelled || answer.value == null) return;
@@ -3734,8 +3770,8 @@ function initAppAccount(storage) {
       return;
     }
     const result = await appAccount.setNickname(value);
+    await renderAccount();
     say(result.ok ? 'Saved.' : accountText[result.reason] ?? 'Could not save.');
-    renderAccount();
     refreshDaily();
   });
   byId('ac-signout').addEventListener('click', async () => {

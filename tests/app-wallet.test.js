@@ -197,6 +197,31 @@ test('a background is bought from its own shelf, kept in its own slot, and never
   assert.equal((await ctx.call('PUT', '/wallet/equip', { auth: me, body: { id: 'stadium' } })).body.background, 'stadium');
 });
 
+test('three sounds rotate each day, and buying a sound does not change the racket or background', async () => {
+  const ctx = await setup();
+  const me = await ctx.player();
+  const first = (await ctx.call('GET', '/wallet', { auth: me })).body;
+  const stocked = shelfFor(utcDate(ctx.clock.now), 3, 'sound');
+  assert.equal(stocked.length, 3);
+  assert.deepEqual(first.soundShelf, stocked.map(({ id, price }) => ({ id, price })));
+  const [sound] = stocked;
+  ctx.db.raw.prepare('UPDATE wallets SET coins = 500 WHERE user_id = ?').run(me.userId);
+  const updated = (await ctx.call('POST', '/shop/buy', { auth: me, body: { id: sound.id } })).body;
+  assert.equal(updated.coins, 500 - sound.price);
+  assert.ok(updated.owned.includes(sound.id));
+  assert.equal(updated.equipped, first.equipped);
+  assert.equal(updated.background, first.background);
+  assert.equal((await ctx.call('PUT', '/wallet/equip', { auth: me, body: { id: sound.id } })).status, 400);
+  for (let day = 1; day <= 14; day++) {
+    ctx.clock.now += 86400000;
+    if (shelfFor(utcDate(ctx.clock.now), 3, 'sound').every(item => item.id !== sound.id)) break;
+  }
+  assert.equal((await ctx.call('POST', '/shop/buy', { auth: me, body: { id: sound.id } })).body.reason, 'not-on-shelf');
+  const later = (await ctx.call('GET', '/wallet', { auth: me })).body;
+  assert.notDeepEqual(later.soundShelf, first.soundShelf);
+  assert.ok(later.owned.includes(sound.id));
+});
+
 test('the wallet lists the stages that were actually paid, once each', async () => {
   const ctx = await setup();
   const me = await ctx.player();

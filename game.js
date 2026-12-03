@@ -1236,7 +1236,7 @@ export function createGame({ withCpu = false, twoPlayers = false, quickEvents = 
   function networkShuttlePose() {
     return { ...shuttlePose(), baseSize: shuttle.size,
       touchLimitReachedFor: touchesLeft(lastHitter) === 0 ? lastHitter : undefined,
-      touches: consecutiveTouches, touchesBy: lastHitter, vy: shuttle.vy };
+      touches: consecutiveTouches, touchesBy: lastHitter, vx: shuttle.vx, vy: shuttle.vy };
   }
 
   function updateOutline() {

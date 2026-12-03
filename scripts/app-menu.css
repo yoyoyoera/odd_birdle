@@ -274,7 +274,6 @@ html[data-app-menu="grid"] #app-daily-rankings #teaser-board li {
 #app-shop-packs button { display: grid; place-content: center; gap: 4px; min-height: 64px; padding: 6px; font-size: clamp(11px, 1.9cqw, 17px); }
 #app-shop-packs button small { font-size: .8em; opacity: .75; }
 #app-shop-pack-message { margin: 0; text-align: center; font-size: 13px; min-height: 1.2em; }
-#app-shop-empty { flex: 1; display: grid; place-content: center; margin: 0; text-align: center; font-size: 14px; opacity: .75; }
 html[data-app-menu="grid"] #app-custom-shop #shop-coins { padding: 0; font-size: 15px; background: none; line-height: 1.1; white-space: nowrap; }
 html[data-app-menu="grid"] #app-custom-shop #shop-when { margin: 0; opacity: .7; }
 #app-custom-shop #shop-shelf { align-items: stretch; }
@@ -384,6 +383,7 @@ html[data-app-menu="grid"] #ac-side :is(#ac-nick, #ac-actions button, #ac-provid
 }
 html[data-app-menu="grid"] #ac-side button .app-menu-icon { width: clamp(16px, 2.25cqw, 22px); height: auto; aspect-ratio: 1; }
 html[data-app-menu="grid"] #ac-side button span { overflow-wrap: anywhere; }
+html[data-app-menu="grid"] #ac-message { flex: none; margin: 0 0 8px; }
 html[data-app-menu="grid"] #ac-message:empty { display: none; }
 html[data-app-menu="grid"] :is(#account-panel button, #shop-panel button),
 html[data-app-menu="grid"] :is(#sound-toggle, #touch-tune-toggle, #guide-skip, .tune-step),
@@ -474,9 +474,13 @@ html[data-app-menu="grid"] #stage-list button[data-boss][data-cleared] { --stage
 /* Holding a picture must not lift it off the page (iPhone's drag preview), and nothing here is for selecting. */
 html[data-portal="app"] img { -webkit-user-drag: none; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; pointer-events: none; }
 html[data-portal="app"] #app-customize-panel, html[data-portal="app"] #app-customize-panel * { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
-#app-equipped-empty { margin: 0; align-self: center; text-align: center; font-size: 13px; opacity: .75; padding: 0 12px; }
-#app-equipped-empty[hidden] { display: none; }
 #app-equipped[data-category="background"] #ac-colour-open,
-#app-equipped[data-category="sound"] :is(#ac-preview, #app-equipped-name, #ac-rackets-wrap, #ac-colour-open) { display: none !important; }
+#app-equipped[data-category="sound"] :is(#ac-preview, #ac-colour-open) { display: none !important; }
+#app-sound-preview { grid-row: 1; display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; }
+#app-sound-preview[hidden] { display: none; }
+#app-equipped #ac-rackets[data-category="sound"] .rk {
+  flex-basis: 76px; width: 76px; gap: 1px; font-size: 10px; white-space: nowrap;
+}
+#app-equipped #ac-rackets[data-category="sound"] .rk svg { width: 16px; height: 16px; }
 
 html[data-portal="app"] canvas.live-icon { pointer-events: none; display: block; background: transparent !important; box-shadow: none; border: 0; border-radius: 0; aspect-ratio: auto; }

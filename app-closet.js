@@ -1,46 +1,49 @@
 // The player's rackets: which ones they own, which one they hold, and the coins to buy more (the shop, section 14 of the plan).
 // The account's wallet on the server is the truth. This keeps a copy on the device so the screens work without waiting, and
 // a guest (no account) has only the plain racket and no coins.
-import { catalog, racketById, plainRacket, plainBackground, colourOf, hexColour } from './rackets.js';
+import { catalog, racketById, plainRacket, plainBackground, plainSound, colourOf, hexColour } from './rackets.js';
 
 export const closetKey = 'oddbirdle-closet';
 
 // `demo` is for test builds only (feature `shopdemo`): the shop works on the device alone, with coins to spend and nothing sent.
-export function createCloset(storage, { account, demo = false, onBackgroundChange, onClaimedChange } = {}) {
+const slots = { racket: 'equipped', background: 'background', sound: 'sound' };
+
+export function createCloset(storage, { account, demo = false, onBackgroundChange, onClaimedChange, onSoundChange } = {}) {
   let state;
-  let signedIn = false;
+  let signedIn = demo;
   let backfill;
-  const fresh = () => ({ owned: [plainRacket.id, plainBackground.id], equipped: plainRacket.id, background: plainBackground.id, coins: 0, colours: {}, claimedStages: [] });
+  const defaults = [plainRacket.id, plainBackground.id, plainSound.id];
+  const fresh = () => ({ owned: [...defaults], equipped: plainRacket.id, background: plainBackground.id, sound: plainSound.id, coins: 0, colours: {}, claimedStages: [] });
   function sane(saved) {
-    if (!saved || !Array.isArray(saved.owned) || !Number.isFinite(saved.coins)) return fresh();
-    const owned = saved.owned.filter(id => racketById(id));
-    if (!owned.includes(plainBackground.id)) owned.unshift(plainBackground.id);
-    if (!owned.includes(plainRacket.id)) owned.unshift(plainRacket.id);
+    if (!saved || !Array.isArray(saved.owned) || !Number.isFinite(saved.coins)) saved = fresh();
+    const owned = demo ? catalog.map(item => item.id) : [...new Set([...defaults, ...saved.owned.filter(id => racketById(id))])];
     // The colour picks live on the device only (they are not part of the wallet the server keeps).
     const colours = {};
     for (const [id, value] of Object.entries(saved.colours ?? {})) if (racketById(id)?.colours && hexColour.test(value)) colours[id] = value.toLowerCase();
     const wearing = (id, kind, plain) => (owned.includes(id) && racketById(id)?.kind === kind ? id : plain.id);
     return {
       owned, equipped: wearing(saved.equipped, 'racket', plainRacket), background: wearing(saved.background, 'background', plainBackground),
-      coins: Math.max(0, saved.coins), colours,
+      sound: wearing(saved.sound, 'sound', plainSound), coins: Math.max(demo ? 600 : 0, saved.coins), colours,
       claimedStages: Array.isArray(saved.claimedStages) ? saved.claimedStages.filter(Number.isInteger) : []
     };
   }
   function load() {
     if (state) return state;
-    try { state = sane(JSON.parse(storage?.getItem(closetKey) ?? 'null')); } catch { state = fresh(); }
+    try { state = sane(JSON.parse(storage?.getItem(closetKey) ?? 'null')); } catch { state = sane(fresh()); }
     return state;
   }
   const save = () => { try { storage?.setItem(closetKey, JSON.stringify(state)); } catch { /* kept for this visit */ } };
   function update(next) {
     const previousBackground = load().background;
     const previousClaimed = String(load().claimedStages);
+    const previousSound = load().sound;
     state = next;
     save();
     if (state.background !== previousBackground) onBackgroundChange?.(state.background);
+    if (state.sound !== previousSound) onSoundChange?.(state.sound);
     if (String(state.claimedStages) !== previousClaimed) onClaimedChange?.();
   }
-  const apply = wallet => update(sane({ ...wallet, colours: load().colours }));
+  const apply = wallet => update(sane({ ...wallet, colours: load().colours, sound: load().sound }));
   // (the demo flag is kept inside the saved copy so a restart does not hand out the coins twice)
   const reasons = { coins: 'coins', owned: 'owned', 'not-for-sale': 'unknown', 'not-on-shelf': 'shelf', 'login-required': 'login' };
 
@@ -48,6 +51,7 @@ export function createCloset(storage, { account, demo = false, onBackgroundChang
     get owned() { return [...load().owned]; },
     get equipped() { return load().equipped; },
     get background() { return load().background; },
+    get sound() { return load().sound; },
     get coins() { return load().coins; },
     // Stages whose first-clear coins the server has actually paid (clearing alone, as a guest or offline, does not count).
     get claimedStages() { return [...load().claimedStages]; },
@@ -66,7 +70,7 @@ export function createCloset(storage, { account, demo = false, onBackgroundChang
     // (a guest's copy is the empty one).
     async sync(profile) {
       // A test build: every skin is already owned, so each can be tried on.
-      if (demo) { signedIn = true; load(); state.owned = catalog.map(item => item.id); state.coins = Math.max(state.coins, 600); save(); return true; }
+      if (demo) { load(); save(); return true; }
       // Offline or no answer: keep what this device already has.
       if (!profile) return false;
       signedIn = Boolean(profile.account);
@@ -76,13 +80,14 @@ export function createCloset(storage, { account, demo = false, onBackgroundChang
       return false;
     },
     // A wallet the server just sent (after a purchase), taken as it is.
-    accept(wallet) { if (signedIn && wallet?.ok) apply(wallet); },
+    accept(wallet) { if (signedIn && !demo && wallet?.ok) apply(wallet); },
     equip(id) {
       const kind = racketById(id)?.kind;
       if (!load().owned.includes(id) || !kind) return false;
-      const slot = kind === 'background' ? 'background' : 'equipped';
+      const slot = slots[kind];
       update({ ...state, [slot]: id });
-      if (signedIn && !demo) account?.equip(id).then(answer => { if (answer?.ok) apply(answer); }, () => {});
+      // Sound is heard on this device only. The account owns it, and each device can pick its own sound.
+      if (kind !== 'sound' && signedIn && !demo) account?.equip(id).then(answer => { if (answer?.ok) apply(answer); }, () => {});
       return true;
     },
     // One racket for coins: the server checks the shelf, the price and the coins and answers with the new wallet.

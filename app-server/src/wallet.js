@@ -31,7 +31,8 @@ export async function walletOf(db, user, now = Date.now()) {
   return {
     ok: true, claimedStages: claimed.results.map(row => Number(row.key.slice('stage:'.length))).sort((a, b) => a - b), coins: wallet.coins, equipped: wallet.equipped, background: wallet.background, owned: owned.results.map(row => row.racket_id),
     shelf: shelfFor(date).map(item => ({ id: item.id, price: item.price })),
-    backgroundShelf: shelfFor(date, 3, 'background').map(item => ({ id: item.id, price: item.price })), date
+    backgroundShelf: shelfFor(date, 3, 'background').map(item => ({ id: item.id, price: item.price })),
+    soundShelf: shelfFor(date, 3, 'sound').map(item => ({ id: item.id, price: item.price })), date
   };
 }
 
@@ -88,10 +89,11 @@ export async function buyRacket(db, user, id, now = Date.now()) {
 
 export async function equipRacket(db, user, id, now = Date.now()) {
   if (!user.is_account) return { ok: false, reason: 'login-required', status: 403 };
-  if (typeof id !== 'string' || !racketById(id)) return { ok: false, reason: 'bad-request', status: 400 };
+  const item = typeof id === 'string' ? racketById(id) : undefined;
+  if (!item || item.kind === 'sound') return { ok: false, reason: 'bad-request', status: 400 };
   await ensure(db, user.id, now);
   // A racket goes in the racket slot, a background in the background slot.
-  const column = racketById(id).kind === 'background' ? 'background' : 'equipped';
+  const column = item.kind === 'background' ? 'background' : 'equipped';
   const done = await db.prepare(`UPDATE wallets SET ${column} = ?2 WHERE user_id = ?1 AND EXISTS (SELECT 1 FROM owned_rackets WHERE user_id = ?1 AND racket_id = ?2)`).bind(user.id, id).run();
   if (done.meta.changes === 0) return { ok: false, reason: 'not-owned', status: 409 };
   return walletOf(db, user, now);

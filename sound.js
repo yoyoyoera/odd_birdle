@@ -26,7 +26,7 @@ export function canResume(state) {
 
 // resume() returns a promise that iOS can reject (still interrupted); the next tap tries again.
 function resumeQuietly(context) {
-  try { Promise.resolve(context.resume()).catch(() => {}); } catch { /* stays quiet */ }
+  try { return Promise.resolve(context.resume()).catch(() => {}); } catch { /* stays quiet */ }
 }
 
 // Web Audio player. Browsers only allow sound after a click or tap, so
@@ -40,6 +40,11 @@ export function createSound() {
   let master;
   let buffers;
   let nextShuttleCue = 0;
+  let samplePack;
+  const samples = new Map();
+  const pending = new Set();
+  const previewSources = new Set();
+  let previewRun = 0;
 
   function toBuffer(samples) {
     const buffer = context.createBuffer(1, samples.length, sampleRate);
@@ -67,30 +72,103 @@ export function createSound() {
   function unlock() {
     try {
       if (!context && !build()) return;
+      for (const name of pending) loadSample(name);
+      pending.clear();
       // Every tap or key: cheap when already running, and the first touch after a call or the background starts it again.
-      if (document.visibilityState === 'visible' && canResume(context.state)) resumeQuietly(context);
+      if (document.visibilityState === 'visible' && canResume(context.state)) return resumeQuietly(context);
     } catch {
       // No audio on this device; the game plays silently.
     }
   }
 
-  function play(name, sequence = false) {
-    const sound = buffers?.[name];
-    if (!audible() || !sound || context.state !== 'running') return;
+  function loadPack() {
+    samplePack ??= import('./sound-skin-samples.js').then(({ pcm }) => pcm).catch(() => undefined);
+    return samplePack;
+  }
+
+  function loadSample(name) {
+    if (!samples.has(name)) {
+      const entry = {};
+      entry.ready = loadPack().then(pcm => {
+        if (!pcm?.[name]) return;
+        const bytes = atob(pcm[name]);
+        const mono = new Float32Array(bytes.length / 2);
+        for (let i = 0; i < mono.length; i++) {
+          const value = bytes.charCodeAt(i * 2) | (bytes.charCodeAt(i * 2 + 1) << 8);
+          mono[i] = (value >= 32768 ? value - 65536 : value) / 32768;
+        }
+        entry.buffer = toBuffer(mono);
+      }).catch(() => {});
+      samples.set(name, entry);
+    }
+    return samples.get(name);
+  }
+
+  function prepareSamples(names) {
+    if (names.length) loadPack();
+    for (const name of names) {
+      if (context) loadSample(name);
+      else pending.add(name);
+    }
+  }
+
+  function effect(name, sample) {
+    if (!sample) return buffers?.[name];
+    const custom = loadSample(sample).buffer;
+    return custom && { buffer: custom, gain: .85 };
+  }
+
+  function playBuffer(sound, at, rate = 1) {
     const source = context.createBufferSource();
     source.buffer = sound.buffer;
-    // Every hit sounds a little different.
-    if (name === 'hit') source.playbackRate.value = 0.9 + Math.random() * 0.22;
+    if (rate !== 1) source.playbackRate.value = rate;
     const gain = context.createGain();
     gain.gain.value = sound.gain;
     source.connect(gain).connect(master);
+    if (at === undefined) source.start();
+    else source.start(at);
+    return source;
+  }
+
+  function play(name, sequence = false, sample) {
+    if (!audible() || context?.state !== 'running') return;
+    const sound = effect(name, sample);
+    if (!sound) return;
     if (sequence) {
       const at = Math.max(context.currentTime, nextShuttleCue);
-      source.start(at);
+      playBuffer(sound, at);
       nextShuttleCue = at + sound.buffer.duration + 0.025;
     } else {
-      source.start();
+      const rate = name === 'hit' && !sample ? 0.9 + Math.random() * 0.22 : 1;
+      playBuffer(sound, undefined, rate);
     }
+  }
+
+  function stopPreview() {
+    previewRun++;
+    for (const source of previewSources) {
+      try { source.stop(); } catch { /* already finished */ }
+    }
+    previewSources.clear();
+  }
+
+  async function preview(events) {
+    stopPreview();
+    const run = previewRun;
+    const ready = unlock();
+    if (!context || !audible()) return;
+    await Promise.all([ready, ...events.flatMap(({ sample }) => sample ? [loadSample(sample).ready] : [])]);
+    if (run !== previewRun || !audible() || context.state !== 'running') return;
+    if (events.some(({ sample }) => sample && !samples.get(sample)?.buffer)) return false;
+    const start = context.currentTime + .025;
+    for (const { at, cue, sample } of events) {
+      const sound = effect(cue, sample);
+      if (!sound) continue;
+      const voice = playBuffer(sound, start + at);
+      previewSources.add(voice);
+      voice.onended = () => previewSources.delete(voice);
+    }
+    return true;
   }
 
   // Background beds that run for a whole stage (wind). A bed fades in and out, starts at a random point of its loops
@@ -141,6 +219,7 @@ export function createSound() {
 
   // The app going to the background and coming back (app-shell.js; its WebView may not report visibility).
   function sleep() {
+    stopPreview();
     try { Promise.resolve(context?.suspend()).catch(() => {}); } catch { /* nothing to stop */ }
   }
   function wake() {
@@ -155,7 +234,7 @@ export function createSound() {
   });
 
   return {
-    unlock, play, setBed,
+    unlock, play, setBed, prepareSamples, preview, stopPreview,
     sleep, wake,
     get enabled() { return enabled; },
     get audible() { return audible(); },
