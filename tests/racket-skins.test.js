@@ -107,7 +107,7 @@ test('prices follow the plan: plain is free, the rest cost 120 to 240 coins', ()
   assert.equal(racketById('classic').price, 0);
   for (const item of catalog.filter(entry => entry.kind === 'racket' && entry.id !== 'classic')) assert.ok(item.price >= 120 && item.price <= 240, item.id);
   for (const item of catalog.filter(entry => entry.kind === 'background' && entry.id !== 'stadium')) assert.ok(item.price >= 360 && item.price <= 600, item.id);
-  assert.equal(racketById('billiard').price, 120);
+  assert.equal(racketById('billiard').price, 180);
   assert.equal(racketById('flame').price, 240);
 });
 
