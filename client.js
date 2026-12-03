@@ -28,7 +28,7 @@ import { createRacketSender } from './net-send.js';
 import { createNetMeter } from './net-quality.js';
 import { inviteUrl, normalizeRoomCode, roomFromLink, roomLink, roomFromInvite } from './room-link.js';
 import { createDemo } from './demo.js';
-import { startHeartbeat, track, trackVisit } from './analytics.js';
+import { startHeartbeat, track, trackAppDay, trackVisit } from './analytics.js';
 import { features } from './features.js';
 import { createAppStorage } from './app-storage.js';
 import { shareCardImage, shareInvite } from './app-share.js';
@@ -4338,6 +4338,8 @@ if (portal === 'app') {
   } catch { /* no App plugin in a browser preview */ }
 }
 trackVisit();
+trackAppDay();
+document.addEventListener('visibilitychange', () => { if (!document.hidden) trackAppDay(); });
 startHeartbeat(() => mode === 'solo' ? 'cpu' : mode === 'online' ? 'online' : 'menu');
 
 // Sound can only start from a click, tap or key press.

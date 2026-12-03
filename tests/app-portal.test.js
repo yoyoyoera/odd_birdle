@@ -14,13 +14,13 @@ const portal = await import('../portal.js');
 const { track, trackVisit } = await import('../analytics.js');
 const { features } = await import('../features.js');
 
-test('the app counts nothing and keeps invites to the room code', async () => {
+test('the app sends only anonymous counts and keeps invites to the room code', async () => {
   assert.equal(portal.portal, 'app');
   assert.equal(portal.closedPortal, true);
   assert.equal(portal.coordinatedBreak, false);
   track('game_start', { mode: 'cpu', level: '1' });
   trackVisit();
-  assert.deepEqual(sent, []);
+  assert.equal(sent.length, 2);
   assert.equal(portal.portalInviteLink('AB12CD'), 'AB12CD');
   await portal.initPortal();
   await portal.matchBreak();

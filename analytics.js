@@ -1,5 +1,10 @@
 import { cleanEvent } from './event-schema.js';
-import { closedPortal, serverBase } from './portal.js';
+import { closedPortal, portal, serverBase } from './portal.js';
+
+// The phone app is closed to outside links but counts like the site does; a test build (`shopdemo`) never counts.
+const silent = () => portal === 'app'
+  ? /\bshopdemo\b/.test(document.documentElement.dataset.features ?? '')
+  : closedPortal;
 
 const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
 
@@ -29,7 +34,7 @@ if (mine) {
 export function track(name, details = {}) {
   const event = cleanEvent({ name, ...details });
   // GamePix and Y8 builds make no connection but the match server, so nothing is counted there.
-  if (!event || local || mine || closedPortal) return;
+  if (!event || local || mine || silent()) return;
   try {
     const body = JSON.stringify(event);
     const endpoint = serverBase + 'event';
@@ -62,4 +67,20 @@ export function trackVisit() {
     // Private mode or blocked storage: count as new.
   }
   track('page_view', { returning });
+}
+
+// The app, once per calendar day: which day since the first open this is (kept on the device only).
+export function trackAppDay(now = Date.now()) {
+  if (portal !== 'app') return;
+  try {
+    const today = Math.floor((now - new Date(now).getTimezoneOffset() * 60000) / 86400000);
+    if (Number(localStorage.getItem('oddbirdle-last-day')) === today) return;
+    const first = Number(localStorage.getItem('oddbirdle-first-day')) || today;
+    localStorage.setItem('oddbirdle-first-day', String(first));
+    localStorage.setItem('oddbirdle-last-day', String(today));
+    const age = today - first;
+    track(age <= 0 ? 'app_day0' : age === 1 ? 'app_day1' : age < 7 ? 'app_day2_6' : age === 7 ? 'app_day7' : 'app_day8');
+  } catch {
+    // Blocked storage: not counted.
+  }
 }

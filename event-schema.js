@@ -9,6 +9,8 @@ export const events = {
   rematch: { mode: ['cpu', 'online'] },
   room_create: {},
   link_copy: {},
+  // The phone app, once per calendar day per device: how many days after the first open this one is. No ID is kept or sent.
+  app_day0: {}, app_day1: {}, app_day2_6: {}, app_day7: {}, app_day8: {},
   // Sent once a minute while the game is on screen, to count people playing at the same time.
   heartbeat: { mode: ['menu', 'cpu', 'online'] },
   // Quick match funnel: pressed, opponent found, match actually began, opponent gone early.
