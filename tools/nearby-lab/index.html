@@ -1,0 +1,104 @@
+<!doctype html>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NEARBY 지연 측정</title>
+<style>
+  body { font: 16px system-ui; margin: 0; padding: 20px; background: #e3e9d1; color: #24422f; }
+  button { font: 700 18px system-ui; padding: 16px; margin: 0 8px 8px 0; border: 0; border-radius: 12px; background: #355640; color: #fff; }
+  pre { white-space: pre-wrap; font-size: 14px; }
+</style>
+<h2>NEARBY 지연 측정</h2>
+<p>폰 1에서 <b>방 만들기</b>를 누른 다음, 폰 2에서 <b>참가</b>를 누르세요. 30초 동안 화면을 켜 두세요.</p>
+<button id="host">1. 방 만들기</button><button id="join">2. 참가</button>
+<pre id="log"></pre>
+<script>
+const SECONDS = 30, SERVER = 'https://oddbirdle.pages.dev/status';
+const log = text => { document.getElementById('log').textContent += text + '\n'; };
+const sleep = ms => new Promise(done => setTimeout(done, ms));
+const post = (path, value) => fetch(path, { method: 'POST', body: JSON.stringify(value) });
+const device = /iPhone|iPad/.test(navigator.userAgent) ? 'iphone' : /Android/.test(navigator.userAgent) ? 'android' : 'desktop';
+
+function stats(times, sent) {
+  const s = [...times].sort((a, b) => a - b);
+  const at = q => s.length ? Math.round(s[Math.min(s.length - 1, Math.floor(q * s.length))] * 10) / 10 : null;
+  return { sent, got: s.length, lostPct: sent ? Math.round((sent - s.length) / sent * 1000) / 10 : null, median: at(.5), p95: at(.95), p99: at(.99), max: at(1) };
+}
+
+// Wait until the browser has listed its addresses, so one message each way is enough.
+const gathered = pc => new Promise(done => {
+  if (pc.iceGatheringState === 'complete') return done();
+  pc.addEventListener('icegatheringstatechange', () => pc.iceGatheringState === 'complete' && done());
+  setTimeout(done, 3000);
+});
+
+async function waitFor(key) {
+  for (let i = 0; i < 600; i++) {
+    const session = await (await fetch('/session')).json();
+    if (session[key]) return session[key];
+    await sleep(500);
+  }
+  throw new Error('상대를 기다리다 시간이 지났어요');
+}
+
+async function run(role) {
+  document.querySelectorAll('button').forEach(b => b.disabled = true);
+  // No STUN or relay: only addresses on this network, so a connection here is a direct one.
+  const pc = new RTCPeerConnection({ iceServers: [] });
+  const channel = pc.createDataChannel('lab', { negotiated: true, id: 0, ordered: false, maxRetransmits: 0 });
+  pc.onconnectionstatechange = () => log('연결 상태: ' + pc.connectionState);
+  if (role === 'host') {
+    await pc.setLocalDescription(await pc.createOffer());
+    await gathered(pc);
+    await post('/offer', pc.localDescription);
+    log('방을 만들었어요. 다른 폰에서 "참가"를 누르세요.');
+    await pc.setRemoteDescription(await waitFor('answer'));
+  } else {
+    await pc.setRemoteDescription(await waitFor('offer'));
+    await pc.setLocalDescription(await pc.createAnswer());
+    await gathered(pc);
+    await post('/answer', pc.localDescription);
+  }
+  await new Promise((done, fail) => {
+    if (channel.readyState === 'open') return done();
+    channel.onopen = done;
+    setTimeout(() => fail(new Error('두 폰이 직접 연결되지 않았어요 (20초)')), 20000);
+  });
+  log('직접 연결됨. 30초 측정 중...');
+
+  const direct = [], server = [];
+  let sent = 0, asked = 0;
+  channel.onmessage = event => {
+    const [kind, t] = event.data.split(':');
+    if (kind === 'p') channel.send('r:' + t);
+    else direct.push(performance.now() - Number(t));
+  };
+  // 30 messages a second each way, about what a match sends.
+  const timer = setInterval(() => { if (channel.readyState === 'open') { channel.send('p:' + performance.now()); sent++; } }, 33);
+  const end = performance.now() + SECONDS * 1000;
+  // The match server over the same 30 seconds: one request after another on a kept-open connection.
+  await fetch(SERVER, { mode: 'no-cors', cache: 'no-store' }).catch(() => {});
+  while (performance.now() < end) {
+    const t = performance.now();
+    asked++;
+    try { await fetch(SERVER, { mode: 'no-cors', cache: 'no-store' }); server.push(performance.now() - t); } catch {}
+    await sleep(200);
+  }
+  clearInterval(timer);
+  await sleep(1000);
+
+  const report = await pc.getStats();
+  let route = 'unknown';
+  report.forEach(item => {
+    if (item.type === 'candidate-pair' && item.state === 'succeeded' && item.nominated !== false) {
+      route = (report.get(item.localCandidateId)?.candidateType ?? '?') + '/' + (report.get(item.remoteCandidateId)?.candidateType ?? '?');
+    }
+  });
+  const result = { device, role, route, direct: stats(direct, sent), server: stats(server, asked) };
+  await post('/result', result);
+  const line = (name, r) => `${name}: 중간값 ${r.median}ms · 95% ${r.p95}ms · 최대 ${r.max}ms · 유실 ${r.lostPct}%`;
+  log('\n' + line('폰끼리 직접', result.direct) + '\n' + line('매치 서버 왕복', result.server) + '\n\n끝났어요.');
+}
+
+for (const role of ['host', 'join']) {
+  document.getElementById(role).onclick = () => run(role).catch(error => log('실패: ' + error.message));
+}
+</script>
