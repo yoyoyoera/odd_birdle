@@ -33,14 +33,14 @@ hostname·scheme을 바꾸면 Origin이 바뀌어 기기 저장소(localStorage 
 
 ## 아이콘·스플래시 (두 플랫폼)
 
-홈 화면 아이콘은 `resources/launcher-source.png`의 코트 이미지로 만들고, 스플래시는 `resources/icon-source.png`의 셔틀콕을 사용한다. 전체 재생성에는 Python과 Pillow, ImageMagick 6(`convert`)가 필요하다.
+홈 화면 아이콘은 `resources/launcher-source.png`의 코트 이미지로 만들고, 스플래시는 `scripts/make-splash.py`가 같은 그림(라켓 둘·셔틀콕·네트)을 크림 배경에 그린다. 전체 재생성에는 Python과 Pillow가 필요하다.
 
 ```sh
 bash mobile-app/scripts/make-icons.sh
 ```
 
 - Android는 적응형·단색 테마 아이콘과 구형 기기용 사각·원형 PNG를 만든다. 홈 화면 아이콘만 갱신하려면 `python3 mobile-app/scripts/make-launcher-icons.py`를 실행한다.
-- 스플래시: Android 12+ 는 `#182223` 배경 + 크림색 셔틀콕(`drawable-xxxhdpi/splash_icon.png`), 그 이전은 `drawable*/splash.png`
+- 스플래시: Android 12+ 는 `#EFE5D5` 배경 + `drawable-xxxhdpi/splash_icon.png`, 그 이전은 `drawable*/splash.png`
 - iOS(`ios/`가 있을 때): 1024×1024 불투명 앱 아이콘, 실행 화면 이미지(아래 iOS 절)
 
 ## Android 로컬 빌드

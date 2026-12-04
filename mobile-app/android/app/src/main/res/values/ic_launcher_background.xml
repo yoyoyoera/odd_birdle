@@ -4,4 +4,5 @@
     <color name="ic_launcher_background">#F0E6D6</color>
     <!-- Page colour of the game (index.html, the page CSS variable); window, splash and WebView background. -->
     <color name="app_background">#182223</color>
+    <color name="splash_background">#EFE5D5</color>
 </resources>
