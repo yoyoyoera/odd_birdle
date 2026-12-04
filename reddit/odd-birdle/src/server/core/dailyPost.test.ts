@@ -51,6 +51,18 @@ describe('the daily post', () => {
     expect(fixture.submit).toHaveBeenCalledTimes(2);
   });
 
+  it('posts once when many ask at the same moment', async () => {
+    await Promise.all([postTodaysDaily(day), postTodaysDaily(day), postTodaysDaily(day)]);
+    expect(fixture.submit).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the day taken when something fails after the post was made', async () => {
+    fixture.redis.expire.mockImplementationOnce(async () => { throw new Error('redis is down'); });
+    expect(await postTodaysDaily(day)).toMatchObject({ posted: true });
+    expect(await postTodaysDaily(day + 60_000)).toMatchObject({ posted: false, reason: 'already' });
+    expect(fixture.submit).toHaveBeenCalledTimes(1);
+  });
+
   it('gives the day back when the post fails, so it can be tried again', async () => {
     fixture.submit.mockImplementationOnce(async () => { throw new Error('reddit is down'); });
     expect(await postTodaysDaily(day)).toMatchObject({ posted: false, reason: 'failed' });
