@@ -183,11 +183,13 @@ if (name === 'app') {
        turned): the court stops short of the hole, the icon column rides above it when it is in the lower right corner and the
        back button sits to the right of it when it is in the upper left. */
     @media (max-aspect-ratio: 8/5) {
-      html[data-portal="app"][data-orientation="landscape"] body { padding: 0 max(calc(var(--app-safe-right) - 12px), 8px) 0 max(calc(var(--app-safe-left) - 12px), 8px); }
+      html[data-portal="app"][data-orientation="landscape"] body { padding: 0 max(calc(max(var(--app-safe-left), var(--app-safe-right)) - 16px), 8px); }
+      html[data-portal="app"][data-orientation="landscape"] main #game-version { right: 50%; transform: translateX(50%); bottom: 3px; font-size: 13px; }
       html[data-portal="app"][data-orientation="landscape"] main { width: min(1400px, 100svh * 1.8, 100%); }
       html[data-portal="app"][data-orientation="landscape"] #studio-links { bottom: calc(36px + min(var(--app-safe-right), 1px) * 76); }
       html[data-portal="app"][data-orientation="landscape"] #touch-tune { bottom: calc(132px + min(var(--app-safe-right), 1px) * 76); }
       html[data-portal="app"][data-orientation="landscape"] #back { left: calc(20px + min(var(--app-safe-left), 1px) * 56); } }
+    html[data-portal="app"] canvas { background: transparent; }
     /* The version number keeps clear of the icon column on the right (on a squarer screen the column rises beside it). */
     html[data-portal="app"][data-orientation="landscape"] #game-version { right: 76px; }
     /* The connection bars are for online play only. */

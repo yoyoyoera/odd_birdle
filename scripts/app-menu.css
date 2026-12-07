@@ -22,8 +22,8 @@ html[data-app-menu="grid"] {
 html[data-app-menu="grid"] body { overflow: hidden; }
 /* A nearly square screen (a folded duo): the panels sit in the middle, the same margin on both sides. */
 @media (max-aspect-ratio: 8/5) { html[data-app-menu="grid"] { --app-menu-inset-left: var(--app-menu-inset-right); --app-back-corner: calc(20px + min(var(--app-safe-left), 1px) * 56); --app-header-inset-left: calc(var(--app-back-corner) + var(--app-back-size) + 4px); }
-  #app-profile { font-size: clamp(16px, 3.3vw, 24px); max-width: 40vw; gap: 8px; }
-  #app-profile .app-menu-icon { width: 1.5em; height: 1.5em; }
+  html[data-app-menu] #app-profile { font-size: clamp(17px, 3vw, 22px); max-width: 42vw; gap: 8px; }
+  html[data-app-menu] #app-profile .app-menu-icon { width: 1.35em; height: 1.35em; }
   html[data-app-menu] #app-main-menu { width: calc(100% - 32px); max-width: none; height: min(30%, 170px); } }
 
 /* Until the app menu is built (it waits for the device storage), the page shows the splash picture, not the web menu that
