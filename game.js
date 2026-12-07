@@ -395,6 +395,8 @@ export function createGame({ withCpu = false, quickEvents = false, rules: initia
   let rules = initialRules ? { ...initialRules } : undefined;
   let permanentAge = 0;
   let swayAge = 0;
+  let liftWait = 0;   // a little time after a lift in which further lifts by the rising net make no new sound or count
+  let netRise = 0;   // how fast the swaying net is rising (units/s, 0 when it is sinking or still)
   let shrinkFrom;
   const hasPermanentBumper = () => rules?.permanent === 'bumper';
   const hasBumper = () => hasPermanentBumper() || activeEffect?.id === 'bumper';
@@ -1561,13 +1563,19 @@ export function createGame({ withCpu = false, quickEvents = false, rules: initia
 
   // NET CORD: the shuttle's first touch was the tape. True when it plays on (see tapeHalfWidth).
   function netCord(previousX) {
-    if (cordTouches >= netCordLimit || support) return false;
-    cordTouches++;
-    cordCount++;
-    cordFlash = netCordSeconds;
-    cordX = shuttle.x;
+    // A net that rises into the shuttle lifts it: that is not the shuttle's fault, so it does not count towards the limit.
+    const lifted = netRise > 0;
+    if ((!lifted && cordTouches >= netCordLimit) || support) return false;
+    if (!lifted) cordTouches++;
+    if (!lifted || liftWait <= 0) {
+      cordCount++;
+      cordFlash = netCordSeconds;
+      cordX = shuttle.x;
+    }
+    if (lifted) liftWait = 0.3;
     const forward = Math.sign(shuttle.x - previousX) || (lastHitter === 'left' ? 1 : -1);
-    cordTouch(shuttle, forward, cordTouches, Math.random, Math.max(...outlinePoints.map(point => Math.hypot(point.x, point.y))), outline);
+    cordTouch(shuttle, forward, cordTouches, lifted ? () => 0 : Math.random, Math.max(...outlinePoints.map(point => Math.hypot(point.x, point.y))), outline);
+    if (lifted) shuttle.vy = Math.min(shuttle.vy, -netRise - 40);
     shuttle.spin *= 0.4;
     flight++;
     strike = undefined;
@@ -1609,6 +1617,7 @@ export function createGame({ withCpu = false, quickEvents = false, rules: initia
     bumperCooldown = Math.max(0, bumperCooldown - dt);
     bumperFlash = Math.max(0, bumperFlash - dt);
     cordFlash = Math.max(0, cordFlash - dt);
+    liftWait = Math.max(0, liftWait - dt);
     if (hasBumper()) bumperBounce();
     const left = Math.min(...outlinePoints.map(point => point.x));
     const right = Math.max(...outlinePoints.map(point => point.x));
@@ -1727,10 +1736,12 @@ export function createGame({ withCpu = false, quickEvents = false, rules: initia
       // point ending never starts the "ease back" of a net effect).
       swayAge += dt;
       const scale = (rules.swayMid ?? 1) + (rules.swayAmp ?? 0.4) * Math.sin(swayAge * 2 * Math.PI / (rules.swayPeriod ?? 9));
-      matchNetTop = Math.round(floor - (floor - netTop) * scale);
+      const nextTop = Math.round(floor - (floor - netTop) * scale);
+      netRise = Math.max(0, (matchNetTop - nextTop) / dt);
+      matchNetTop = nextTop;
       baseNetTop = matchNetTop;
       netStart.y = matchNetTop;
-    }
+    } else netRise = 0;
     reveal = Math.max(0, reveal - dt);
     revealAge += dt;
     updateEvent(dt);
