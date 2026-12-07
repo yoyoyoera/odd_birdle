@@ -60,13 +60,24 @@ export function hslToHex({ h, s, l }) {
   };
   return '#' + [channel(0), channel(8), channel(4)].map(value => value.toString(16).padStart(2, '0')).join('');
 }
-// The same colour a step darker when it is light, lighter when it is dark: what to draw on top of a coloured racket.
+// The same colour a step darker when it is light, lighter when it is dark: what to draw on top of a coloured racket. It always
+// stays a valid colour and never ends up the same as the colour it was made from, whatever colour the player picked.
 export function tone(hex, amount) {
   const { h, s, l } = hexToHsl(hex);
-  return hslToHex({ h, s: s < 0.06 ? s : Math.max(s, 0.3), l: l > 0.55 ? l - amount : l + amount });
+  const wanted = l > 0.55 ? l - amount : l + amount;
+  // Past an end of the scale, go the other way instead of piling up at white or black.
+  const lightness = wanted > 1 || wanted < 0 ? (l > 0.55 ? l + amount : l - amount) : wanted;
+  return hslToHex({ h, s: s < 0.06 ? s : Math.max(s, 0.3), l: Math.min(1, Math.max(0, lightness)) });
 }
-// The same hue at another lightness.
-export const tint = (hex, l, scale = 1) => { const c = hexToHsl(hex); return hslToHex({ h: c.h, s: c.s * scale, l }); };
+// The same hue at another lightness: `l`, but at least `apart` away from the colour's own lightness (on the other side when the
+// colour is already near `l`), so a detail is never lost against the racket it is drawn on.
+export const tint = (hex, l, scale = 1, apart = 0.2) => {
+  const c = hexToHsl(hex);
+  let lightness = l;
+  if (Math.abs(l - c.l) < apart) lightness = l >= c.l ? c.l + apart : c.l - apart;
+  if (lightness > 1 || lightness < 0) lightness = c.l >= 0.5 ? c.l - apart : c.l + apart;
+  return hslToHex({ h: c.h, s: c.s * scale, l: Math.min(1, Math.max(0, lightness)) });
+};
 
 export const racketById = id => catalog.find(item => item.id === id);
 export const itemById = racketById;

@@ -290,6 +290,8 @@ let accumulator = 0;
 // Screen-only touches (juice.js). Each can be switched off; the moving ones stay off for reduced motion.
 const juice = Object.fromEntries(juiceKeys.map(key => [key, true]));
 const juiceTracker = createJuiceTracker();
+// The title-screen demo has its own tracker: its hits and points move the crowd, but never play a sound.
+const demoJuice = createJuiceTracker();
 const storage = (() => {
   try {
     return window.localStorage;
@@ -2275,8 +2277,12 @@ function advanceFrame(time) {
     playJuice(events, time, own);
     crowdNow = crowd.update(drawing, events, performance.now(), own);
     for (const cue of crowdNow.cues) sound.play(cue);
+  } else if (scenery) {
+    // The stands watch the demo match too: they cheer its points and stand up in its long rallies, without a sound.
+    crowdNow = { ...crowd.update(demoView, demoJuice.update(demoView, time), performance.now(), 'left'), cues: [] };
   } else {
     juiceTracker.reset();
+    demoJuice.reset();
     crowd.reset();
     crowdNow = { cues: [], mood: undefined };
   }

@@ -10,8 +10,11 @@ const finishedPause = 2.2;
 // Short effects still get their name on screen long enough to read.
 const bannerSeconds = 1.4;
 // Mistakes keep points short enough to show a score change every so often.
-const mistakes = { long: 0.08, short: 0.08, lazy: 0.08 };
+const mistakes = { long: 0.05, short: 0.05, lazy: 0.04 };
 const smashChance = 0.3;
+// How far the swing sends the bird for every unit of swing speed: measured so that the lob lands where the autopilot aims (the old
+// value sent most of them past the back line, so the left side lost nearly every point).
+const swingReach = 2.0;
 
 export function createDemo(random = Math.random) {
   const game = createGame({ withCpu: true });
@@ -24,8 +27,8 @@ export function createDemo(random = Math.random) {
   let banner;
 
   function restart() {
-    // Lower levels miss now and then, so new birds come out often.
-    game.restart(0, 1 + Math.floor(random() * 3));
+    // Middle levels: they miss now and then, so new birds come out, but they rally.
+    game.restart(0, 2 + Math.floor(random() * 3));
     racket = { x: restX, y: restY };
     swing = undefined;
     previous = undefined;
@@ -72,7 +75,7 @@ export function createDemo(random = Math.random) {
       aim ??= pickAim();
       // A high bird near the net is a chance to smash it down the other side.
       const smash = aim.smash && bird.y < 210 && bird.x > 250;
-      const swingX = smash ? 700 : clamp((aim.x - bird.x) / 1.04, 60, 820);
+      const swingX = smash ? 700 : clamp((aim.x - bird.x) / swingReach, 60, 820);
       const swingY = smash ? 380 : aim.flat ? -260 : -640;
       const length = Math.hypot(swingX, swingY);
       const lead = 0.05;

@@ -43,3 +43,20 @@ test('title demo rallies, serves new birds and names effects without countdowns'
   assert.ok(banners.size >= 2, `only ${banners.size} effects named`);
   assert.ok(shapes.size >= 4, `only ${shapes.size} bird shapes shown`);
 });
+
+test('both demo players win points, so the score and the crowd have something to follow', t => {
+  t.mock.method(Math, 'random', seeded(3));
+  const demo = createDemo(seeded(5));
+  const won = { left: 0, right: 0 };
+  let last = { left: 0, right: 0 };
+  for (let time = 0; time < 900; time += step) {
+    demo.advance(step);
+    const { score } = demo.view();
+    if (score.left + score.right > 0) {
+      for (const side of ['left', 'right']) if (score[side] > last[side]) won[side]++;
+      last = { ...score };
+    } else last = { left: 0, right: 0 };
+  }
+  assert.ok(won.left >= 8 && won.right >= 8, `left won ${won.left}, right won ${won.right}`);
+  assert.ok(won.left / (won.left + won.right) > 0.3, 'the left player loses nearly everything');
+});
