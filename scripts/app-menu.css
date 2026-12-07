@@ -96,6 +96,7 @@ html[data-app-menu="grid"] .app-classic-icon { display: none; }
   width: min(calc(100% - 2 * max(var(--app-menu-inset-left, 16px), var(--app-menu-inset-right, 72px))), 940px); height: min(28%, 160px);
   display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr);
   gap: clamp(4px, 1cqw, 12px);
+  container-type: inline-size; /* the lettering follows the row's own width, so it fits the buttons on any screen */
 }
 #app-main-menu button, .app-menu-panel button {
   border: 0; border-radius: 0; background: var(--app-menu-fill); color: var(--ink);
@@ -103,7 +104,7 @@ html[data-app-menu="grid"] .app-classic-icon { display: none; }
 }
 #app-main-menu button {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: clamp(4px, .9cqw, 10px);
-  font-size: clamp(9px, 1.9cqw, 19px); letter-spacing: .04em; padding: 0 2px;
+  font-size: clamp(8px, 2.4cqw, 19px); letter-spacing: .04em; padding: 0 2px;
 }
 #app-main-menu .app-menu-icon { width: 1.6em; height: 1.6em; }
 #app-main-menu button:active, .app-menu-panel button:active:not(:disabled) { background: var(--app-menu-pressed); }
