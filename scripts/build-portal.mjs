@@ -180,6 +180,12 @@ if (name === 'app') {
     html[data-portal="app"] #touch-tune label, html[data-portal="app"] #touch-tune input { display: none; }
     html[data-portal="app"] #touch-tune output { min-width: 0; text-align: center; font: 650 13px "Space Grotesk", system-ui, sans-serif; }
     html[data-portal="app"] .tune-step { font: 650 22px/1 "Space Grotesk", system-ui, sans-serif; cursor: pointer; }
+    /* A folded duo has a hole in one lower or upper corner (which one depends on how it is turned): the icon column rides above
+       the lower corner and the back button sits to the right of the upper one. */
+    @media (max-aspect-ratio: 8/5) {
+      html[data-portal="app"][data-orientation="landscape"] #studio-links { bottom: 76px; }
+      html[data-portal="app"][data-orientation="landscape"] #touch-tune { bottom: 172px; }
+      html[data-portal="app"][data-orientation="landscape"] #back { left: 76px; } }
     /* The version number keeps clear of the icon column on the right (on a squarer screen the column rises beside it). */
     html[data-portal="app"][data-orientation="landscape"] #game-version { right: 76px; }
     /* The connection bars are for online play only. */
