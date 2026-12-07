@@ -158,8 +158,7 @@ if (name === 'app') {
       width: min(1400px, 100svh * 1.8, calc(100vw - 2 * max(var(--app-safe-left), var(--app-safe-right)) + min(32px, 2 * max(var(--app-safe-left), var(--app-safe-right))))); }
     html[data-portal="app"][data-orientation="landscape"] main { position: relative; }
     /* A nearly square screen (a folded duo): the court is width-limited, so use almost the whole width instead of the safe-area margins. */
-    @media (max-aspect-ratio: 8/5) { html[data-portal="app"][data-orientation="landscape"] main { width: min(1400px, 100svh * 1.8, calc(100vw - 16px)); }
-      html[data-portal="app"] h1 { font-size: clamp(2rem, 11.5vw, 6.5rem); } }
+    @media (max-aspect-ratio: 8/5) { html[data-portal="app"] h1 { font-size: clamp(2rem, 11.5vw, 6.5rem); } }
     /* Odd Birdle's buttons are square. Sound, speed, back and restart sit out in the side strips, low down on the right (the
        notch is in the middle of a short side). The speed setting opens above them as + / value / − . */
     html[data-portal="app"][data-orientation="landscape"] #studio-links { position: fixed; right: 20px; bottom: 36px; top: auto; gap: 8px;
@@ -180,12 +179,15 @@ if (name === 'app') {
     html[data-portal="app"] #touch-tune label, html[data-portal="app"] #touch-tune input { display: none; }
     html[data-portal="app"] #touch-tune output { min-width: 0; text-align: center; font: 650 13px "Space Grotesk", system-ui, sans-serif; }
     html[data-portal="app"] .tune-step { font: 650 22px/1 "Space Grotesk", system-ui, sans-serif; cursor: pointer; }
-    /* A folded duo has a hole in one lower or upper corner (which one depends on how it is turned): the icon column rides above
-       the lower corner and the back button sits to the right of the upper one. */
+    /* A folded duo has a hole in one lower or upper corner (the side with the big safe-area inset, which one depends on how it is
+       turned): the court stops short of the hole, the icon column rides above it when it is in the lower right corner and the
+       back button sits to the right of it when it is in the upper left. */
     @media (max-aspect-ratio: 8/5) {
-      html[data-portal="app"][data-orientation="landscape"] #studio-links { bottom: 76px; }
-      html[data-portal="app"][data-orientation="landscape"] #touch-tune { bottom: 172px; }
-      html[data-portal="app"][data-orientation="landscape"] #back { left: 76px; } }
+      html[data-portal="app"][data-orientation="landscape"] body { padding: 0 max(calc(var(--app-safe-right) - 12px), 8px) 0 max(calc(var(--app-safe-left) - 12px), 8px); }
+      html[data-portal="app"][data-orientation="landscape"] main { width: min(1400px, 100svh * 1.8, 100%); }
+      html[data-portal="app"][data-orientation="landscape"] #studio-links { bottom: calc(36px + min(var(--app-safe-right), 1px) * 76); }
+      html[data-portal="app"][data-orientation="landscape"] #touch-tune { bottom: calc(132px + min(var(--app-safe-right), 1px) * 76); }
+      html[data-portal="app"][data-orientation="landscape"] #back { left: calc(20px + min(var(--app-safe-left), 1px) * 56); } }
     /* The version number keeps clear of the icon column on the right (on a squarer screen the column rises beside it). */
     html[data-portal="app"][data-orientation="landscape"] #game-version { right: 76px; }
     /* The connection bars are for online play only. */
