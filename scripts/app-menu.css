@@ -90,10 +90,10 @@ html[data-app-menu="grid"] .app-classic-icon { display: none; }
 #sound-toggle[aria-pressed="true"] .app-sound-on { display: none; }
 
 #app-main-menu {
-  /* Centred between the same left and right margins as the other screens: the icon column (touch speed, sound) sits in the right one. */
-  position: absolute; z-index: 2; left: calc((100% + var(--app-menu-inset-left, 16px) - var(--app-menu-inset-right, 72px)) / 2);
-  top: 59%; transform: translate(-50%, -50%);
-  width: min(calc(100% - var(--app-menu-inset-left, 16px) - var(--app-menu-inset-right, 72px)), 940px); height: min(28%, 160px);
+  /* Centred on the screen like the title above it, with the wider of the two margins on both sides, so the icon column on the
+     right (touch speed, sound) never touches it and the row does not lean to one side. */
+  position: absolute; z-index: 2; left: 50%; top: 59%; transform: translate(-50%, -50%);
+  width: min(calc(100% - 2 * max(var(--app-menu-inset-left, 16px), var(--app-menu-inset-right, 72px))), 940px); height: min(28%, 160px);
   display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr);
   gap: clamp(4px, 1cqw, 12px);
 }
