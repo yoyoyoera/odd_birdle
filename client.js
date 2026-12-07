@@ -591,7 +591,10 @@ function paintAppBackground(bounds) {
   // so it reads as the side of the hall. (A racket that goes to the edge shows what it cannot reach in red: see drawRacketBleed.)
   paintAppProps(bounds, scale);
   document.documentElement.style.setProperty('--app-court-ink', palette.ink);
-  const painted = bands;
+  // The grandstand's end rails carry on up to the top of the screen, so the stands do not end in mid-air above the court.
+  const rail = mix(base.court, base.ink, 0.28);
+  const railLayer = x => `linear-gradient(${rail}, ${rail}) ${Math.round(bounds.left + x * scale)}px 0 / ${Math.max(2, Math.round(8 * scale))}px ${Math.round(bounds.top)}px no-repeat`;
+  const painted = bounds.top > 1 ? `${railLayer(24)}, ${railLayer(868)}, ${bands}` : bands;
   if (painted === shownBands) return;
   shownBands = painted;
   document.documentElement.style.background = painted;
