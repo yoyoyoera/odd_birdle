@@ -21,6 +21,12 @@ html[data-app-menu="grid"] {
 }
 html[data-app-menu="grid"] body { overflow: hidden; }
 
+/* Until the app menu is built (it waits for the device storage), the page shows the splash picture, not the web menu that
+   sits under it. If the menu never gets built, the page shows itself after 3 seconds. */
+html[data-app-menu="classic"] { background: #EFE5D5 url(boot-logo.png) center / 288px no-repeat; }
+html[data-app-menu="classic"] body { visibility: hidden; animation: app-boot-reveal 0s 3s forwards; }
+@keyframes app-boot-reveal { to { visibility: visible; } }
+
 /* Keep the court visible under lettering that sits over the auction crowd. */
 #stage[data-auction] {
   --auction-text: #322719;

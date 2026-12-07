@@ -122,6 +122,7 @@ if (name === 'app') {
   html = html.replace(/(<svg id="daily-icon"[^>]*>)([\s\S]*?)(<\/svg>)/, (_, open, content, close) =>
     open + `<g class="app-classic-icon">${content}</g><use class="app-grid-icon" href="#app-icon-share-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>` + close);
   cpSync(menuFile('app-menu.css'), new URL('app-menu.css', out));
+  cpSync(new URL('mobile-app/android/app/src/main/res/drawable-xxxhdpi/splash_icon.png', root), new URL('boot-logo.png', out));
   // Android 16 and the iPhone draw the app under the status bar, the camera cutout or notch and the gesture bar or home
   // indicator. The page keeps clear of them: Capacitor's --safe-area-inset-* when it sets them, else the WebView's env().
   // The court's size limits are the page's own ones less those insets.

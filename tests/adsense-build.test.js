@@ -40,6 +40,7 @@ test('app build: marked, offline, no ads or analytics, with the full mobile menu
   assert.match(html, /<button id="app-profile"[^>]*><svg[^>]*><use href="#app-icon-user"/);
   assert.doesNotMatch(html, /data-app-icon=/);
   assert.ok(existsSync(new URL('app-menu.css', out)));
+  assert.ok(existsSync(new URL('boot-logo.png', out)));
   // The court fills the screen's height; the icon column floats over the side strip.
   assert.match(html, /html\[data-portal="app"\]\[data-orientation="landscape"\] main \{ display: block;/);
   assert.match(html, /html\[data-portal="app"\]\[data-orientation="landscape"\] #studio-links \{ position: fixed;/);
