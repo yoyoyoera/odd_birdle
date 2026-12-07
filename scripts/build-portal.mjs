@@ -158,7 +158,8 @@ if (name === 'app') {
       width: min(1400px, 100svh * 1.8, calc(100vw - 2 * max(var(--app-safe-left), var(--app-safe-right)) + min(32px, 2 * max(var(--app-safe-left), var(--app-safe-right))))); }
     html[data-portal="app"][data-orientation="landscape"] main { position: relative; }
     /* A nearly square screen (a folded duo): the court is width-limited, so use almost the whole width instead of the safe-area margins. */
-    @media (max-aspect-ratio: 8/5) { html[data-portal="app"][data-orientation="landscape"] main { width: min(1400px, 100svh * 1.8, calc(100vw - 16px)); } }
+    @media (max-aspect-ratio: 8/5) { html[data-portal="app"][data-orientation="landscape"] main { width: min(1400px, 100svh * 1.8, calc(100vw - 16px)); }
+      html[data-portal="app"] h1 { font-size: clamp(2rem, 11.5vw, 6.5rem); } }
     /* Odd Birdle's buttons are square. Sound, speed, back and restart sit out in the side strips, low down on the right (the
        notch is in the middle of a short side). The speed setting opens above them as + / value / − . */
     html[data-portal="app"][data-orientation="landscape"] #studio-links { position: fixed; right: 20px; bottom: 36px; top: auto; gap: 8px;
