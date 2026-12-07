@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { center, createGame, netCordBand, netPart, step, tapeDepth, tapeHalfWidth } from '../game.js';
 import { createCueTracker } from '../sound-cues.js';
 import { createCrowd } from '../crowd.js';
+import { stages } from '../stages.js';
 
 // Sends the shuttle from the left at the tape, `depth` units below its top, and plays the rally out.
 function shot(depth, roll) {
@@ -75,4 +76,24 @@ test('a tape clip makes a tick and the crowd goes "ooh"', () => {
   assert.ok(after.cues.includes('ooh'));
   assert.ok(after.mood.surprise > 0.9);
   assert.ok(!crowd.update({ ...base, cord: { count: 1 } }, [], 200).cues.includes('ooh'), 'only once per clip');
+});
+
+test('Moving Net: a net that rises into a smashed shuttle lifts it over, it is not a Net fault after a few bumps', () => {
+  const rules = stages.find(stage => stage.id === 9).rules;
+  let faults = 0;
+  let worst = 0;
+  for (let k = 0; k < 30; k++) {
+    const game = createGame({ withCpu: true, rules });
+    game.restart(0, 1);
+    game.setEffects(false);
+    for (let i = 0; i < 20; i++) game.simulate(step);
+    game.testShot({ x: center - 70 + k * 2, y: 342 - 80, vx: 900, vy: 700, hitter: 'left' });
+    for (let i = 0; i < 600 && game.view().phase === 'live'; i++) {
+      game.simulate(step);
+      worst = Math.max(worst, game.view().cord.count);
+    }
+    if (game.view().message === 'Net') faults++;
+  }
+  assert.ok(faults <= 3, `Net faults: ${faults}/30`);
+  assert.ok(worst <= 4, `bumps on one smash: ${worst}`);
 });
