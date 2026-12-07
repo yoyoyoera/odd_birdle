@@ -290,8 +290,10 @@ html[data-portal="app"] #shop-shelf[data-category="background"] { grid-template-
 #app-custom-shop .tile[data-picked] { outline: 1px solid var(--ink); outline-offset: -1px; }
 #app-custom-shop .tile .code { display: none; }
 #app-custom-shop .tile .rname, #app-custom-shop .tile .price { font-size: clamp(9px, 1.55cqw, 14px); }
-#app-custom-shop .tile .rname { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#app-custom-shop .tile > svg { width: min(90%, 52px); height: clamp(26px, 12svh, 56px); }
+#app-custom-shop .tile .rname { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 0 0 auto; }
+#app-custom-shop .tile .price { flex: 0 0 auto; }
+/* On a short screen (an iPhone SE is 375 points tall) the picture gives way, never the name under it. */
+#app-custom-shop .tile > svg { width: min(90%, 52px); height: clamp(24px, 9svh, 56px); flex: 0 1 auto; min-height: 0; }
 #app-shop-actions { display: flex; flex: 0 0 44px; gap: 8px; order: 1; }
 #app-shop-actions button { flex: 1; padding: 0 6px; font-size: clamp(10px, 1.55cqw, 14px); }
 html[data-app-menu="grid"] #app-shop-actions #shop-coins-add { margin: 0; color: var(--ink); background: var(--app-menu-fill); box-shadow: none; }
