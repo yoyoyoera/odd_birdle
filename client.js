@@ -444,7 +444,7 @@ function drawBackdropLayer() {
     target.clip();
     target.translate(b.left, b.top);
     target.scale(sx, sy);
-    drawBackdrop(target, facts.id, { ...facts, edge, area: { x0: (from - b.left) / sx, x1: (to - b.left) / sx, y0: -b.top / sy, y1: (innerHeight - b.top) / sy } }, 'overlay');
+    drawBackdrop(target, facts.id, { ...facts, edge, noTreasure: document.documentElement.dataset.device === 'tablet', area: { x0: (from - b.left) / sx, x1: (to - b.left) / sx, y0: -b.top / sy, y1: (innerHeight - b.top) / sy } }, 'overlay');
     target.restore();
   };
   if (!sides.split) {

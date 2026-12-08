@@ -242,7 +242,7 @@ function overlay(c, p) {
   }
   ceilingBand(c, x0, x1, y0, { base: wall, rail: brass, lamp: '#f6dc98', shade: '#1a1408' });
   rect(c, x0, height, x1-x0, y1-height, auctionPalette.floor);
-  if (p.edge) treasure(c, p);
+  if (p.edge && !p.noTreasure) treasure(c, p);
 }
 
 const localX = (person, facts) => facts.half === 1 ? width - person.x : person.x;
