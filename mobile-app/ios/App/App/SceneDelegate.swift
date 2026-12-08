@@ -16,6 +16,15 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         }
         window?.makeKeyAndVisible()
 
+        // iPad: the game is a fixed landscape court, so keep it full screen instead of a small
+        // resizable window (newer iPadOS ignores UIRequiresFullScreen in windowed mode).
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            let bounds = windowScene.screen.bounds
+            let size = CGSize(width: max(bounds.width, bounds.height), height: min(bounds.width, bounds.height))
+            windowScene.sizeRestrictions?.minimumSize = size
+            windowScene.sizeRestrictions?.maximumSize = size
+        }
+
         SceneDelegateProxy.shared.scene(scene, willConnectTo: session, options: connectionOptions)
     }
 
