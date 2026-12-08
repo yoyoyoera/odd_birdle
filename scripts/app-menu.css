@@ -507,3 +507,13 @@ html[data-portal="app"] #app-customize-panel, html[data-portal="app"] #app-custo
 #app-equipped #ac-rackets[data-category="sound"] .rk svg { width: 16px; height: 16px; }
 
 html[data-portal="app"] canvas.live-icon { pointer-events: none; display: block; background: transparent !important; box-shadow: none; border: 0; border-radius: 0; aspect-ratio: auto; }
+
+/* A tablet, ACCOUNT: the card's contents start at the top of its box, the buttons on the right are lower, and the two boxes
+   (now only as tall as they need to be) sit in the middle of the screen's height; the back button and title stay put. */
+html[data-device="tablet"][data-app-menu="grid"] #account-panel #account-body {
+  position: absolute; left: var(--app-menu-inset-left); right: var(--padR); top: 50%; transform: translateY(-50%);
+  flex: none; max-height: 72svh; align-items: stretch;
+}
+html[data-device="tablet"][data-app-menu="grid"] #account-panel #ac-card { justify-content: flex-start; overflow-y: auto; }
+html[data-device="tablet"][data-app-menu="grid"] #account-panel #ac-side { justify-content: flex-start; --account-action-gap: 8px; }
+html[data-device="tablet"][data-app-menu="grid"] #ac-side :is(#ac-nick, #ac-actions button, #ac-providers button) { min-height: 40px; }
