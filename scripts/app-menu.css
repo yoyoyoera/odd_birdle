@@ -20,6 +20,8 @@ html[data-app-menu="grid"] {
   --app-header-inset-left: max(var(--app-menu-inset-left), calc(var(--app-back-corner) + var(--app-back-size) + 8px));
 }
 html[data-app-menu="grid"] body { overflow: hidden; }
+/* A tablet: the screen is big and nearly square, so the panels do not run down to its bottom edge (phones keep filling it). */
+html[data-device="tablet"] .app-menu-panel { padding-bottom: max(calc(var(--app-safe-bottom) + 6px), 12svh); }
 /* A nearly square screen (a folded duo): the panels sit in the middle, the same margin on both sides. */
 @media (max-aspect-ratio: 8/5) { html[data-app-menu="grid"] { --app-menu-inset-left: var(--app-menu-inset-right); --app-back-corner: calc(20px + min(var(--app-safe-left), 1px) * 56); --app-header-inset-left: calc(var(--app-back-corner) + var(--app-back-size) + 4px); }
   html[data-app-menu] #app-profile { right: calc(max(calc(max(var(--app-safe-left), var(--app-safe-right)) - 16px), 8px) + 12px); font-size: clamp(14px, 2.4vw, 17px); max-width: 40vw; gap: 6px; }
@@ -164,8 +166,12 @@ html[data-app-menu="grid"] #stage-panel {
   --padL: var(--app-menu-inset-left);
   --padR: var(--app-menu-inset-right);
 }
+html[data-app-menu="grid"] #stage-panel #stage-list[data-scrolled] { --fadeL: var(--padR); }
 html[data-app-menu="grid"] #stage-panel #stage-list {
-  --bleedL: 0px;
+  /* Both ends fade out: the right always, the left once the list has slid (the first card sits there at rest). */
+  --fadeL: 0px;
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 var(--fadeL), #000 calc(100% - var(--bleedR)), transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0, #000 var(--fadeL), #000 calc(100% - var(--bleedR)), transparent 100%);
   grid-auto-columns: max(132px, calc((100% - 18px) / 4));
 }
 

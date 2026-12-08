@@ -119,6 +119,9 @@ const stageProgressLabel = document.querySelector('#stage-progress');
 const accountPanel = document.querySelector('#account-panel');
 const shopPanel = document.querySelector('#shop-panel');
 const byId = id => document.querySelector('#' + id);
+// A tablet (iPad, or an Android tablet at least 700 points on its short side) gets a shorter menu panel (CSS data-device).
+if (portal === 'app' && (/iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
+  || (/Android/.test(navigator.userAgent) && Math.min(screen.width, screen.height) >= 700))) document.documentElement.dataset.device = 'tablet';
 const appMenuAvailable = portal === 'app' && document.documentElement.dataset.appMenu !== undefined;
 let appGrid = false;
 let appCpuMode = 'normal';
@@ -2630,13 +2633,15 @@ function openStages() {
 const stagePrev = document.querySelector('#stage-prev');
 const stageNext = document.querySelector('#stage-next');
 function updateStageArrows() {
+  // The cards fade out at the left edge once the list has slid (not at rest, where the first card sits there).
+  stageList.toggleAttribute('data-scrolled', stageList.scrollLeft > 4);
   if (!stagePrev || !stageNext) return;
   const max = stageList.scrollWidth - stageList.clientWidth;
   stagePrev.disabled = stageList.scrollLeft < 4;
   stageNext.disabled = stageList.scrollLeft > max - 4;
 }
+stageList.addEventListener('scroll', updateStageArrows, { passive: true });
 if (stagePrev && stageNext) {
-  stageList.addEventListener('scroll', updateStageArrows, { passive: true });
   stagePrev.addEventListener('click', () => stageList.scrollBy({ left: -stageList.clientWidth * 0.85, behavior: 'smooth' }));
   stageNext.addEventListener('click', () => stageList.scrollBy({ left: stageList.clientWidth * 0.85, behavior: 'smooth' }));
 }
