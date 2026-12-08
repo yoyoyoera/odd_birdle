@@ -3089,7 +3089,9 @@ function startPreview() {
     const racketY = canvas.height - 24 - radius;
     const top = racketY - radius;
     const ballR = 11;
-    const ballY = top - ballR - 3 - lift * 92;
+    // A lower bounce that always fits the picture, so the shuttle is never cut off at the top.
+    const rise = Math.max(0, Math.min(56, top - ballR - 3 - 8));
+    const ballY = top - ballR - 3 - lift * rise;
     // The racket gives a little as the shuttle lands on it.
     const give = still ? 0 : Math.max(0, 1 - lift * 9) * 5;
     context.clearRect(0, 0, canvas.width, canvas.height);
