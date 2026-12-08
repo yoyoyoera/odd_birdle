@@ -1,5 +1,6 @@
 import { center, clamp, height, width } from './game.js';
 import { mix, standsBottom } from './stands.js';
+import { ceilingBand } from './ceiling-band.js';
 
 const sun = { court: '#eee7d1', ink: '#4b5038', floor: '#c9c4a7', rail: '#898a6a', board: '#7b8164',
   pillar: '#a7a084', accent: '#b36143', sky: '#b7c3a2' };
@@ -132,7 +133,7 @@ function paintCourt(c, p, from, to) {
   if (w.rain < .02) return;
   c.save();
   c.globalAlpha *= w.rain;
-  const sheen = c.createLinearGradient(0, p.floor, 0, p.floor + 47);
+  const sheen = c.createLinearGradient(0, p.floor, 0, height);
   sheen.addColorStop(0, mix(t.floor, t.ink, .20)); sheen.addColorStop(1, t.floor);
   rect(c, from, p.floor + 6, to - from, height - p.floor - 6, sheen);
   segments(c, from - 20, to + 20, 83, (x, index) => {
@@ -236,7 +237,7 @@ export const pavilionBackdrop = {
       showers(c, p, from, to);
       c.restore();
     }
-    rect(c, x0, y0, x1 - x0, -y0, t.board);
+    ceilingBand(c, x0, x1, y0, { base: t.board, rail: t.court, lamp: '#f6e3b0' });
     rect(c, x0, height, x1 - x0, y1 - height, t.floor);
     if (p.edge && weather(p).rain > .05) {
       const x = p.edge === 'left' ? Math.min(9, x0 + 8) : Math.max(width - 33, x1 - 32);

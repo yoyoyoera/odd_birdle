@@ -1,5 +1,6 @@
 import { center, floor, height, width } from './game.js';
 import { standsBottom } from './stands.js';
+import { ceilingBand } from './ceiling-band.js';
 
 export const christmasId = 'christmas-eve';
 export const christmasPalette = Object.freeze({
@@ -386,6 +387,14 @@ function corner(c, p, left, tree) {
   const x = left ? Math.min(49, x0 + 51) : Math.max(width - 49, x1 - 51);
   const direction = left ? 1 : -1;
   const y = p.floor + 38;
+  // The tree's corner is drawn smaller and tucked against the screen's edge so it stays clear of the court's baseline.
+  if (tree) {
+    const edgeX = left ? x0 : x1;
+    c.save();
+    c.translate(edgeX - direction * 16, y);
+    c.scale(.75, .75);
+    c.translate(-edgeX, -y);
+  }
   snow(c, x - direction * 8, y + 3, 97, 23, direction);
   snow(c, x + direction * 36, y + 6, 68, 14, -direction);
   snow(c, x + direction * 86, y + 1, 34, 9, direction);
@@ -401,6 +410,7 @@ function corner(c, p, left, tree) {
     present(c, x - 14, y - 26, 18, 10, 2, 3);
   }
   snow(c, x - direction * 20, y + 7, 49, 9, -direction);
+  if (tree) c.restore();
 }
 
 const giftGravity = 960;
@@ -499,7 +509,7 @@ export const christmasBackdrop = {
       court(c, p, from, to);
       c.restore();
     }
-    rect(c, x0, y0, x1 - x0, -y0, roof);
+    ceilingBand(c, x0, x1, y0, { base: roof, rail: '#a9aa83', lamp: '#f2d890' });
     rect(c, x0, height, x1 - x0, y1 - height, christmasPalette.floor);
     if (!p.edge) return;
     if (!p.split || p.edge === 'left') corner(c, p, true, true);

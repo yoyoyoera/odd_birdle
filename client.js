@@ -373,6 +373,7 @@ let courtBounds;
 const bleed = [];
 let bleedCanvas, bleedCtx, bleedDirty = false;
 const bleedReach = 80; // court units from the edge where the tint starts
+const topReach = 22; // the top edge: the tint only fades in when the racket is right up against it
 const bleedAlpha = 0.3;
 function ensureBleed() {
   if (bleedCanvas) return;
@@ -520,7 +521,7 @@ function drawOverlay() {
     const slim = topStrip && b.left < innerWidth * 0.06;
     const nearSide = slim ? 0 : Math.min(1, Math.max(0, 1 - distance / bleedReach));
     // On a tall screen (a tablet, an unfolded duo) the strip above the court is out of reach too: it tints red as the racket nears the top.
-    const nearTop = topStrip ? Math.min(1, Math.max(0, 1 - racket.y / bleedReach)) : 0;
+    const nearTop = topStrip ? Math.min(1, Math.max(0, 1 - racket.y / topReach)) : 0;
     if (nearSide <= 0 && nearTop <= 0) continue;
     if (nearSide > 0) {
       bleedCtx.fillStyle = `rgba(214, 72, 72, ${(bleedAlpha * nearSide * nearSide).toFixed(3)})`;

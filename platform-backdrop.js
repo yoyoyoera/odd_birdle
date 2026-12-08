@@ -1,5 +1,6 @@
 import { center, height, width } from './game.js';
 import { standsBottom } from './stands.js';
+import { ceilingBand } from './ceiling-band.js';
 
 export const platformPalette = Object.freeze({
   court: '#e1e5e6', floor: '#b2bec2', ink: '#3b515c', line: '#73878e', net: '#596e75',
@@ -323,7 +324,7 @@ export const platformBackdrop = {
       court(c, p, from, to);
       c.restore();
     }
-    rect(c, x0, y0, x1 - x0, -y0, canopy);
+    ceilingBand(c, x0, x1, y0, { base: canopy, rail: brass, lamp: '#e9e2c4', shade: '#0a1118' });
     rect(c, x0, height, x1 - x0, y1 - height, t.floor);
     luggage(c, p);
   }

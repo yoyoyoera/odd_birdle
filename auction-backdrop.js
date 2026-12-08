@@ -1,5 +1,6 @@
 import { center, floor, height, width } from './game.js';
 import { mix, standsBottom } from './stands.js';
+import { ceilingBand } from './ceiling-band.js';
 
 export const auctionPalette = Object.freeze({
   court: '#eae4d5', ink: '#51483a', floor: '#c8bda6', line: '#8d795a', net: '#75654e'
@@ -200,13 +201,15 @@ function goldBar(c, x, y, w) {
 function treasure(c, p) {
   const onRight = p.edge === 'right';
   const edge = onRight ? width - p.area.x1 : p.area.x0;
-  const scale = Math.min(1, Math.max(0.33, (58 - edge) / 180));
+  // The pile always sits against the screen's own edge at a size that fills the corner, like the other backgrounds' props
+  // (its left end may run past a strip's edge, its right end stays clear of the court's baseline).
+  const scale = .9;
   if (onRight) {
     c.translate(width, 0);
     c.scale(-1, 1);
   }
   const base = p.floor + 45;
-  c.translate(58 * (1-scale), base);
+  c.translate(Math.min(0, edge) + 72, base);
   c.scale(scale, scale);
   c.fillStyle = mix(auctionPalette.floor, auctionPalette.ink, 0.16);
   c.beginPath();
@@ -220,6 +223,10 @@ function treasure(c, p) {
     [7,-12,29], [31,-12,23], [-5,-2,28], [21,-2,29]]) goldBar(c, x, y, w);
   bundle(c, -101, -1, 45);
   bundle(c, -56, 0, 47);
+  // a second tier piled behind and on top, so the heap looks full
+  for (const [x, y, w] of [[-98,-37,41], [-66,-45,43], [-32,-36,40]]) bundle(c, x, y, w);
+  for (const [x, y, w] of [[-80,-61,28], [-52,-58,30], [-20,-52,28], [8,-40,29], [-104,-52,27]]) goldBar(c, x, y, w);
+  for (const [x, y, w] of [[-116,-8,27], [36,-3,26], [44,-17,24]]) goldBar(c, x, y, w);
   sparkles(c, p, [[37,-32,0.28,5], [50,-21,0.62,3.8], [26,-40,0.92,4.5],
     [10,-16,0.42,3.8], [-13,-35,0.16,4.9], [43,-11,0.78,4.5]]);
 }
@@ -243,7 +250,7 @@ function overlay(c, p) {
     rect(c, from, floor, to-from, y1-floor, auctionPalette.floor);
     drawCourtWall(c, from, to);
   }
-  rect(c, x0, y0, x1-x0, -y0, wall);
+  ceilingBand(c, x0, x1, y0, { base: wall, rail: brass, lamp: '#f6dc98', shade: '#1a1408' });
   rect(c, x0, height, x1-x0, y1-height, auctionPalette.floor);
   if (p.edge) treasure(c, p);
 }
