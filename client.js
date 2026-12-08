@@ -320,7 +320,12 @@ function resize() {
   // How much bigger than the old 940 wide court this one is: the words over the court grow with it (index.html).
   const grow = Math.min(Math.max(bounds.width / 940, 1), 1.4).toFixed(3);
   if (grow !== shownGrow) document.documentElement.style.setProperty('--grow', shownGrow = grow);
-  if (portal === 'app') { courtBounds = bounds; sizeBleed(); paintAppBackground(bounds); }
+  if (portal === 'app') {
+    courtBounds = bounds; sizeBleed(); paintAppBackground(bounds);
+    // Where the stage starts on the screen: the labels and banners of a squarer screen are lined up with the back button (CSS).
+    const top = court.offsetParent?.getBoundingClientRect().top ?? 0;
+    document.documentElement.style.setProperty('--stage-top', `${Math.round(top)}px`);
+  }
 }
 let shownGrow;
 
@@ -335,10 +340,13 @@ function sizeFront(bounds, ratio) {
     if (score?.after) score.after(frontCanvas); else court.parentNode?.append?.(frontCanvas);
     frontCtx = frontCanvas.getContext('2d');
   }
-  frontCanvas.style.cssText = `position:absolute;left:${court.offsetLeft}px;top:${court.offsetTop}px;width:${bounds.width}px;height:${bounds.height}px;aspect-ratio:auto;background:transparent;pointer-events:none`;
+  // The canvas reaches up to the top of the screen (the strip above the court), so a shuttle hit very high is still seen.
+  const extra = Math.max(0, Math.floor(bounds.top));
+  const extraPx = Math.round(extra * ratio);
+  frontCanvas.style.cssText = `position:absolute;left:${court.offsetLeft}px;top:${court.offsetTop - extra}px;width:${bounds.width}px;height:${bounds.height + extra}px;aspect-ratio:auto;background:transparent;pointer-events:none`;
   frontCanvas.width = court.width;
-  frontCanvas.height = court.height;
-  frontCtx.setTransform(court.width / width, 0, 0, court.height / height, 0, 0);
+  frontCanvas.height = court.height + extraPx;
+  frontCtx.setTransform(court.width / width, 0, 0, court.height / height, 0, extraPx);
 }
 // the court's mirror and shake, for whichever canvas is being drawn on
 function viewTransform(c, view, flipCourt) {
@@ -1791,7 +1799,10 @@ function draw(view, scenery = false) {
     drawBackdropLayer();
     intoCourt();
     ctx.restore();
-    frontCtx.clearRect(0, 0, width, height);
+    frontCtx.save();
+    frontCtx.setTransform(1, 0, 0, 1, 0, 0);
+    frontCtx.clearRect(0, 0, frontCanvas.width, frontCanvas.height);
+    frontCtx.restore();
     ctx = frontCtx;
     ctx.save();
     viewTransform(ctx, view, flipCourt);
@@ -3708,6 +3719,16 @@ function initAppMenu() {
   mountCoinButton();
 }
 
+// LICENSES AND BUSINESS INFO opens as a sheet over the account screen.
+function initAppLegal() {
+  const sheet = byId('app-legal'), open = byId('ac-licenses'), close = byId('app-legal-close'), main = document.querySelector('main');
+  if (!sheet || !open || !close) return;
+  const hide = () => { sheet.hidden = true; main.inert = false; open.focus(); };
+  open.addEventListener('click', () => { sheet.hidden = false; main.inert = true; close.focus(); });
+  close.addEventListener('click', hide);
+  sheet.addEventListener('keydown', event => { if (event.key === 'Escape') hide(); });
+}
+
 function initAppDeleteWarning(onDeleted) {
   const warning = byId('app-delete-warning');
   const open = byId('ac-delete');
@@ -3837,6 +3858,7 @@ function initAppAccount(storage) {
   const showStats = () => { byId('ac-usage').firstElementChild.textContent = 'ANONYMOUS STATS: ' + (statsOff() ? 'OFF' : 'ON'); };
   byId('ac-usage').addEventListener('click', () => { setStatsOff(!statsOff()); showStats(); });
   showStats();
+  initAppLegal();
   initAppDeleteWarning(() => {
     appMatchRecord.clear();
     say('Your data was deleted.');
@@ -4265,6 +4287,10 @@ codeInput.addEventListener('input', () => {
 });
 // Inside a stage, back returns to the stage cards, not the main menu.
 function backToParent() {
+  if (mode === 'account' && byId('app-legal') && !byId('app-legal').hidden) {
+    byId('app-legal-close').click();
+    return;
+  }
   if (mode === 'account' && !byId('app-delete-warning').hidden) {
     byId('app-delete-cancel').click();
     return;

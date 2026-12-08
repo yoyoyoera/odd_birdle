@@ -424,8 +424,6 @@ html[data-app-menu="grid"] #account-panel #ac-side #ac-providers button {
 html[data-app-menu="grid"] #account-panel #ac-side #ac-providers #ac-apple { background: #000; color: #fff; }
 html[data-app-menu="grid"] #account-panel #ac-side #ac-providers #ac-google { background: #fff; color: #1f1f1f; box-shadow: inset 0 0 0 1px #747775; }
 html[data-app-menu="grid"] #account-panel #ac-side #ac-providers button:active { filter: brightness(.88); }
-#ac-licenses { flex: none; font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
-#ac-licenses summary { min-height: 44px; display: flex; align-items: center; }
 #ac-providers .ac-logo { width: 1.15em; height: 1.15em; flex: none; }
 html[data-app-menu="grid"] #account-panel :is(.rk[aria-selected="true"]) { background: var(--app-menu-strong); }
 html[data-app-menu="grid"] :is(#account-panel button, #shop-panel button):disabled { opacity: 1; color: var(--app-menu-muted); }
@@ -517,3 +515,24 @@ html[data-device="tablet"][data-app-menu="grid"] #account-panel #account-body {
 html[data-device="tablet"][data-app-menu="grid"] #account-panel #ac-card { justify-content: flex-start; overflow-y: auto; }
 html[data-device="tablet"][data-app-menu="grid"] #account-panel #ac-side { justify-content: flex-start; --account-action-gap: 8px; }
 html[data-device="tablet"][data-app-menu="grid"] #ac-side :is(#ac-nick, #ac-actions button, #ac-providers button) { min-height: 40px; }
+
+/* LICENSES AND BUSINESS INFO: a whole-screen sheet like the delete warning, with the text scrolling inside it. */
+#app-legal {
+  position: fixed; inset: 0; z-index: 40; display: flex; overflow: auto; overscroll-behavior: contain;
+  padding: max(18px, var(--app-safe-top)) max(24px, var(--app-safe-right))
+    max(18px, var(--app-safe-bottom)) max(24px, var(--app-safe-left));
+  color: var(--ink); background: var(--court);
+}
+#app-legal[hidden] { display: none; }
+html[data-app-menu] #app-legal, html[data-app-menu] #app-legal * { touch-action: pan-y; }
+#app-legal > div { width: min(100%, 640px); margin: auto; display: flex; flex-direction: column; gap: 14px; max-height: 100%; }
+#app-legal-title { margin: 0; font-size: clamp(20px, 4vw, 32px); line-height: 1.15; }
+#app-legal-text { overflow-y: auto; min-height: 0; max-height: 62svh; padding: 12px 14px; background: var(--app-menu-fill); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+#app-legal-text h3 { margin: 0 0 4px; font-size: 12px; letter-spacing: .08em; }
+#app-legal-text p { margin: 0 0 14px; }
+#app-legal-text p:last-child { margin-bottom: 0; }
+#app-legal-close {
+  min-height: 48px; padding: 6px; border: 0; border-radius: 0; color: var(--court); background: var(--ink);
+  font: inherit; font-size: 15px; font-weight: 650; letter-spacing: .05em; cursor: pointer;
+}
+#app-legal-close:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }

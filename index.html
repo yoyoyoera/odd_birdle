@@ -649,11 +649,7 @@
             <button id="ac-terms" type="button"><span>TERMS</span></button>
             <button id="ac-contact" type="button"><span>CONTACT</span></button>
             <button id="ac-usage" type="button"><span>ANONYMOUS STATS: ON</span></button>
-            <details id="ac-licenses">
-              <summary>OPEN-SOURCE LICENSES AND BUSINESS INFO</summary>
-              <p>studiyo (스튜디요) · 대표 이요한 · 사업자등록번호 771-74-00710 · 통신판매업 제 2026-부산수영-0602호 · 부산시 수영구 광서로 46번길 14 들안하우스 601호 · 010-6756-8291 · verejohn21@gmail.com</p>
-              <p>Space Grotesk, SUIT: SIL Open Font License 1.1. Tabler Icons: MIT. Capacitor and its plugins: MIT. @capgo/capacitor-social-login: MPL-2.0 (source: github.com/Cap-go/capacitor-social-login). Google Sign-In, AndroidX, Apache Cordova: Apache-2.0. Google Play Billing: Android SDK License. Apple logo shape: Font Awesome Free (fontawesome.com), CC BY 4.0.</p>
-            </details>
+            <button id="ac-licenses" type="button" aria-haspopup="dialog"><span>LICENSES AND BUSINESS INFO</span></button>
           </div>
         </div>
       </div>
@@ -773,6 +769,18 @@
       <button id="app-delete-confirm" type="button" disabled>CONFIRM (3)</button>
     </div>
     <p id="app-delete-error" role="status"></p>
+  </div>
+</section>
+<section id="app-legal" role="dialog" aria-modal="true" aria-labelledby="app-legal-title" tabindex="-1" hidden>
+  <div>
+    <h2 id="app-legal-title">LICENSES AND BUSINESS INFO</h2>
+    <div id="app-legal-text">
+      <h3>BUSINESS INFO</h3>
+      <p>studiyo (스튜디요) · 대표 이요한 · 사업자등록번호 771-74-00710 · 통신판매업 제 2026-부산수영-0602호 · 부산시 수영구 광서로 46번길 14 들안하우스 601호 · 010-6756-8291 · verejohn21@gmail.com</p>
+      <h3>OPEN-SOURCE LICENSES</h3>
+      <p>Space Grotesk, SUIT: SIL Open Font License 1.1. Tabler Icons: MIT. Capacitor and its plugins: MIT. @capgo/capacitor-social-login: MPL-2.0 (source: github.com/Cap-go/capacitor-social-login). Google Sign-In, AndroidX, Apache Cordova: Apache-2.0. Google Play Billing: Android SDK License. Apple logo shape: Font Awesome Free (fontawesome.com), CC BY 4.0.</p>
+    </div>
+    <button id="app-legal-close" type="button">CLOSE</button>
   </div>
 </section>
 <!-- First game on a phone on its side: how to move, on a dimmed screen over the court, before the countdown (5 s or SKIP). -->
