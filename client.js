@@ -937,6 +937,7 @@ function updateHud(view) {
   eventBanner.toggleAttribute('data-wind', eventWind);
   eventBanner.toggleAttribute('data-bomb-urgent', !!view.bomb?.lit && view.bomb.secondsLeft <= 2);
   eventBanner.toggleAttribute('data-touch-fault', banner === touchLimitFault);
+  eventBanner.toggleAttribute('data-call', banner === touchLimitFault || banner === 'OUT');
   setText(eventBanner, mirrored() ? banner.replace(/[←→]/g, arrow => arrow === '←' ? '→' : '←') : banner);
   const calls = view.shuttleCalls?.flatMap(({ reason }, index) =>
     reason && (index > 0 || view.firstCallVisible) ? [`${index + 1} · ${(reason === touchLimitReason ? touchLimitFault : reason.toUpperCase())}`] : []).join('   /   ');
