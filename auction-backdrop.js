@@ -201,34 +201,24 @@ function goldBar(c, x, y, w) {
 function treasure(c, p) {
   const onRight = p.edge === 'right';
   const edge = onRight ? width - p.area.x1 : p.area.x0;
-  // The pile always sits against the screen's own edge at a size that fills the corner, like the other backgrounds' props
-  // (its left end may run past a strip's edge, its right end stays clear of the court's baseline).
-  const scale = .9;
   if (onRight) {
     c.translate(width, 0);
     c.scale(-1, 1);
   }
-  const base = p.floor + 45;
-  c.translate(Math.min(0, edge) + 72, base);
-  c.scale(scale, scale);
+  // Neat stacks in rows and columns, kept inside the 70 units beside the court's baseline so they never cover it:
+  // two columns of banknote bundles behind, two columns of gold bars in front.
+  c.translate(Math.min(0, edge) + 3, p.floor + 45);
   c.fillStyle = mix(auctionPalette.floor, auctionPalette.ink, 0.16);
   c.beginPath();
-  c.ellipse(-30, -2, 85, 4.4, 0, 0, tau);
+  c.ellipse(32, 1, 40, 4, 0, 0, tau);
   c.fill();
-  const offsets = [0, -3, 2, 0, 4];
-  for (const [x, y, w, count] of [[-108,-7,41,3], [-76,-8,43,5], [-39,-5,43,3], [-9,-7,34,1]]) {
-    for (let row = 0; row < count; row++) bundle(c, x+offsets[row], y-row*7, w-(row%3)*2);
+  for (const [x, rows] of [[0, 7], [34, 6]]) {
+    for (let row = 0; row < rows; row++) bundle(c, x, -10 - row * 7, 26);
   }
-  for (const [x, y, w] of [[-12,-25,28], [-26,-9,30], [18,-29,30], [-4,-16,29], [22,-21,27],
-    [7,-12,29], [31,-12,23], [-5,-2,28], [21,-2,29]]) goldBar(c, x, y, w);
-  bundle(c, -101, -1, 45);
-  bundle(c, -56, 0, 47);
-  // a second tier piled behind and on top, so the heap looks full
-  for (const [x, y, w] of [[-98,-37,41], [-66,-45,43], [-32,-36,40]]) bundle(c, x, y, w);
-  for (const [x, y, w] of [[-80,-61,28], [-52,-58,30], [-20,-52,28], [8,-40,29], [-104,-52,27]]) goldBar(c, x, y, w);
-  for (const [x, y, w] of [[-116,-8,27], [36,-3,26], [44,-17,24]]) goldBar(c, x, y, w);
-  sparkles(c, p, [[37,-32,0.28,5], [50,-21,0.62,3.8], [26,-40,0.92,4.5],
-    [10,-16,0.42,3.8], [-13,-35,0.16,4.9], [43,-11,0.78,4.5]]);
+  for (const [x, rows] of [[0, 4], [34, 5]]) {
+    for (let row = 0; row < rows; row++) goldBar(c, x, -row * 8, 26);
+  }
+  sparkles(c, p, [[27,-50,0.28,5], [60,-50,0.62,3.8], [14,-30,0.92,4.5], [55,-24,0.42,3.8]]);
 }
 
 // The canvas paints the court itself. This layer fills the strips beyond it and places props under play.
