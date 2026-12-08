@@ -514,9 +514,12 @@ function drawOverlay() {
   for (const racket of bleed) {
     const fromLeft = racket.x < width / 2;
     const distance = fromLeft ? racket.x : width - racket.x;
-    const nearSide = Math.min(1, Math.max(0, 1 - distance / bleedReach));
-    // On a tall screen (a tablet, an unfolded duo) the strip above the court is out of reach too: it tints red as the racket nears the top.
+    // Where the court fills nearly the whole width (a tablet, a folded duo) the strips beside it are only a sliver: no red there, and the
+    // red strip above the court runs the full width so it covers that sliver too. The racket's reach does not change.
     const topStrip = b.top > 2;
+    const slim = topStrip && b.left < innerWidth * 0.06;
+    const nearSide = slim ? 0 : Math.min(1, Math.max(0, 1 - distance / bleedReach));
+    // On a tall screen (a tablet, an unfolded duo) the strip above the court is out of reach too: it tints red as the racket nears the top.
     const nearTop = topStrip ? Math.min(1, Math.max(0, 1 - racket.y / bleedReach)) : 0;
     if (nearSide <= 0 && nearTop <= 0) continue;
     if (nearSide > 0) {
@@ -526,7 +529,7 @@ function drawOverlay() {
     }
     if (nearTop > 0) {
       bleedCtx.fillStyle = `rgba(214, 72, 72, ${(bleedAlpha * nearTop * nearTop).toFixed(3)})`;
-      bleedCtx.fillRect(b.left, 0, b.width, b.top);
+      bleedCtx.fillRect(slim ? 0 : b.left, 0, slim ? innerWidth : b.width, b.top);
     }
     bleedDirty = true;
     // The racket is still a whole circle: the part that goes past the court edge is drawn here, over the tint.
@@ -537,7 +540,7 @@ function drawOverlay() {
       bleedCtx.beginPath();
       bleedCtx.rect(0, 0, b.left, innerHeight);
       bleedCtx.rect(b.right, 0, innerWidth - b.right, innerHeight);
-      if (topStrip) bleedCtx.rect(b.left, 0, b.width, b.top);
+      if (topStrip) bleedCtx.rect(slim ? 0 : b.left, 0, slim ? innerWidth : b.width, b.top);
       bleedCtx.clip();
       bleedCtx.beginPath();
       if (racket.skin) {
