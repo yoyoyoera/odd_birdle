@@ -22,11 +22,15 @@ class MainViewController: CAPBridgeViewController {
 
     /// ProMotion: WebKit paints a page at most about 60 times a second by default (the feature "Prefer Page Rendering Updates
     /// near 60fps", which Safari's own settings can switch off). Turn that feature off for this web view so requestAnimationFrame
-    /// follows the display (120 Hz on ProMotion iPhones). It uses WebKit's private feature list, looked up by name at run time:
+    /// follows the display (120 Hz on ProMotion iPhones). It is turned off only on screens above 60 Hz (see webViewConfiguration). It uses WebKit's private feature list, looked up by name at run time:
     /// if a later iOS drops it, nothing happens and the game simply stays at 60.
     override func webViewConfiguration(for instanceConfiguration: InstanceConfiguration) -> WKWebViewConfiguration {
         let configuration = super.webViewConfiguration(for: instanceConfiguration)
-        Self.allowFullFrameRate(configuration.preferences)
+        // Only on a screen that can go above 60 Hz (a ProMotion iPhone or iPad). On a 60 Hz iPad (Air 4) turning the feature off made
+        // requestAnimationFrame run at 30, while Safari on the same iPad runs at 60.
+        if UIScreen.main.maximumFramesPerSecond > 60 {
+            Self.allowFullFrameRate(configuration.preferences)
+        }
         // The room code needs native text editing. The game page blocks selection on the rest of the UI.
         configuration.preferences.isTextInteractionEnabled = true
         configuration.dataDetectorTypes = []
