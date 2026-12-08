@@ -514,20 +514,30 @@ function drawOverlay() {
   for (const racket of bleed) {
     const fromLeft = racket.x < width / 2;
     const distance = fromLeft ? racket.x : width - racket.x;
-    const near = Math.min(1, Math.max(0, 1 - distance / bleedReach));
-    if (near <= 0) continue;
-    bleedCtx.fillStyle = `rgba(214, 72, 72, ${(bleedAlpha * near * near).toFixed(3)})`;
-    if (fromLeft) bleedCtx.fillRect(0, 0, b.left, innerHeight);
-    else bleedCtx.fillRect(b.right, 0, innerWidth - b.right, innerHeight);
+    const nearSide = Math.min(1, Math.max(0, 1 - distance / bleedReach));
+    // On a tall screen (a tablet, an unfolded duo) the strip above the court is out of reach too: it tints red as the racket nears the top.
+    const topStrip = b.top > 2;
+    const nearTop = topStrip ? Math.min(1, Math.max(0, 1 - racket.y / bleedReach)) : 0;
+    if (nearSide <= 0 && nearTop <= 0) continue;
+    if (nearSide > 0) {
+      bleedCtx.fillStyle = `rgba(214, 72, 72, ${(bleedAlpha * nearSide * nearSide).toFixed(3)})`;
+      if (fromLeft) bleedCtx.fillRect(0, 0, b.left, innerHeight);
+      else bleedCtx.fillRect(b.right, 0, innerWidth - b.right, innerHeight);
+    }
+    if (nearTop > 0) {
+      bleedCtx.fillStyle = `rgba(214, 72, 72, ${(bleedAlpha * nearTop * nearTop).toFixed(3)})`;
+      bleedCtx.fillRect(b.left, 0, b.width, b.top);
+    }
     bleedDirty = true;
     // The racket is still a whole circle: the part that goes past the court edge is drawn here, over the tint.
     const sx = b.width / width, sy = b.height / height;
     const cx = b.left + racket.x * sx, cy = b.top + racket.y * sy, r = racket.r * sx;
-    if (cx - r < b.left || cx + r > b.right) {
+    if (cx - r < b.left || cx + r > b.right || (topStrip && cy - r < b.top)) {
       bleedCtx.save();
       bleedCtx.beginPath();
       bleedCtx.rect(0, 0, b.left, innerHeight);
       bleedCtx.rect(b.right, 0, innerWidth - b.right, innerHeight);
+      if (topStrip) bleedCtx.rect(b.left, 0, b.width, b.top);
       bleedCtx.clip();
       bleedCtx.beginPath();
       if (racket.skin) {
@@ -1162,7 +1172,8 @@ function moveRacket(event) {
 var touchReady = false;
 const touchGainKey = 'oddbirdle-pad-gain';
 var deviceStorage; // the phone app's saved settings once they are read (app-storage.js)
-let touchGain = 1.5;
+// A tablet's big screen needs a longer slide of the finger: it starts at 2.0 (a phone at 1.5) until the player sets their own.
+let touchGain = document.documentElement.dataset.device === 'tablet' ? 2 : 1.5;
 try {
   const saved = Number(localStorage.getItem(touchGainKey));
   if (saved >= 0.8 && saved <= 3) touchGain = Math.min(saved, 2.2); // the bar used to reach 3
