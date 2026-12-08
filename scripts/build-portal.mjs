@@ -165,7 +165,7 @@ if (name === 'app') {
     /* The same squarer screens (tablet, folded duo): YOU / CPU, the countdown and the effect banner ride on the back button's row. */
     @media (max-aspect-ratio: 8/5) {
       html[data-portal="app"][data-orientation="landscape"] #stage :is(#side-label, #cpu-label) { top: calc(48px - var(--stage-top, 0px)); transform: translate(-50%, -50%); }
-      html[data-portal="app"][data-orientation="landscape"] #stage #event-banner:not([data-call]) { top: calc(48px - var(--stage-top, 0px)); transform: translate(-50%, -50%); opacity: 1; }
+      html[data-portal="app"][data-orientation="landscape"] #stage #event-banner:not([data-call]) { top: calc(112px - var(--stage-top, 0px)); transform: translate(-50%, -50%); opacity: 1; }
       html[data-portal="app"][data-orientation="landscape"] #stage .hp { top: calc(60px - var(--stage-top, 0px)); } }
     /* Odd Birdle's buttons are square. Sound, speed, back and restart sit out in the side strips, low down on the right (the
        notch is in the middle of a short side). The speed setting opens above them as + / value / − . */
