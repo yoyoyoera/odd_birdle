@@ -132,6 +132,8 @@ if (name === 'app') {
   // before the turn) that same layout is scaled to the width and centred, with no "turn your phone" screen.
   html = html
     .replace('user-scalable=no', 'user-scalable=no, viewport-fit=cover')
+    .replace('<body>', `<body>
+<div id="rotate-hint" role="alert" aria-live="polite"><svg viewBox="0 0 96 96" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="30" y="12" width="36" height="60" rx="6" transform="rotate(-90 48 48)"/><path d="M20 24a36 36 0 0 1 56 0M76 24v-12M76 24H64"/></svg><div>Please turn your device sideways</div></div>`)
     .replace('<html lang="en" data-portal="app">',
       `<html lang="en" data-portal="app" data-orientation="landscape" data-app-menu="classic" data-features="${appFeatures.join(' ')}">`)
     .replace('</style>', `  /* The app: safe areas (edge to edge), landscape only. */
@@ -198,6 +200,13 @@ if (name === 'app') {
       html[data-portal="app"][data-orientation="landscape"] #touch-tune { bottom: calc(132px + min(var(--app-safe-right), 1px) * 76); }
       html[data-portal="app"][data-orientation="landscape"] #back { left: calc(20px + min(var(--app-safe-left), 1px) * 56); } }
     html[data-portal="app"] canvas { background: transparent; }
+    /* Android 16 ignores the landscape lock on large screens: held upright, a "turn your device sideways" screen covers the game. */
+    #rotate-hint { display: none; }
+    @media (orientation: portrait) {
+      html[data-portal="app"][data-orientation="landscape"] #rotate-hint { position: fixed; inset: 0; z-index: 99999; display: flex; flex-direction: column;
+        align-items: center; justify-content: center; gap: 24px; padding: 32px; text-align: center; background: #1c2a23; color: #f1f0df;
+        font: 650 22px/1.3 "Space Grotesk", system-ui, sans-serif; touch-action: none; }
+      #rotate-hint svg { width: 96px; height: 96px; } }
     /* The version number keeps clear of the icon column on the right (on a squarer screen the column rises beside it). */
     html[data-portal="app"][data-orientation="landscape"] #game-version { right: 76px; }
     /* A tablet has room: the version number sits in the lower left corner, clear of the icon column on the right. */
