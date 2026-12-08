@@ -26,7 +26,7 @@ Odd Birdle is a fast 1v1 badminton game played right inside a Reddit post. Ralli
 - A new post is created automatically each day: `Daily #N · <challenge name> (<date>)`.
 - Everyone gets the **same twist** that day, picked from 8 rule sets:
   Windy Day · Sudden Death · Smash Fest · Five in a Row · The Post · Moving Net · Shrinking Bird · No Warning.
-- The CPU level (3–5) and the target score change with the day.
+- The CPU level (2–4) and the target score change with the day.
 - You have **5 attempts** per day (**Sudden Death: 1 attempt**).
 - **Rank = the order you cleared in.** If you're the 3rd person to clear today, you're #3 for good. The top 3 get gold, silver and bronze cards.
 - Clear it and you can **post your result card as a reply to the app's pinned comment** (one per post, listing the day's first five clears). The app account replies with a **✓ Verified** line built from the server record, so real clears can't be faked with an edited image.

@@ -24,10 +24,11 @@ test('every challenge comes up once in each run of eight days, and never twice i
   }
 });
 
-test('levels are 3 to 5, targets 5 to 10 (5 to 7 at level 5), Sudden Death one point and one try, Five in a Row five points', () => {
+test('levels are 2 to 4 from 12-09 (3 to 5 before), targets 5 to 10 (5 to 7 at level 5), Sudden Death one point and one try, Five in a Row five points', () => {
   for (let day = 0; day < 60; day++) {
     const plan = dailyFor(addDays('2026-11-19', day));
-    assert.ok(plan.cpuLevel >= 3 && plan.cpuLevel <= 5);
+    const old = day < 20; // before 2026-12-09
+    assert.ok(old ? plan.cpuLevel >= 3 && plan.cpuLevel <= 5 : plan.cpuLevel >= 2 && plan.cpuLevel <= 4);
     if (plan.key === 'five') assert.equal(plan.cpuLevel, 3);
     if (plan.key === 'sudden') assert.equal(plan.points, 1);
     else if (plan.key === 'five') assert.equal(plan.points, 5);
@@ -62,5 +63,5 @@ test('over time the targets and levels really vary for the same challenge', () =
     (seen.get('level') ?? seen.set('level', new Set()).get('level')).add(plan.cpuLevel);
   }
   assert.ok(seen.get('points').size >= 5, `targets seen: ${[...seen.get('points')]}`);
-  assert.deepEqual([...seen.get('level')].sort(), [3, 4, 5]);
+  assert.deepEqual([...seen.get('level')].sort(), [2, 3, 4]);
 });
