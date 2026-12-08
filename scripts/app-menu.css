@@ -212,8 +212,9 @@ html[data-app-menu="grid"] #stage-panel #stage-list {
   position: static; transform: none; width: auto; display: flex; flex: 1; min-height: 0;
   flex-direction: column; flex-wrap: nowrap; align-items: stretch;
   gap: 6px; justify-content: flex-start;
-  font-size: clamp(12px, 1.7cqw, 16px);
 }
+/* The label and the field are small; the JOIN ROOM button keeps the panel's own size, the same as CREATE ROOM. */
+#app-join-room #join-form > :not(button) { font-size: clamp(12px, 1.7cqw, 16px); }
 #app-join-room #join-form button, #app-create-room #create, #app-room-result {
   flex: 0 0 var(--app-room-action-height); min-height: 0; margin-top: auto;
 }
@@ -461,6 +462,9 @@ html[data-app-menu="grid"] #stage-panel #stage-list button {
 html[data-app-menu="grid"] #stage-list button:hover { --stage-button-tone: var(--court-hover); }
 html[data-app-menu="grid"] #stage-list button[data-cleared] { --stage-button-tone: color-mix(in srgb, var(--ink) 26%, var(--court)); }
 html[data-app-menu="grid"] #stage-list button[data-boss] { --stage-button-tone: var(--ink); }
+/* The boss is marked by its dark card and a yellow BOSS tag set right after the number, not floating mid-row. */
+html[data-app-menu="grid"] #stage-list .stage-boss { margin-left: 8px; margin-right: 0; align-self: center; }
+html[data-app-menu="grid"] #stage-list .stage-boss ~ .stage-coins { margin-left: auto; }
 html[data-app-menu="grid"] #stage-list button[data-boss]:hover { --stage-button-tone: color-mix(in srgb, var(--ink) 88%, var(--court)); }
 html[data-app-menu="grid"] #stage-list button[data-boss][data-cleared] { --stage-button-tone: color-mix(in srgb, var(--ink) 70%, #e9c25a); }
 
