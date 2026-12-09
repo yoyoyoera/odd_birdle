@@ -194,7 +194,7 @@ if (name === 'app') {
        back button sits to the right of it when it is in the upper left. */
     @media (max-aspect-ratio: 8/5) {
       html[data-portal="app"][data-orientation="landscape"] body { padding: 0 max(calc(max(var(--app-safe-left), var(--app-safe-right)) - 16px), 8px); }
-      html[data-portal="app"][data-orientation="landscape"] main #game-version { right: 10px; bottom: 3px; font-size: 13px; }
+      html[data-portal="app"][data-orientation="landscape"] main #game-version { bottom: 3px; font-size: 13px; }
       html[data-portal="app"][data-orientation="landscape"] main { width: min(1400px, 100svh * 1.8, 100%); }
       html[data-portal="app"][data-orientation="landscape"] #studio-links { bottom: calc(36px + min(var(--app-safe-right), 1px) * 76); }
       html[data-portal="app"][data-orientation="landscape"] #touch-tune { bottom: calc(132px + min(var(--app-safe-right), 1px) * 76); }
@@ -207,12 +207,9 @@ if (name === 'app') {
         align-items: center; justify-content: center; gap: 24px; padding: 32px; text-align: center; background: #1c2a23; color: #f1f0df;
         font: 650 22px/1.3 "Space Grotesk", system-ui, sans-serif; touch-action: none; }
       #rotate-hint svg { width: 96px; height: 96px; } }
-    /* The version number keeps clear of the icon column on the right (on a squarer screen the column rises beside it). */
-    html[data-portal="app"][data-orientation="landscape"] #game-version { right: 76px; }
-    /* A tablet: the version number sits low in the middle of the floor, under the net (the floor corners hold the backdrops'
-       props: the suitcase on the platform, the tree, snowman and presents on Christmas Eve). */
-    html[data-portal="app"][data-device="tablet"][data-orientation="landscape"] main #game-version {
-      left: 50%; right: auto; bottom: 8px; transform: translateX(-50%); font-size: 13px; }
+    /* The version number sits low in the middle of the floor, under the net, on every screen (the floor corners hold the icon
+       column and the backdrops' props: the suitcase on the platform, the tree, snowman and presents on Christmas Eve). */
+    html[data-portal="app"][data-device="tablet"][data-orientation="landscape"] main #game-version { bottom: 8px; font-size: 13px; }
     /* On a tall screen the YOU / CPU labels sit on the ceiling band, which the full-screen layers (z-index 1 and 2) paint over
        the stage: lift them above those layers. */
     html[data-portal="app"] :is(#side-label, #cpu-label) { z-index: 3; }
