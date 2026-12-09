@@ -1521,6 +1521,15 @@ function drawCourt(view, flipCourt) {
       if (christmasSides) stage.dataset.christmas = christmasSides;
       else delete stage.dataset.christmas;
     }
+    const pavilion = backdrops?.left?.id === 'weather';
+    const pavilionRight = backdrops?.right?.id === 'weather';
+    const pavilionSides = pavilion && pavilionRight ? 'left right'
+      : pavilion ? (flipCourt ? 'right' : 'left')
+        : pavilionRight ? (flipCourt ? 'left' : 'right') : undefined;
+    if (stage.dataset.pavilion !== pavilionSides) {
+      if (pavilionSides) stage.dataset.pavilion = pavilionSides;
+      else delete stage.dataset.pavilion;
+    }
   }
   for (const [side, span] of halves) {
     const facts = backdrops?.[side];

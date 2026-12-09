@@ -405,9 +405,12 @@ function corner(c, p, left, tree) {
   if (tree) {
     pine(c, x, y, p.reduced ? 0 : p.t);
   } else {
-    present(c, x - 22, y - 19, 32, 20, 0, 5);
-    present(c, x + 4, y - 12, 21, 14, 1, 4);
-    present(c, x - 14, y - 26, 18, 10, 2, 3);
+    // The presents sit on the court side of the snowman: the screen's corner holds the app's icon column (touch speed, sound).
+    const px = x + direction * 150;
+    snow(c, px, y + 5, 58, 11, -direction);
+    present(c, px - 22, y - 19, 32, 20, 0, 5);
+    present(c, px + 4, y - 12, 21, 14, 1, 4);
+    present(c, px - 14, y - 26, 18, 10, 2, 3);
   }
   snow(c, x - direction * 20, y + 7, 49, 9, -direction);
   if (tree) c.restore();

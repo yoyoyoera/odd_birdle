@@ -41,7 +41,7 @@ html[data-app-menu="classic"] body { visibility: hidden; animation: app-boot-rev
   --auction-text: #322719;
   --auction-text-edge: #f6ebd4;
 }
-#stage[data-auction] :is(h1, #event-banner, #shuttle-calls, #queue-status, #lobby-message, #winner, #record, #touch-rule, #goal, #app-profile),
+#stage[data-auction] :is(h1, #back, #event-banner, #shuttle-calls, #queue-status, #lobby-message, #winner, #record, #touch-rule, #goal, #app-profile),
 #stage[data-auction~="left"] :is(#side-label, #cpu-label, #you-flag, #doubles-turn)[data-side="left"],
 #stage[data-auction~="right"] :is(#side-label, #cpu-label, #you-flag, #doubles-turn)[data-side="right"] {
   --edge: .8px;
@@ -49,8 +49,8 @@ html[data-app-menu="classic"] body { visibility: hidden; animation: app-boot-rev
   text-shadow: var(--edge) 0 0 var(--auction-text-edge), calc(-1 * var(--edge)) 0 0 var(--auction-text-edge),
     0 var(--edge) 0 var(--auction-text-edge), 0 calc(-1 * var(--edge)) 0 var(--auction-text-edge);
 }
-#stage[data-auction] :is(h1, #event-banner, #you-flag) { --edge: clamp(.8px, .2cqh, 1.3px); }
-#stage[data-auction] #app-profile .app-menu-icon { filter: drop-shadow(0 0 1px var(--auction-text-edge)); }
+#stage[data-auction] :is(h1, #back, #event-banner, #you-flag) { --edge: clamp(.8px, .2cqh, 1.3px); }
+#stage[data-auction] :is(#app-profile, #back) .app-menu-icon { filter: drop-shadow(0 0 1px var(--auction-text-edge)) drop-shadow(0 0 .5px var(--auction-text-edge)); }
 #stage[data-auction] #event-banner:is([data-bomb-urgent], [data-touch-fault]) { color: #851e15; }
 #stage[data-auction][data-phase="ready"] #event-banner { opacity: 1; }
 #stage[data-auction] :is(#goal, #record) { opacity: .85; }
@@ -75,7 +75,7 @@ html[data-app-menu="classic"] body { visibility: hidden; animation: app-boot-rev
   text-shadow: var(--title-edge) 0 var(--title-shadow), calc(-1 * var(--title-edge)) 0 var(--title-shadow),
     0 var(--title-edge) var(--title-shadow), 0 calc(-1 * var(--title-edge)) var(--title-shadow);
 }
-#stage:is([data-christmas], [data-platform]) #app-profile .app-menu-icon { filter: drop-shadow(0 0 1px var(--title-shadow)); }
+#stage:is([data-christmas], [data-platform]) :is(#app-profile, #back) .app-menu-icon { filter: drop-shadow(0 0 1px var(--title-shadow)); }
 #stage:is([data-christmas], [data-platform])[data-phase="ready"] #event-banner { opacity: 1; }
 #stage:is([data-christmas], [data-platform]) #event-banner:is([data-bomb-urgent], [data-touch-fault]) {
   --title-shadow: #5b2820;
@@ -91,6 +91,17 @@ html[data-app-menu="classic"] body { visibility: hidden; animation: app-boot-rev
   line-height: 1.15;
   white-space: nowrap;
 }
+
+/* Rain Pavilion on a tablet: the back arrow, the account name and the YOU / CPU labels sit on the grey-green ceiling band, where
+   the dark ink is lost: light ink with a dark edge there (on a phone they sit on the light stands and keep the dark ink). */
+html[data-device="tablet"] #stage[data-pavilion] :is(#back, #app-profile),
+html[data-device="tablet"] #stage[data-pavilion~="left"] :is(#side-label, #cpu-label)[data-side="left"],
+html[data-device="tablet"] #stage[data-pavilion~="right"] :is(#side-label, #cpu-label)[data-side="right"] {
+  --pavilion-edge: #2e3833;
+  color: #f4f1e4;
+  text-shadow: 1px 0 var(--pavilion-edge), -1px 0 var(--pavilion-edge), 0 1px var(--pavilion-edge), 0 -1px var(--pavilion-edge);
+}
+html[data-device="tablet"] #stage[data-pavilion] :is(#app-profile, #back) .app-menu-icon { filter: drop-shadow(0 0 1px #2e3833); }
 
 .app-menu-icon { width: 20px; height: 20px; flex: none; vertical-align: middle; }
 html:not([data-app-menu="grid"]) .app-grid-icon,
