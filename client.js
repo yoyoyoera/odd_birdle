@@ -3371,6 +3371,7 @@ async function renderPacks() {
       const result = await coinStore.buy(pack.id);
       message.textContent = result.ok ? (result.earned > 0 ? `+${result.earned} coins added.` : 'Already added.') : packFailure[result.reason] ?? packFailure.failed;
       shopAmount(byId('shop-coins'), closet.coins);
+      if (mode === 'shop') renderShop();
       renderPacks().then(() => { if (result.ok) message.textContent = `+${result.earned} coins added.`; });
     });
     return button;
@@ -3461,8 +3462,11 @@ function renderShop(now = new Date()) {
     const slot = kind === 'racket' ? 'A' + (shelf.indexOf(picked) + 1) : picked.name;
     const owned = closet.has(picked.id);
     pick.textContent = owned ? `${slot} · YOURS` : `${slot} · ◎ ${picked.price}`;
-    buy.disabled = closet.signedIn && owned;
+    // Signed in, BUY stays off for what is owned or costs more coins than the wallet holds.
+    const short = !owned && closet.coins < picked.price;
+    buy.disabled = closet.signedIn && (owned || short);
     if (!closet.signedIn && !owned) byId('shop-message').textContent = `Sign in to buy ${shopGroup[kind]}.`;
+    else if (short && !byId('shop-message').textContent) byId('shop-message').textContent = 'Not enough coins.';
   }
   const tray = byId('shop-tray');
   const dropped = racketById(shopHint.dropped);
