@@ -68,13 +68,14 @@ function repeat(from, to, pitch, offset, draw) {
 }
 
 // Hub connections from the Busan Transportation Corporation's Cyber Station, drawn for the court.
+// Only stops where two lines meet get a dot (Busan Station sits on Line 1 alone, so its bend has none).
 const stationStops = {
-  busan: [83, 122], seomyeon: [122, 106], bujeon: [127, 92], yeonsan: [151, 76], gyodae: [151, 58],
+  seomyeon: [122, 106], bujeon: [127, 92], yeonsan: [151, 76], gyodae: [151, 58],
   dongnae: [151, 40], deokcheon: [87, 48], sasang: [67, 87], suyeong: [191, 94], bexco: [216, 82],
   daejeo: [48, 48], minam: [121, 61], geoje: [133, 61]
 };
 const railLines = [
-  ['#ac6138', [[10,138],[38,138],[54,122],stationStops.busan,[101,106],stationStops.seomyeon,
+  ['#ac6138', [[10,138],[38,138],[54,122],[83,122],[101,106],stationStops.seomyeon,
     [122,97],stationStops.bujeon,[143,76],stationStops.yeonsan,stationStops.gyodae,stationStops.dongnae,[151,29],[169,11],[194,11]]],
   ['#6e8c49', [[76,10],[76,26],[87,37],stationStops.deokcheon,[87,67],stationStops.sasang,[79,99],[115,99],
     stationStops.seomyeon,[136,120],[165,120],stationStops.suyeong,[204,94],stationStops.bexco,[231,82],[239,74]]],
