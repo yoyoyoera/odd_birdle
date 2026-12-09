@@ -67,7 +67,7 @@ html[data-app-menu="classic"] body { visibility: hidden; animation: app-boot-rev
   --backdrop-title-ink: #f2f8f6;
   --backdrop-title-shadow: #354853;
 }
-#stage:is([data-christmas], [data-platform]) :is(h1, #event-banner, #shuttle-calls, #queue-status, #lobby-message, #winner, #you-flag, #app-profile),
+#stage:is([data-christmas], [data-platform]) :is(h1, #back, #event-banner, #shuttle-calls, #queue-status, #lobby-message, #winner, #you-flag, #app-profile),
 #stage:is([data-christmas], [data-platform]) :is(.app-menu-panel, #account-panel) > header > h2 {
   --title-edge: clamp(.8px, .24cqh, 1.4px);
   --title-shadow: var(--backdrop-title-shadow, #293b32);

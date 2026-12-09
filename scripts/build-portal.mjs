@@ -209,8 +209,13 @@ if (name === 'app') {
       #rotate-hint svg { width: 96px; height: 96px; } }
     /* The version number keeps clear of the icon column on the right (on a squarer screen the column rises beside it). */
     html[data-portal="app"][data-orientation="landscape"] #game-version { right: 76px; }
-    /* A tablet has room: the version number sits in the lower left corner, clear of the icon column on the right. */
-    html[data-portal="app"][data-device="tablet"][data-orientation="landscape"] main #game-version { left: 16px; right: auto; bottom: 8px; font-size: 13px; }
+    /* A tablet: the version number sits low in the middle of the floor, under the net (the floor corners hold the backdrops'
+       props: the suitcase on the platform, the tree, snowman and presents on Christmas Eve). */
+    html[data-portal="app"][data-device="tablet"][data-orientation="landscape"] main #game-version {
+      left: 50%; right: auto; bottom: 8px; transform: translateX(-50%); font-size: 13px; }
+    /* On a tall screen the YOU / CPU labels sit on the ceiling band, which the full-screen layers (z-index 1 and 2) paint over
+       the stage: lift them above those layers. */
+    html[data-portal="app"] :is(#side-label, #cpu-label) { z-index: 3; }
     /* The connection bars are for online play only. */
     html[data-portal="app"]:not([data-features~="online"]) #link-own { display: none; }
     html[data-portal="app"] #link-own[hidden] { display: none; }
