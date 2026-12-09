@@ -1,6 +1,7 @@
 import { createGame, step, threeTouchLimit } from './game.js';
 import { hexColour, plainBackground, plainSound, racketById } from './rackets.js';
 import { bombRallyRules, hotPotatoRules } from './stages.js';
+import { codeFirstLetters, homeLobby } from './lobbies.js';
 
 // Quick match: at most this many players wait at once.
 const maxQueue = 200;
@@ -45,10 +46,12 @@ function cleanLook(previous, message) {
   return next;
 }
 
-export function createRooms(randomIndex, { silenceMs = silentMs, checkMs = 5000, matchCheckMs = 1000 } = {}) {
+export function createRooms(randomIndex, { silenceMs = silentMs, checkMs = 5000, matchCheckMs = 1000, region = homeLobby } = {}) {
   const rooms = new Map();
   const roomLifetime = 10 * 60 * 1000;
   const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  // The first letter tells which lobby made the code (see lobbies.js).
+  const firstLetters = codeFirstLetters(region, alphabet);
   let previousTick = performance.now();
   let accumulator = 0;
   let snapshotTime = 0;
@@ -74,7 +77,8 @@ export function createRooms(randomIndex, { silenceMs = silentMs, checkMs = 5000,
   function newCode() {
     let code;
     do {
-      code = Array.from({ length: 6 }, () => alphabet[randomIndex(alphabet.length)]).join('');
+      code = firstLetters[randomIndex(firstLetters.length)] +
+        Array.from({ length: 5 }, () => alphabet[randomIndex(alphabet.length)]).join('');
     } while (rooms.has(code));
     return code;
   }
@@ -435,5 +439,5 @@ export function createRooms(randomIndex, { silenceMs = silentMs, checkMs = 5000,
     return { connections: peers.size, waiting: queue.length, rooms: rooms.size, playing };
   }
 
-  return { attach, status, get size() { return peers.size; } };
+  return { attach, status, has: code => rooms.has(code), get size() { return peers.size; } };
 }
