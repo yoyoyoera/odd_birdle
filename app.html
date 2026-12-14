@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Odd Birdle — Get the app</title>
+  <meta name="description" content="Odd Birdle for iPhone and Android: badminton with strange shuttles.">
+  <meta property="og:title" content="Odd Birdle — Get the app">
+  <meta property="og:description" content="Badminton with strange shuttles. Free on the App Store and Google Play.">
+  <meta property="og:image" content="/og.png">
+  <style>
+    :root { --bg: #f4f2e8; --ink: #274d3b; --line: #cfd6c2; --btn: #274d3b; --btn-ink: #f4f2e8; }
+    @media (prefers-color-scheme: dark) { :root { --bg: #182223; --ink: #e8ebd6; --line: #3a4a48; --btn: #e8ebd6; --btn-ink: #182223; } }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--bg); color: var(--ink);
+      font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+    main { width: 100%; max-width: 24rem; padding: 32px 20px; box-sizing: border-box; text-align: center; }
+    h1 { font-size: 1.9rem; margin: 0 0 6px; }
+    p { margin: 0 0 24px; opacity: .8; }
+    .stores { display: grid; gap: 12px; }
+    .stores a { display: block; padding: 14px 18px; border-radius: 12px; background: var(--btn); color: var(--btn-ink);
+      font-weight: 700; text-decoration: none; }
+    .web { display: inline-block; margin-top: 22px; color: inherit; }
+    #note { margin-top: 18px; font-size: .9rem; min-height: 1.4em; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Odd Birdle</h1>
+  <p>Badminton with strange shuttles.</p>
+  <div class="stores">
+    <a id="ios" href="https://apps.apple.com/app/odd-birdle/id6839438799">Download on the App Store</a>
+    <a id="android" href="https://play.google.com/store/apps/details?id=com.yoyoyo.oddbirdle">Get it on Google Play</a>
+  </div>
+  <a class="web" href="/">Or play right now in your browser</a>
+  <div id="note"></div>
+</main>
+<script>
+  // Phones go straight to their own store; everyone else (and anyone whose script is blocked) sees the buttons above.
+  (function () {
+    var ua = navigator.userAgent || '';
+    var ipadOs = /Macintosh/.test(ua) && navigator.maxTouchPoints > 1;
+    var target = /iPhone|iPad|iPod/.test(ua) || ipadOs ? 'ios' : /Android/i.test(ua) ? 'android' : '';
+    if (!target) return;
+    var link = document.getElementById(target);
+    document.getElementById('note').textContent = 'Opening the store…';
+    location.replace(link.href);
+  })();
+</script>
+</body>
+</html>
