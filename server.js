@@ -5,10 +5,10 @@ import { WebSocket, WebSocketServer } from 'ws';
 import { createRooms } from './rooms.js';
 
 const files = new Map();
-for (const name of ['index.html', 'fonts.html', 'client.js', 'playback.js', 'game.js', 'brand-shuttles.js', 'room-link.js', 'demo.js', 'analytics.js', 'event-schema.js', 'sound.js', 'sound-synth.js', 'sound-cues.js', 'juice.js', 'stands.js', 'crowd.js', 'link-quality.js', 'confetti.js', 'net-send.js', 'net-quality.js', 'portal.js', 'gd-ads.js', 'frame-meter.js', 'privacy.html', 'app.html', 'delete.html', 'fullscreen.js']) {
+for (const name of ['index.html', 'fonts.html', 'client.js', 'playback.js', 'game.js', 'brand-shuttles.js', 'room-link.js', 'demo.js', 'analytics.js', 'event-schema.js', 'sound.js', 'sound-synth.js', 'sound-cues.js', 'juice.js', 'stands.js', 'crowd.js', 'link-quality.js', 'confetti.js', 'net-send.js', 'net-quality.js', 'portal.js', 'gd-ads.js', 'frame-meter.js', 'privacy.html', 'app.html', 'app-loop.webp', 'app-poster.webp', 'badge-app-store.svg', 'badge-google-play.png', 'delete.html', 'fullscreen.js']) {
   files.set('/' + name, {
     data: readFileSync(new URL('./' + name, import.meta.url)),
-    type: name.endsWith('.html') ? 'text/html; charset=utf-8' : 'text/javascript; charset=utf-8'
+    type: name.endsWith('.html') ? 'text/html; charset=utf-8' : { '.webp': 'image/webp', '.svg': 'image/svg+xml', '.png': 'image/png' }[name.slice(name.lastIndexOf('.'))] ?? 'text/javascript; charset=utf-8'
   });
 }
 files.set('/', files.get('/index.html'));

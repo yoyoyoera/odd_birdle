@@ -3,47 +3,61 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Odd Birdle — Get the app</title>
-  <meta name="description" content="Odd Birdle for iPhone and Android: badminton with strange shuttles.">
-  <meta property="og:title" content="Odd Birdle — Get the app">
-  <meta property="og:description" content="Badminton with strange shuttles. Free on the App Store and Google Play.">
-  <meta property="og:image" content="/og.png">
+  <title>ODD BIRDLE — Get the app</title>
+  <meta name="description" content="Odd Birdle for iPhone and Android: badminton with strange shuttles. Free, no ads.">
+  <meta property="og:title" content="ODD BIRDLE — Get the app">
+  <meta property="og:description" content="Badminton with strange shuttles. Free, no ads.">
+  <meta property="og:image" content="https://oddbirdle.pages.dev/og.png">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@650&amp;display=swap">
   <style>
-    :root { --bg: #f4f2e8; --ink: #274d3b; --line: #cfd6c2; --btn: #274d3b; --btn-ink: #f4f2e8; }
-    @media (prefers-color-scheme: dark) { :root { --bg: #182223; --ink: #e8ebd6; --line: #3a4a48; --btn: #e8ebd6; --btn-ink: #182223; } }
-    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--bg); color: var(--ink);
-      font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
-    main { width: 100%; max-width: 24rem; padding: 32px 20px; box-sizing: border-box; text-align: center; }
-    h1 { font-size: 1.9rem; margin: 0 0 6px; }
-    p { margin: 0 0 24px; opacity: .8; }
-    .stores { display: grid; gap: 12px; }
-    .stores a { display: block; padding: 14px 18px; border-radius: 12px; background: var(--btn); color: var(--btn-ink);
-      font-weight: 700; text-decoration: none; }
-    .web { display: inline-block; margin-top: 22px; color: inherit; }
-    #note { margin-top: 18px; font-size: .9rem; min-height: 1.4em; }
+    /* The game's own tokens (the blue-slate palette from client.js) and its menu button. */
+    :root { --page: #202831; --court: #e1e8ea; --ink: #304a5c; --page-hover: #313e4a; --court-hover: #d0dce1; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; min-height: 100svh; display: grid; place-items: center; background: var(--page);
+      color: var(--court); font: 650 16px "Space Grotesk", system-ui, sans-serif; }
+    main { width: 100%; max-width: 30rem; padding: 16px; }
+    .stage { position: relative; background: var(--court); }
+    .stage img { display: block; width: 100%; height: auto; aspect-ratio: 736 / 408; }
+    /* The title sits over the stands the way it does on the game's own menu. */
+    .stage h1 { position: absolute; top: 4%; left: 0; right: 0; margin: 0; text-align: center; color: var(--ink);
+      font-size: clamp(2rem, 10.5vw, 3.4rem); font-weight: 650; line-height: 1; letter-spacing: -.02em; pointer-events: none; }
+    .tag { margin: 22px 0 18px; text-align: center; font-size: 14px; letter-spacing: .12em; text-transform: uppercase; opacity: .75; }
+    .stores { display: grid; gap: 12px; justify-items: center; }
+    .stores a { display: block; line-height: 0; }
+    .stores img { height: 56px; width: auto; display: block; }
+    .play { display: flex; align-items: center; justify-content: center; width: 100%; height: 56px; margin-top: 24px;
+      color: var(--court); text-decoration: none; font: 650 16px "Space Grotesk", system-ui, sans-serif; letter-spacing: .12em;
+      background: color-mix(in srgb, var(--court) 13%, var(--page)); }
+    .play:hover { background: color-mix(in srgb, var(--court) 22%, var(--page)); }
+    .play:focus-visible, .stores a:focus-visible { outline: 2px solid var(--court); outline-offset: 3px; }
+    #note { min-height: 1.4em; margin-top: 14px; text-align: center; font-size: 13px; letter-spacing: .08em; opacity: .6; }
+    @media (min-width: 30rem) { .stores { grid-auto-flow: column; justify-content: center; gap: 16px; } }
   </style>
 </head>
 <body>
 <main>
-  <h1>Odd Birdle</h1>
-  <p>Badminton with strange shuttles.</p>
-  <div class="stores">
-    <a id="ios" href="https://apps.apple.com/app/odd-birdle/id6839438799">Download on the App Store</a>
-    <a id="android" href="https://play.google.com/store/apps/details?id=com.yoyoyo.oddbirdle">Get it on Google Play</a>
+  <div class="stage">
+    <img id="loop" src="app-loop.webp" width="640" height="355" alt="The game: two rackets rally a shuttle in front of a crowd">
+    <h1>ODD BIRDLE</h1>
   </div>
-  <a class="web" href="/">Or play right now in your browser</a>
+  <p class="tag">Free · No ads</p>
+  <div class="stores">
+    <a id="ios" href="https://apps.apple.com/app/odd-birdle/id6839438799"><img src="badge-app-store.svg" alt="Download on the App Store"></a>
+    <a id="android" href="https://play.google.com/store/apps/details?id=com.yoyoyo.oddbirdle"><img src="badge-google-play.png" alt="Get it on Google Play"></a>
+  </div>
+  <a class="play" href="/">PLAY IN BROWSER</a>
   <div id="note"></div>
 </main>
 <script>
-  // Phones go straight to their own store; everyone else (and anyone whose script is blocked) sees the buttons above.
+  // Phones go straight to their own store; everyone else (and anyone whose script is blocked) sees the badges above.
   (function () {
+    if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) document.getElementById('loop').src = 'app-poster.webp';
     var ua = navigator.userAgent || '';
     var ipadOs = /Macintosh/.test(ua) && navigator.maxTouchPoints > 1;
     var target = /iPhone|iPad|iPod/.test(ua) || ipadOs ? 'ios' : /Android/i.test(ua) ? 'android' : '';
     if (!target) return;
-    var link = document.getElementById(target);
-    document.getElementById('note').textContent = 'Opening the store…';
-    location.replace(link.href);
+    document.getElementById('note').textContent = 'OPENING THE STORE…';
+    location.replace(document.getElementById(target).href);
   })();
 </script>
 </body>
