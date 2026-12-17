@@ -336,6 +336,6 @@ test('the preview smash option takes values in range and ignores the rest', asyn
     hard.setEffects(false);
     hard.restart(0, 1);
     assert.ok(Math.abs(swingVelocity(0, 5000).vy - 750) < 1e-6);
-  } finally { game.setSmashDownLimit(600); }
-  assert.equal(game.smashDownLimit, 600);
+  } finally { game.setSmashDownLimit(700); }
+  assert.equal(game.smashDownLimit, 700);
 });
