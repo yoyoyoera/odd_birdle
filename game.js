@@ -115,6 +115,9 @@ export const glideDelay = 0.1;
 // A shuttle this close to the screen's edge (or its top) when the point ends counts as having flown off the screen.
 export const offScreenMargin = 14;
 export const glideSeconds = 0.8;
+// After a bomb blast (0.57 s) the next shuttle starts growing in.
+const bombBurstSeconds = 0.57;
+const blastGrowDelay = 0.6;
 export const ghostAlpha = 0.6;
 export const serveRange = { left: [195, 295], right: [610, 710] };
 const netEffectSeconds = netMoveSeconds * 2 + 4;
@@ -710,7 +713,8 @@ export function createGame({ withCpu = false, quickEvents = false, bombEffects =
     phase = 'between';
     queuedServeX = pickServeX(server);
     queuedShuttle = pickShuttle();
-    popIn = reason === 'out' && (shuttle.x <= offScreenMargin || shuttle.x >= width - offScreenMargin || shuttle.y <= offScreenMargin);
+    // A bomb leaves no shuttle behind, so after the blast the next one grows in at its serve spot just like one that left the screen.
+    popIn = reason === 'Explosion' || reason === 'out' && (shuttle.x <= offScreenMargin || shuttle.x >= width - offScreenMargin || shuttle.y <= offScreenMargin);
     // The net settles back while the shuttle glides to the next serve, so the pause is the same either way.
     phaseTime = betweenSeconds;
     message = reason;
@@ -1748,7 +1752,8 @@ export function createGame({ withCpu = false, quickEvents = false, bombEffects =
   function glidePose() {
     if (phase !== 'between' || queuedServeX === undefined || !shuttle) return undefined;
     const elapsed = betweenSeconds - phaseTime;
-    const t = clamp((elapsed - glideDelay) / glideSeconds, 0, 1);
+    const blasted = popIn && Boolean(bombBurst);
+    const t = blasted ? clamp((elapsed - blastGrowDelay) / (betweenSeconds - blastGrowDelay - 0.05), 0, 1) : clamp((elapsed - glideDelay) / glideSeconds, 0, 1);
     const ease = t * t * (3 - 2 * t);
     // The waiting shuttle is already the next serve's own shape and size (a bomb is no longer a bomb), so nothing changes when it drops.
     const next = queuedShuttle && { shape: queuedShuttle.shape, size: shuttleSizes[queuedShuttle.sizeTier], baseSize: shuttleSizes[queuedShuttle.sizeTier] };
@@ -1787,7 +1792,7 @@ export function createGame({ withCpu = false, quickEvents = false, bombEffects =
         ? [{ x: shuttle.x, y: shuttle.y }, ...decoys.map(decoy => ({ x: decoy.x, y: decoy.y }))] : undefined,
       effect: activeEffect?.id,
       bomb: activeEffect?.id === 'bomb' ? bombView(!pendingLanding) : (phase === 'between' && queuedShuttle ? undefined : stoppedBomb),
-      bombBurst: bombBurst?.age < 0.57 ? { ...bombBurst } : undefined,
+      bombBurst: bombBurst?.age < bombBurstSeconds ? { ...bombBurst } : undefined,
       // How strongly the hidden shuttle shows right now (a soft ghost after a hit), for INVISIBLE only.
       shuttleAlpha: invisible ? revealPeak * Math.min(1, revealAge / 0.05) * (reveal / revealSeconds) ** 1.5 : serveAlpha(),
       shake: activeEffect?.id === 'shock' ? activeEffect.remaining : 0,
@@ -1799,7 +1804,7 @@ export function createGame({ withCpu = false, quickEvents = false, bombEffects =
         ? { swell: trampolineSwell(), press: press ? { x: press.x, age: press.age } : undefined } : undefined,
       // NET CORD: how many tape clips so far (a new one is a sound and an "ooh") and the tape's wobble.
       cord: { count: cordCount, x: cordX, wobble: cordFlash / netCordSeconds },
-      shuttle: visible && !bombBurst ? { ...networkShuttlePose(), ...glide, flight, canHit: hitCooldown <= 0 && !pendingLanding && !frozen, ...(hitCooldown > 0 && !pendingLanding && !frozen && { heldSide: lastHitter }), locked: lockedSides() } : undefined,
+      shuttle: visible && !(bombBurst?.age < bombBurstSeconds) ? { ...networkShuttlePose(), ...glide, flight, canHit: hitCooldown <= 0 && !pendingLanding && !frozen, ...(hitCooldown > 0 && !pendingLanding && !frozen && { heldSide: lastHitter }), locked: lockedSides() } : undefined,
       left: position(rackets.left),
       right: position(cpu ?? rackets.right)
     };

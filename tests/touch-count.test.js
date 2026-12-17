@@ -339,3 +339,27 @@ test('the preview smash option takes values in range and ignores the rest', asyn
   } finally { game.setSmashDownLimit(700); }
   assert.equal(game.smashDownLimit, 700);
 });
+
+test('after a bomb blast the next shuttle grows in at its serve spot once the burst is over', t => {
+  t.mock.method(Math, 'random', () => 0);
+  const game = createGame({ bombEffects: true });
+  game.setShuttle({ shape: 5, size: 1 });
+  game.restart();
+  game.triggerEffect('bomb');
+  let guard = 0;
+  while (game.view().message !== 'Explosion' && guard++ < 3000) game.simulate(step);
+  assert.equal(game.view().message, 'Explosion');
+  assert.equal(game.view().shuttle, undefined, 'no shuttle while the blast plays');
+  assert.ok(game.view().bombBurst);
+  const seen = [];
+  while (game.view().phase === 'between') {
+    game.simulate(step);
+    const v = game.view();
+    if (v.phase === 'between' && v.shuttle) seen.push(v.shuttle);
+  }
+  assert.ok(seen.length > 20, 'the new shuttle shows before the serve');
+  assert.ok(seen.every(s => s.scale >= 0 && s.scale <= 1 && s.morph === undefined && s.y === 56));
+  assert.ok(seen.at(-1).scale > 0.95);
+  assert.equal(game.view().shuttle.scale, undefined);
+  assert.equal(game.view().shuttle.shape, seen.at(-1).shape);
+});
