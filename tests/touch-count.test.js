@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createGame, step, threeTouchLimit, sameRacketGap, serveRange, betweenSeconds, smashDownLimit, serveFadeSeconds, ghostAlpha } from '../game.js';
+import { createGame, step, threeTouchLimit, sameRacketGap, serveRange, betweenSeconds, smashDownLimit, ghostAlpha } from '../game.js';
 
 function makeGame() {
   const game = createGame({ withCpu: false, touchLimit: threeTouchLimit });
@@ -137,7 +137,7 @@ test('a hard downward swing is capped at smashDownLimit, the sideways speed is n
   assert.ok(Math.abs(side.vx) > 900, `side ${side.vx}`);
 });
 
-test('after a point the shuttle fades, glides to the next serve spot, and drops there darkening', () => {
+test('after a point the shuttle goes pale, glides to the next serve spot, and drops there solid', () => {
   const game = createGame({ withCpu: false });
   game.setEffects(false);
   game.setShuttle({ shape: 0, size: 0 });
@@ -153,7 +153,7 @@ test('after a point the shuttle fades, glides to the next serve spot, and drops 
     const v = game.view();
     if (v.phase === 'between') seen.push({ x: v.shuttle.x, y: v.shuttle.y, alpha: v.shuttleAlpha });
   }
-  assert.ok(seen[0].alpha > 0.9 || seen[0].alpha === undefined || seen[0].alpha <= 1);
+  assert.equal(seen[0].alpha, ghostAlpha, 'pale at once, not fading');
   const last = seen.at(-1);
   assert.ok(Math.abs(last.y - 56) < 3, `ends at the serve height, ${last.y}`);
   assert.ok(last.alpha <= 0.4, `pale at the end, ${last.alpha}`);
@@ -162,9 +162,7 @@ test('after a point the shuttle fades, glides to the next serve spot, and drops 
   const live = game.view();
   assert.equal(live.phase, 'live');
   assert.ok(Math.abs(live.shuttle.x - last.x) < 3, 'the serve drops where the shuttle glided to');
-  assert.ok(live.shuttleAlpha <= 0.4);
-  for (let i = 0; i < Math.ceil(serveFadeSeconds / step) + 2; i++) game.simulate(step);
-  assert.equal(game.view().shuttleAlpha, undefined);
+  assert.equal(live.shuttleAlpha, undefined, 'solid the moment it drops');
   assert.ok(restX >= 0);
 });
 
