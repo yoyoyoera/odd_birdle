@@ -159,7 +159,7 @@ test('after a point the shuttle goes pale, glides to the next serve spot, and dr
   assert.equal(seen[0].alpha, ghostAlpha, 'pale at once, not fading');
   const last = seen.at(-1);
   assert.ok(Math.abs(last.y - 56) < 3, `ends at the serve height, ${last.y}`);
-  assert.ok(last.alpha <= 0.4, `pale at the end, ${last.alpha}`);
+  assert.equal(last.alpha, ghostAlpha, `pale at the end, ${last.alpha}`);
   assert.notEqual(Math.round(seen[10].x), Math.round(last.x));
   assert.ok(serveRange.left[0] <= last.x + 0.5 || serveRange.right[0] <= last.x + 0.5);
   const live = game.view();

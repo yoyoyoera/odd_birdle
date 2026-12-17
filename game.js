@@ -121,7 +121,7 @@ export const glideDelay = 0.1;
 // A shuttle this close to the screen's edge (or its top) when the point ends counts as having flown off the screen.
 export const offScreenMargin = 14;
 export const glideSeconds = 0.8;
-export const ghostAlpha = 0.35;
+export const ghostAlpha = 0.6;
 export const serveRange = { left: [195, 295], right: [610, 710] };
 const netEffectSeconds = netMoveSeconds * 2 + 4;
 const effects = [
