@@ -108,6 +108,9 @@ const freePlayCpuLevels = [
   cpuLevels[4]
 ];
 const netMoveSeconds = 0.7;
+// The pause after a point before the next serve starts falling, and where on its half of the court a serve may come down.
+export const betweenSeconds = 1.2;
+export const serveRange = { left: [70, 420], right: [480, 840] };
 const netEffectSeconds = netMoveSeconds * 2 + 4;
 const effects = [
   { id: 'shock', label: 'SHOCK', duration: 0.55 },
@@ -296,9 +299,12 @@ function flightScale(time, airDrag) {
   return -Math.expm1(-airDrag * time) / airDrag;
 }
 
+// The most a swing can send the shuttle downward (units/s). The sideways limit stays 1800, so only steep, straight-down smashes are tamer.
+export const smashDownLimit = 750;
+
 function swingVelocity(x, y) {
   const lift = 130 * (1 - clamp(Math.hypot(x, y) / 400, 0, 1));
-  return { vx: clamp(x * 0.92, -1800, 1800), vy: clamp(y * 0.82 - lift, -880, 1100) };
+  return { vx: clamp(x * 0.92, -1800, 1800), vy: clamp(y * 0.82 - lift, -880, smashDownLimit) };
 }
 
 export function swingMotion(from, to) {
@@ -438,7 +444,7 @@ export function createGame({ withCpu = false, quickEvents = false, bombEffects =
   let outlinePoints;
   const rackets = {};
   const touching = {};
-  const retouch = { left: { wait: 0, apart: false, held: 0, rose: false }, right: { wait: 0, apart: false, held: 0, rose: false } };
+  const retouch = { left: { wait: 0, apart: false, held: 0, rose: false, spent: false, dir: 0 }, right: { wait: 0, apart: false, held: 0, rose: false, spent: false, dir: 0 }  };
   let cpu;
   let cpuLevel;
   let useFreePlayCpu = false;
@@ -513,7 +519,9 @@ export function createGame({ withCpu = false, quickEvents = false, bombEffects =
     shape = shuttleChoice.shape ?? (shape < 0
       ? Math.floor(Math.random() * shapes.length)
       : (shape + 1 + Math.floor(Math.random() * (shapes.length - 1))) % shapes.length);
-    const x = server === 'left' ? 245 : 660;
+    // Where the serve comes down is anywhere on the server's half of the court (the middle of each range is the old fixed spot).
+    const x = server === 'left' ? serveRange.left[0] + Math.random() * (serveRange.left[1] - serveRange.left[0])
+      : serveRange.right[0] + Math.random() * (serveRange.right[1] - serveRange.right[0]);
     sizeTier = shuttleChoice.size ?? (sizeTier < 0
       ? Math.floor(Math.random() * shuttleSizes.length)
       : (sizeTier + 1 + Math.floor(Math.random() * (shuttleSizes.length - 1))) % shuttleSizes.length);
@@ -587,7 +595,7 @@ export function createGame({ withCpu = false, quickEvents = false, bombEffects =
       return;
     }
     phase = 'between';
-    phaseTime = netReturn ? netMoveSeconds : 0.85;
+    phaseTime = netReturn ? netMoveSeconds : betweenSeconds;
     message = reason;
   }
 
@@ -971,7 +979,7 @@ export function createGame({ withCpu = false, quickEvents = false, bombEffects =
   }
 
   function clearRetouch() {
-    for (const lock of Object.values(retouch)) { lock.wait = 0; lock.apart = false; lock.held = 0; lock.rose = false; }
+    for (const lock of Object.values(retouch)) { lock.wait = 0; lock.apart = false; lock.held = 0; lock.rose = false; lock.spent = false; }
   }
 
   const racketOf = side => side === 'left' ? rackets.left : (cpu ?? rackets.right);
@@ -988,6 +996,7 @@ export function createGame({ withCpu = false, quickEvents = false, bombEffects =
   function mayTouch(side, planned = false) {
     const lock = retouch[side];
     if (lock.wait > 0) return false;
+    if (lock.spent && !planned) return false;
     if (lock.apart && !planned) {
       if (together(side)) return false;
       lock.apart = false;
@@ -1000,7 +1009,7 @@ export function createGame({ withCpu = false, quickEvents = false, bombEffects =
     const locked = {};
     for (const side of ['left', 'right']) {
       const lock = retouch[side];
-      if (lock.wait > 0 || (lock.apart && together(side))) locked[side] = true;
+      if (lock.wait > 0 || lock.spent || (lock.apart && together(side))) locked[side] = true;
     }
     return locked.left || locked.right ? locked : undefined;
   }
@@ -1027,6 +1036,10 @@ export function createGame({ withCpu = false, quickEvents = false, bombEffects =
     retouch[hitter].apart = true;
     retouch[hitter].held = 0;
     retouch[hitter].rose = false;
+    // The swing that did this: the same swing (the racket still moving the same way) cannot touch it twice, however slowly the
+    // shuttle drifts off, or however far apart a slow machine's frames put the racket.
+    retouch[hitter].spent = true;
+    retouch[hitter].dir = Math.sign(rackets[hitter]?.vy ?? 0);
     retouch[hitter === 'left' ? 'right' : 'left'].wait = 0;
     retouch[hitter === 'left' ? 'right' : 'left'].apart = false;
     flash = 0.22;
@@ -1061,7 +1074,7 @@ export function createGame({ withCpu = false, quickEvents = false, bombEffects =
   function networkShuttlePose() {
     return { ...shuttlePose(), baseSize: shuttle.size,
       touchLimitReachedFor: touchesLeft(lastHitter) === 0 ? lastHitter : undefined,
-      touches: consecutiveTouches, touchesBy: lastHitter, vy: shuttle.vy };
+      touches: consecutiveTouches, touchesBy: lastHitter, vx: shuttle.vx, vy: shuttle.vy };
   }
 
   function updateOutline() {
@@ -1183,6 +1196,7 @@ export function createGame({ withCpu = false, quickEvents = false, bombEffects =
       rackets[side] = undefined;
       if (support === side) support = undefined;
       touching[side] = false;
+      retouch[side].spent = false;
       return;
     }
     const next = {
@@ -1200,6 +1214,9 @@ export function createGame({ withCpu = false, quickEvents = false, bombEffects =
     if (decoys.length) racketPopsDecoys(previous, next);
     if (activeEffect?.id === 'freeze') return;
     Object.assign(next, swingMotion(previous, next));
+    // A swing is over once the racket slows right down or turns back; the next touch needs a new one.
+    const lock = retouch[side];
+    if (lock.spent && (!isSwing(next) || (lock.dir !== 0 && Math.sign(next.vy) === -lock.dir && Math.abs(next.vy) > 60))) lock.spent = false;
     if (next.vy < 0 && !isSwing(next) && supportShuttle(side, previous, next)) return;
     if (withCpu) checkContact(side, previous, next, next.vx, next.vy);
     else onlineContact(side, previous, next, frame, false, sample, previous === next ? undefined : previous.seenTime);

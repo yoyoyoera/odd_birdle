@@ -913,6 +913,7 @@ function draw(view, scenery = false) {
     ctx.translate(Math.sin(t * 91) * 17 * t, Math.cos(t * 117) * 12 * t);
   }
   drawCourt(view);
+  if (!scenery) drawServeShadow(view);
   if (view.force?.type === 'wind') drawWind(view.force);
   if (view.phase !== 'ready') {
     if (scenery) ctx.globalAlpha = demoAlpha.racket;
@@ -1181,6 +1182,19 @@ function drawBombBurst({ x, y, age }) {
   ctx.restore();
 }
 
+// Where a serve is going to come down, shown on the floor until the first hit so the receiver can get there.
+function drawServeShadow({ phase, shuttle }) {
+  if (phase !== 'live' || !shuttle || shuttle.touchesBy !== undefined || shuttle.y > floor) return;
+  const near = Math.min(1, Math.max(0, shuttle.y / floor));
+  ctx.save();
+  ctx.globalAlpha = 0.18 + 0.3 * near;
+  ctx.fillStyle = palette.ink;
+  ctx.beginPath();
+  ctx.ellipse(shuttle.x, floor - 3, 16 + 14 * near, 4 + 3 * near, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
 function drawShuttle({ flash, phase, shuttle, frozen }, alpha = 1) {
   if (flash > 0 && phase === 'live') {
     ctx.beginPath();
@@ -1208,7 +1222,15 @@ function drawShuttle({ flash, phase, shuttle, frozen }, alpha = 1) {
 }
 
 let lastFrameErrorAt = -Infinity;
+// ?maxfps=20 plays at a slow machine's frame rate (for reproducing what only happens there).
+const maxFps = Math.min(240, Math.max(8, Number(testParams.get('maxfps')) || 0)) * (testParams.get('maxfps') ? 1 : 0);
+let lastThrottle = -Infinity;
 function frame(time) {
+  if (maxFps && time - lastThrottle < 1000 / maxFps - 2) {
+    requestAnimationFrame(frame);
+    return;
+  }
+  lastThrottle = time;
   try {
     advanceFrame(time);
   } catch (error) {

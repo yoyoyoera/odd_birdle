@@ -38,11 +38,12 @@ test('GUST keeps pushing, and draggier shapes are pushed further', t => {
   const push = (shapeRoll, shape) => {
     const { game, roll } = serve(t, { shapeRoll, shape });
     roll.value = 0.3;
+    const startX = game.view().shuttle.x;
     assert.ok(game.triggerEffect('wind'));
     assert.match(game.view().eventText, /^GUST →$/);
     const xs = [];
     for (let i = 0; i < 4; i++) { run(game, 0.3); xs.push(game.view().shuttle.x); }
-    return { shape: game.view().shuttle.shape, travelled: xs.at(-1) - 245, xs };
+    return { shape: game.view().shuttle.shape, travelled: xs.at(-1) - startX, xs };
   };
   const circle = push(0.1, 1);
   const plank = push(0.35, 3);

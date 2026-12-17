@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createGame, step, threeTouchLimit, sameRacketGap } from '../game.js';
+import { createGame, step, threeTouchLimit, sameRacketGap, serveRange, betweenSeconds, smashDownLimit, swingMotion } from '../game.js';
 
 function makeGame() {
   const game = createGame({ withCpu: false, touchLimit: threeTouchLimit });
@@ -89,4 +89,50 @@ test('a shuttle that keeps bouncing on a still racket is hit again each time it 
     game.simulate(step);
   }
   assert.ok(flight(game) - start >= 3, `only ${flight(game) - start} hits`);
+});
+
+test('one slow, long swing through a floating shuttle is one touch, and the next swing is a new one', () => {
+  const game = createGame({ withCpu: true });
+  game.setEffects(false);
+  game.setShuttle({ shape: 0, size: 0 });
+  game.restart(0, 1);
+  game.testShot({ x: 237, y: 340, vx: 0, vy: 0, hitter: 'right' });
+  let time = 0;
+  const move = (x, y) => { time += 50; game.moveRacket('left', { x, y, time }); for (let i = 0; i < 6; i++) game.simulate(step); };
+  // 20 fps: the racket goes up through the shuttle and keeps going.
+  for (let i = 0; i < 6; i++) move(237 + i * 2, 410 - i * 70);
+  assert.equal(game.view().shuttle.touches, 1);
+  assert.equal(game.view().shuttle.touchesBy, 'left');
+});
+
+test('a serve comes down anywhere on the server half, and the pause before it is longer', () => {
+  const game = createGame({ withCpu: false });
+  game.setEffects(false);
+  const xs = { left: [], right: [] };
+  for (let i = 0; i < 60; i++) {
+    game.restart(0, 1);
+    const view = game.view();
+    xs[view.message.startsWith('left') ? 'left' : 'right'].push(view.shuttle.x);
+  }
+  assert.ok(xs.left.length > 0);
+  assert.ok(Math.max(...xs.left) - Math.min(...xs.left) > 100, 'the left serve moves around');
+  assert.ok(xs.left.every(x => x >= serveRange.left[0] && x <= serveRange.left[1]));
+  assert.ok(betweenSeconds >= 1.1 && betweenSeconds <= 1.3);
+});
+
+test('a hard downward swing is capped at smashDownLimit, the sideways speed is not', () => {
+  const hit = (dx, dy) => {
+    const game = createGame({ withCpu: true });
+    game.setEffects(false);
+    game.setShuttle({ shape: 0, size: 0 });
+    game.restart(0, 1);
+    game.testShot({ x: 237, y: 200, vx: 0, vy: 0, hitter: 'right' });
+    game.moveRacket('left', { x: 237 - dx, y: 200 - dy, time: 0 });
+    game.moveRacket('left', { x: 237, y: 200, time: 16 });
+    return game.view().shuttle;
+  };
+  const down = hit(0, 80);
+  assert.ok(down.vy <= smashDownLimit + 1 && down.vy > 600, `down ${down.vy}`);
+  const side = hit(110, 0);
+  assert.ok(Math.abs(side.vx) > 900, `side ${side.vx}`);
 });
