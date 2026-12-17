@@ -382,9 +382,13 @@ export const smashDownLimit = 600;
 // Against the CPU (already hard for most people) the old, stronger limit stays.
 export const cpuSmashDownLimit = 1100;
 
-function swingVelocity(x, y, downLimit = smashDownLimit) {
+export function swingVelocity(x, y, downLimit = smashDownLimit) {
   const lift = 130 * (1 - clamp(Math.hypot(x, y) / 400, 0, 1));
-  return { vx: clamp(x * 0.92, -1800, 1800), vy: clamp(y * 0.82 - lift, -880, downLimit) };
+  const vx = x * 0.92;
+  const vy = y * 0.82 - lift;
+  // Too fast sideways or too hard downward: the whole swing is scaled down by one ratio, so it keeps its angle.
+  const ratio = Math.min(1, 1800 / Math.max(Math.abs(vx), 1e-9), vy > 0 ? downLimit / vy : 1);
+  return { vx: vx * ratio, vy: Math.max(vy * ratio, -880) };
 }
 
 export function swingMotion(from, to) {
@@ -450,8 +454,9 @@ export function supportedShuttleY(pose, from, to) {
   return low;
 }
 
-export function projectStrike(pose, motion, seconds, force) {
-  const velocity = swingVelocity(motion.vx, motion.vy);
+// downLimit: what the server enforces for this match (smashDownLimit between people, cpuSmashDownLimit otherwise).
+export function projectStrike(pose, motion, seconds, force, downLimit = cpuSmashDownLimit) {
+  const velocity = swingVelocity(motion.vx, motion.vy, downLimit);
   const { gravity, airDrag } = flightProfile(shapes[pose.shape], pose.baseSize);
   const result = { ...pose, ...velocity };
   if (!force) {

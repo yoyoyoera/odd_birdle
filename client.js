@@ -2,7 +2,7 @@ import {
   center, clamp, createGame, floor, height, leftLine, morphOutline, netTop, racketRadius, rightLine, setMirroredShapes, shuttleOutline,
   step, width, contactMotion, isSwing, projectStrike, forceAt, effectIds, shapeCount, shuttleSizeOptions, racketTouches,
   posesBetween, sweptTouch, supportedShuttleY, swingMotion, trialEffectIds, trialEffectLabels, trampolineLift,
-  trampolineDent, threeTouchLimit, touchLimitFault, hittableBy } from './game.js';
+  trampolineDent, smashDownLimit, cpuSmashDownLimit, threeTouchLimit, touchLimitFault, hittableBy } from './game.js';
 import { makeStands, drawStands, createBombCrowdMotion } from './stands.js';
 import { createCrowd } from './crowd.js';
 import { createLinkQuality } from './link-quality.js';
@@ -515,7 +515,8 @@ function predictContact(from, to, motion, time, moving = false) {
 }
 
 function drawStrike(pose, motion, elapsed, force) {
-  const projected = projectStrike(pose, motion, elapsed / 1000, force);
+  // Follow what the server says it enforces: 600 when it reports a speed limit, else the older 1100.
+  const projected = projectStrike(pose, motion, elapsed / 1000, force, onlineView?.speedLimit ? smashDownLimit : cpuSmashDownLimit);
   const bottom = Math.max(...shuttleOutline(projected).flat().map(point => point.y));
   projected.y = Math.min(projected.y, floor - bottom);
   return projected;

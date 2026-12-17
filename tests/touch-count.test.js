@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createGame, step, threeTouchLimit, sameRacketGap, serveRange, betweenSeconds, smashDownLimit, cpuSmashDownLimit, ghostAlpha } from '../game.js';
+import { createGame, step, threeTouchLimit, sameRacketGap, serveRange, betweenSeconds, smashDownLimit, cpuSmashDownLimit, ghostAlpha, swingVelocity, projectStrike } from '../game.js';
 
 function makeGame() {
   const game = createGame({ withCpu: false, touchLimit: threeTouchLimit });
@@ -294,4 +294,19 @@ test('while the shuttle slides to the serve spot it carries the morph from the o
   }
   assert.ok(last.morph.t > 0.98);
   assert.equal(game.view().shuttle.morph, undefined, 'no morph once the serve drops');
+});
+
+test('a capped swing keeps its angle (it is scaled, not squashed), and the prediction follows the limit it is given', () => {
+  const raw = swingVelocity(1500, 1500, 100000);
+  const capped = swingVelocity(1500, 1500, smashDownLimit);
+  assert.ok(Math.abs(capped.vy - smashDownLimit) < 1e-6);
+  assert.ok(Math.abs(capped.vx / capped.vy - raw.vx / raw.vy) < 1e-9, 'same angle');
+  const fast = swingVelocity(4000, 100, smashDownLimit);
+  assert.ok(Math.abs(fast.vx) <= 1800 + 1e-6);
+  assert.ok(Math.abs(fast.vy / fast.vx - swingVelocity(4000, 100, 1e9).vy / swingVelocity(4000, 100, 1e9).vx) < 1e-9);
+  const gentle = swingVelocity(200, -100, smashDownLimit);
+  assert.deepEqual(gentle, swingVelocity(200, -100, 1e9), 'a swing under the limits is untouched');
+  const pose = { x: 300, y: 200, shape: 0, size: 18, baseSize: 18, angle: 0 };
+  const motion = { vx: 0, vy: 1400 };
+  assert.ok(projectStrike(pose, motion, 0.2, undefined, cpuSmashDownLimit).y > projectStrike(pose, motion, 0.2, undefined, smashDownLimit).y);
 });
