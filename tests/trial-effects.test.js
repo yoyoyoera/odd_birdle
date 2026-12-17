@@ -137,6 +137,8 @@ test('BUMPER throws the shuttle back with a ring (it is the hitter\'s problem if
   let returned = false;
   for (let i = 0; i < 120 && game.view().phase === 'live'; i++) {
     run(game, step);
+    // Once the point is over the view shows the waiting shuttle at the next serve spot, which is not where the flight went.
+    if (game.view().phase !== 'live') break;
     const shuttle = game.view().shuttle;
     furthest = Math.max(furthest, shuttle.x);
     ring = Math.max(ring, game.view().bumper?.ring ?? 0);

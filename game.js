@@ -1605,6 +1605,8 @@ export function createGame({ withCpu = false, quickEvents = false, bombEffects =
     if (lastHitter && (shuttle.x + right < 0 || shuttle.x + left > width)) {
       shuttle.x = clamp(shuttle.x, -left, width - right);
       finishPoint(opponent(lastHitter), 'out');
+      // The whole shuttle left the screen (the clamp above only keeps its last position sane), so the next one grows in.
+      popIn = true;
       return;
     }
 

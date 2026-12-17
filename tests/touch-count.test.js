@@ -363,3 +363,20 @@ test('after a bomb blast the next shuttle grows in at its serve spot once the bu
   assert.equal(game.view().shuttle.scale, undefined);
   assert.equal(game.view().shuttle.shape, seen.at(-1).shape);
 });
+
+test('a shuttle that left the screen for an out grows in at the next serve spot, whatever its size', () => {
+  for (const size of [0, 1, 2]) {
+    for (const shot of [{ x: 870, y: 200, vx: 1500, vy: -100, hitter: 'left' }, { x: 30, y: 200, vx: -1500, vy: -100, hitter: 'right' }]) {
+      const game = createGame({ withCpu: false });
+      game.setEffects(false);
+      game.setShuttle({ shape: 0, size });
+      game.restart(0, 1);
+      game.testShot(shot);
+      let guard = 0;
+      while (game.view().phase !== 'between' && guard++ < 3000) game.simulate(step);
+      assert.equal(game.view().message, 'out');
+      assert.equal(game.view().shuttle.scale, 0, `size ${size} pops in`);
+      assert.equal(game.view().shuttle.morph, undefined);
+    }
+  }
+});
