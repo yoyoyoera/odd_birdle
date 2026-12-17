@@ -240,3 +240,52 @@ test('the waiting shuttle already has the next serve\'s shape and size, so nothi
     assert.equal(game.view().bomb, undefined);
   }
 });
+
+test('the morph between any two shuttles starts as the first, ends as the second, and stays finite in between', async () => {
+  const { morphOutline, shuttleOutline, shapeCount } = await import('../game.js');
+  const box = rings => {
+    const points = rings.flat();
+    return { w: Math.max(...points.map(p => p.x)) - Math.min(...points.map(p => p.x)), h: Math.max(...points.map(p => p.y)) - Math.min(...points.map(p => p.y)) };
+  };
+  for (let from = 0; from < shapeCount; from++) {
+    for (let to = 0; to < shapeCount; to++) {
+      const a = { shape: from, size: 16, angle: 0 };
+      const b = { shape: to, size: 22, angle: 0 };
+      for (const t of [0, 0.25, 0.5, 0.75, 1]) {
+        const layers = morphOutline(a, b, t);
+        assert.ok(layers.every(layer => layer.rings.flat().every(p => Number.isFinite(p.x) && Number.isFinite(p.y))), `finite ${from}->${to} at ${t}`);
+      }
+      const first = morphOutline(a, b, 0);
+      const last = morphOutline(a, b, 1);
+      const same = shuttleOutline(a).length === shuttleOutline(b).length;
+      if (same) {
+        const boxA = box(shuttleOutline(a));
+        const boxB = box(shuttleOutline(b));
+        assert.ok(Math.abs(box(first[0].rings).w - boxA.w) < boxA.w * 0.05 && Math.abs(box(first[0].rings).h - boxA.h) < boxA.h * 0.05, `start ${from}->${to}`);
+        assert.ok(Math.abs(box(last[0].rings).w - boxB.w) < boxB.w * 0.05 && Math.abs(box(last[0].rings).h - boxB.h) < boxB.h * 0.05, `end ${from}->${to}`);
+      } else {
+        assert.equal(first[0].alpha, 1);
+        assert.equal(last[0].alpha, 1);
+      }
+    }
+  }
+});
+
+test('while the shuttle slides to the serve spot it carries the morph from the old shape to the next one', () => {
+  const game = createGame({ withCpu: true });
+  game.setEffects(false);
+  game.setShuttle({});
+  game.restart(0, 1);
+  game.testShot({ x: 300, y: 420, vx: 0, vy: 700, hitter: 'left' });
+  let guard = 0;
+  while (game.view().phase !== 'between' && guard++ < 1500) game.simulate(step);
+  const oldShape = game.view().shuttle.morph?.from.shape;
+  assert.notEqual(oldShape, undefined);
+  let last;
+  while (game.view().phase === 'between' && guard++ < 3000) {
+    game.simulate(step);
+    if (game.view().phase === 'between') last = game.view().shuttle;
+  }
+  assert.ok(last.morph.t > 0.98);
+  assert.equal(game.view().shuttle.morph, undefined, 'no morph once the serve drops');
+});

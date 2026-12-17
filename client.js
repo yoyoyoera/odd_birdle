@@ -1,5 +1,5 @@
 import {
-  center, clamp, createGame, floor, height, leftLine, netTop, racketRadius, rightLine, setMirroredShapes, shuttleOutline,
+  center, clamp, createGame, floor, height, leftLine, morphOutline, netTop, racketRadius, rightLine, setMirroredShapes, shuttleOutline,
   step, width, contactMotion, isSwing, projectStrike, forceAt, effectIds, shapeCount, shuttleSizeOptions, racketTouches,
   posesBetween, sweptTouch, supportedShuttleY, swingMotion, trialEffectIds, trialEffectLabels, trampolineLift,
   trampolineDent, threeTouchLimit, touchLimitFault, hittableBy } from './game.js';
@@ -1202,20 +1202,24 @@ function drawShuttle({ flash, phase, shuttle, frozen }, alpha = 1) {
     ctx.stroke();
     ctx.globalAlpha = alpha;
   }
-  ctx.beginPath();
-  for (const ring of shuttleOutline(shuttle)) {
-    ring.forEach((point, index) => {
-      const x = shuttle.x + point.x;
-      const y = shuttle.y + point.y;
-      if (index === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    });
-    ctx.closePath();
+  // Sliding to the next serve: the old shuttle turns into the next one on the way.
+  const layers = shuttle.morph ? morphOutline(shuttle.morph.from, shuttle, shuttle.morph.t) : [{ rings: shuttleOutline(shuttle), alpha: 1 }];
+  for (const layer of layers) {
+    ctx.beginPath();
+    for (const ring of layer.rings) {
+      ring.forEach((point, index) => {
+        const x = shuttle.x + point.x;
+        const y = shuttle.y + point.y;
+        if (index === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.closePath();
+    }
+    // FREEZE: the shuttle fades to a paler version of its own colour, in keeping with the palette.
+    ctx.globalAlpha = (frozen ? alpha * 0.4 : alpha) * layer.alpha;
+    ctx.fillStyle = phase === 'live' ? palette.ink : palette.net;
+    ctx.fill('evenodd');
   }
-  // FREEZE: the shuttle fades to a paler version of its own colour, in keeping with the palette.
-  ctx.globalAlpha = frozen ? alpha * 0.4 : alpha;
-  ctx.fillStyle = phase === 'live' ? palette.ink : palette.net;
-  ctx.fill('evenodd');
 }
 
 let lastFrameErrorAt = -Infinity;
