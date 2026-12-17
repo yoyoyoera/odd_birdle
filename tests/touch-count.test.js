@@ -327,7 +327,7 @@ test('a too-hard smash keeps its direction under either limit', async () => {
   assert.deepEqual(swingVelocity(0, -2000, smashDownLimit), swingVelocity(0, -2000, cpuSmashDownLimit), 'upward swings unchanged');
 });
 
-test('an online hit is replayed by the limit the server played it by: 600 from a new server, 1100 from an old one', async () => {
+test('an online hit is replayed by the limit the server played it by: the people\'s from a new server, 1100 from an old one', async () => {
   const { projectStrike } = await import('../game.js');
   const game = createGame({ withCpu: false });
   game.setEffects(false);
@@ -341,7 +341,7 @@ test('an online hit is replayed by the limit the server played it by: 600 from a
   assert.equal(strike.limit, smashDownLimit);
   const replay = projectStrike(strike.pose, strike.motion, 0, undefined, strike.limit);
   assert.ok(Math.abs(replay.vx - shuttle.vx) < 1e-6 && Math.abs(replay.vy - shuttle.vy) < 1e-6, 'client replay = server flight');
-  // A server from before 1.1.7 sends no limit and played the hit at 1100: the replay must follow it, not 600.
+  // A server from before 1.1.7 sends no limit and played the hit at 1100: the replay must follow it, not the people's limit.
   const old = projectStrike(strike.pose, strike.motion, 0, undefined, undefined);
   assert.ok(old.vy > smashDownLimit + 50, `old server ${old.vy}`);
 });
