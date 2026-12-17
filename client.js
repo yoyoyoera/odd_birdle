@@ -1459,7 +1459,10 @@ function restartCpu() {
   cpuMirrored = !testParams.has('test') && Math.random() < 0.5;
   // Before the restart, so the first serve's outline is already built for this court.
   setMirroredShapes(cpuMirrored);
-  solo.restart(3, selectedCpuLevel, { freePlayCpu, peopleSmash: quick.on });
+  // The practice game while waiting for a match is its own thing: a new random CPU level every time (not the saved
+  // choice), no free-play CPU, and the rules of a match between people.
+  const practice = quick.on;
+  solo.restart(3, practice ? undefined : selectedCpuLevel, { freePlayCpu: practice ? false : freePlayCpu, peopleSmash: practice });
 }
 
 function startCpu({ freePlay = false } = {}) {
@@ -1469,7 +1472,7 @@ function startCpu({ freePlay = false } = {}) {
   setMode('solo');
   flagYou();
   finishedNoted = false;
-  track('game_start', { mode: 'cpu', level: String(selectedCpuLevel ?? 'random') });
+  track('game_start', { mode: 'cpu', level: quick.on ? 'random' : String(selectedCpuLevel ?? 'random') });
 }
 document.querySelector('#cpu').addEventListener('click', () => afterMatchBreak(() => {
   startCpu({ freePlay: !portal });
@@ -1992,7 +1995,7 @@ function playAgain() {
     }
     finishedNoted = false;
     // Online restarts arrive as a new 'start' message; CPU ones are counted here.
-    if (mode === 'solo') track('game_start', { mode: 'cpu', level: selectedCpuLevel ?? 'random' });
+    if (mode === 'solo') track('game_start', { mode: 'cpu', level: quick.on ? 'random' : selectedCpuLevel ?? 'random' });
     if (mode === 'solo') {
       restartCpu();
       flagYou();
