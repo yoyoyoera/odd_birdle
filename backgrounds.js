@@ -20,6 +20,12 @@ export function drawBackdrop(c, id, p, layer, extra, more, tones) {
   return true;
 }
 
+// What the overlay layer looks like right now, as a value that changes only when the drawing would (undefined: it may
+// change every frame, so it is always drawn again).
+export function backdropOverlayTick(id, p) {
+  return drawers[id]?.overlayTick?.(p);
+}
+
 // The arm a person holds up for the background (so the crowd's own arm on that side is left out), or 0.
 export function backdropArm(id, person, facts) {
   if (id === 'vault') return auctionArm(person, facts);

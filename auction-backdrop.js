@@ -58,6 +58,9 @@ function circle(c, x, y, r, color) {
   c.fill();
 }
 
+const treasureSpots = [[27,-50,0.28,5], [60,-50,0.62,3.8], [14,-30,0.92,4.5], [55,-24,0.42,3.8]];
+const sparkleOn = (p, spots) => !p.reduced && spots.some(([, , beat]) => Math.cos(tau * (p.t / 3.2 - beat)) ** 11 > 0.07 && Math.cos(tau * (p.t / 3.2 - beat)) > 0);
+
 function sparkles(c, p, spots) {
   if (p.reduced) return;
   for (const [x, y, beat, size] of spots) {
@@ -218,7 +221,13 @@ function treasure(c, p) {
   for (const [x, rows] of [[0, 4], [34, 5]]) {
     for (let row = 0; row < rows; row++) goldBar(c, x, -row * 8, 26);
   }
-  sparkles(c, p, [[27,-50,0.28,5], [60,-50,0.62,3.8], [14,-30,0.92,4.5], [55,-24,0.42,3.8]]);
+  sparkles(c, p, treasureSpots);
+}
+
+// The strips beside the court only change while a treasure sparkle is showing: between those moments the layer can be kept
+// as it is instead of being painted again every frame (see client.js drawBackdropLayer).
+function overlayTick(p) {
+  return p.edge && !p.noTreasure && sparkleOn(p, treasureSpots) ? Math.round(p.t * 40) : 'still';
 }
 
 // The canvas paints the court itself. This layer fills the strips beyond it and places props under play.
@@ -305,5 +314,5 @@ function adorn(c, p, person, gaze, tones) {
 
 export const auctionBackdrop = {
   gamePalette: Object.freeze({ ...auctionPalette, page: '#2b2722', pageHover: '#40372d', courtHover: '#e0d3be' }),
-  scenery, court, front: display, trim, overlay, adorn
+  scenery, court, front: display, trim, overlay, overlayTick, adorn
 };

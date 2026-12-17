@@ -5,7 +5,7 @@ import {
   trampolineDent, threeTouchLimit, touchLimitReason, touchLimitFault, hittableBy } from './game.js';
 import { makeStands, drawStands, createBombCrowdMotion, standsBottom, standsWall, mix, cheerAmount } from './stands.js';
 import { createCrowd } from './crowd.js';
-import { drawBackdrop, backdropIds, backdropHasFrontRow, backdropArm, backdropDress, gamePaletteForBackdrop } from './backgrounds.js';
+import { drawBackdrop, backdropIds, backdropOverlayTick, backdropHasFrontRow, backdropArm, backdropDress, gamePaletteForBackdrop } from './backgrounds.js';
 import { auctionBidders, auctionSeatHidden, auctionStandsPalette, auctionStandsStructure } from './auction-backdrop.js';
 import { pavilionStyle, pavilionUmbrellas } from './pavilion-backdrop.js';
 import { drawPlatformTicket, platformDetectives, platformPalette, platformStandsPalette, platformTrainAge } from './platform-backdrop.js';
@@ -408,16 +408,40 @@ function sizeBackdropLayer() {
   backdropCtx.setTransform(ratio, 0, 0, ratio, 0, 0);
 }
 // Copies the part of the background layer that lies over the court into the court canvas (under the rackets) and clears it here.
+let backdropCourtPart;
 function intoCourt() {
   if (!backdropCanvas || !courtBounds || !overlayFx.backdrops) return;
   const r = backdropCanvas.width / innerWidth, b = courtBounds;
+  // A freshly drawn layer: its part over the court is kept in a court-sized canvas and cleared from the layer; a kept layer
+  // (nothing changed) reuses that part.
+  if (backdropFresh) {
+    backdropCourtPart ??= document.createElement('canvas');
+    const w = Math.round(b.width * r), h = Math.round(b.height * r);
+    if (backdropCourtPart.width !== w || backdropCourtPart.height !== h) { backdropCourtPart.width = w; backdropCourtPart.height = h; }
+    const part = backdropCourtPart.getContext('2d');
+    part.clearRect(0, 0, w, h);
+    part.drawImage(backdropCanvas, b.left * r, b.top * r, w, h, 0, 0, w, h);
+    backdropCtx.clearRect(b.left, b.top, b.width, b.height);
+  }
+  if (!backdropCourtPart) return;
   ctx.save();
   if (mirrored()) { ctx.translate(width, 0); ctx.scale(-1, 1); }
-  ctx.drawImage(backdropCanvas, b.left * r, b.top * r, b.width * r, b.height * r, 0, 0, width, height);
+  ctx.drawImage(backdropCourtPart, 0, 0, width, height);
   ctx.restore();
-  backdropCtx.clearRect(b.left, b.top, b.width, b.height);
 }
 let hideAppProps = false;
+let backdropKey, backdropFresh = false;
+function backdropLayerKey(sides, b) {
+  const tablet = document.documentElement.dataset.device === 'tablet';
+  const parts = [];
+  for (const facts of sides.split ? [sides.left, sides.right] : [sides.left]) {
+    if (!facts) { parts.push('-'); continue; }
+    const tick = backdropOverlayTick(facts.id, { ...facts, edge: true, noTreasure: tablet });
+    if (tick === undefined) return undefined;
+    parts.push(facts.id, facts.reduced, facts.display, tick);
+  }
+  return [sides.split, mirrored(), innerWidth, innerHeight, b.left, b.top, b.width, b.height, tablet, ...parts].join('|');
+}
 function drawBackdropLayer() {
   if (!courtBounds) return;
   const sides = overlayFx.backdrops;
@@ -428,12 +452,18 @@ function drawBackdropLayer() {
     hideAppProps = hide;
     paintAppProps(courtBounds, courtBounds.height / height);
   }
+  backdropFresh = false;
   if (!sides && !backdropDirty) return;
   if (!backdropCanvas || backdropCanvas.width !== Math.round(innerWidth * Math.min(devicePixelRatio || 1, 2))) sizeBackdropLayer();
+  // A background whose strips have not changed since the last frame (the vault between its sparkles) keeps the layer as it is.
+  const b = courtBounds;
+  const key = sides && backdropLayerKey(sides, b);
+  if (key && key === backdropKey) return;
+  backdropKey = key;
+  backdropFresh = true;
   backdropCtx.clearRect(0, 0, innerWidth, innerHeight);
   backdropDirty = !!sides;
   if (!sides) return;
-  const b = courtBounds;
   const sx = b.width / width, sy = b.height / height;
   const mid = b.left + center * sx;
   // `edge` is the screen edge that is the player's own back edge (where a background may pile things up)
