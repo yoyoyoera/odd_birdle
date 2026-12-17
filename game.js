@@ -378,7 +378,12 @@ function flightScale(time, airDrag) {
 }
 
 // The most a swing can send the shuttle downward (units/s). The sideways limit stays 1800, so only steep, straight-down smashes are tamer.
-export const smashDownLimit = 600;
+export let smashDownLimit = 600;
+// Preview pages let the between-people cap be tried at other values (?smash=700); anything out of range is ignored.
+export function setSmashDownLimit(value) {
+  const number = Number(value);
+  if (Number.isFinite(number) && number >= 400 && number <= 1500) smashDownLimit = Math.round(number);
+}
 // Against the CPU (already hard for most people) the old, stronger limit stays.
 export const cpuSmashDownLimit = 1100;
 

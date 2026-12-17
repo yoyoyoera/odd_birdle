@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createGame, step, threeTouchLimit, sameRacketGap, serveRange, betweenSeconds, smashDownLimit, cpuSmashDownLimit, ghostAlpha, swingVelocity, projectStrike } from '../game.js';
+import { createGame, step, threeTouchLimit, sameRacketGap, serveRange, betweenSeconds, smashDownLimit, cpuSmashDownLimit, ghostAlpha, swingVelocity, projectStrike, setSmashDownLimit } from '../game.js';
 
 function makeGame() {
   const game = createGame({ withCpu: false, touchLimit: threeTouchLimit });
@@ -324,4 +324,18 @@ test('a server strike carries the down-speed cap it was held to, for replays and
     return game.view().strike;
   };
   assert.equal(strikeOf(false)?.limit, smashDownLimit);
+});
+
+test('the preview smash option takes values in range and ignores the rest', async () => {
+  const game = await import('../game.js');
+  try {
+    game.setSmashDownLimit('750');
+    assert.equal(game.smashDownLimit, 750);
+    for (const bad of ['abc', '', '10', '99999', '-5', undefined]) { game.setSmashDownLimit(bad); assert.equal(game.smashDownLimit, 750, `ignored ${bad}`); }
+    const hard = createGame({ withCpu: false });
+    hard.setEffects(false);
+    hard.restart(0, 1);
+    assert.ok(Math.abs(swingVelocity(0, 5000).vy - 750) < 1e-6);
+  } finally { game.setSmashDownLimit(600); }
+  assert.equal(game.smashDownLimit, 600);
 });

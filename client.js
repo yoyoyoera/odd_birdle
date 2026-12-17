@@ -2,7 +2,7 @@ import {
   center, clamp, createGame, floor, height, leftLine, morphOutline, netTop, racketRadius, rightLine, setMirroredShapes, shuttleOutline,
   step, width, contactMotion, isSwing, projectStrike, forceAt, effectIds, shapeCount, shuttleSizeOptions, racketTouches,
   posesBetween, sweptTouch, supportedShuttleY, swingMotion, trialEffectIds, trialEffectLabels, trampolineLift,
-  trampolineDent, smashDownLimit, cpuSmashDownLimit, threeTouchLimit, touchLimitFault, hittableBy } from './game.js';
+  trampolineDent, smashDownLimit, setSmashDownLimit, cpuSmashDownLimit, threeTouchLimit, touchLimitFault, hittableBy } from './game.js';
 import { makeStands, drawStands, createBombCrowdMotion } from './stands.js';
 import { createCrowd } from './crowd.js';
 import { createLinkQuality } from './link-quality.js';
@@ -46,6 +46,13 @@ const touchRule = document.querySelector('#touch-rule');
 const touchCount = document.querySelector('#touch-count');
 // Test site only: no 3-touch limit, just show how many times in a row you have touched the shuttle.
 const touchCountOnly = location.hostname.startsWith('touch-test.') || new URLSearchParams(location.search).get('touchcount') === '1';
+// ?smash=700 tries another down-smash cap between people, on preview deployments and localhost only (never on the live site).
+{
+  const host = location.hostname;
+  const preview = host.endsWith('.oddbirdle.pages.dev') || ['localhost', '127.0.0.1', '[::1]'].includes(host);
+  const wanted = new URLSearchParams(location.search).get('smash');
+  if (preview && wanted) setSmashDownLimit(wanted);
+}
 const touchLimitSetting = touchCountOnly ? undefined : threeTouchLimit;
 const sideLabel = document.querySelector('#side-label');
 const cpuLabel = document.querySelector('#cpu-label');
