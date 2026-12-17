@@ -511,6 +511,17 @@ export function createGame({ withCpu = false, quickEvents = false, bombEffects =
   const opponent = (side) => side === 'left' ? 'right' : 'left';
 
   let queuedServeX;
+  let queuedShuttle;
+  // The shape and size the next serve will use: always a different one from the last, unless the test page pins them.
+  function pickShuttle() {
+    const nextShape = shuttleChoice.shape ?? (shape < 0
+      ? Math.floor(Math.random() * shapes.length)
+      : (shape + 1 + Math.floor(Math.random() * (shapes.length - 1))) % shapes.length);
+    const nextTier = shuttleChoice.size ?? (sizeTier < 0
+      ? Math.floor(Math.random() * shuttleSizes.length)
+      : (sizeTier + 1 + Math.floor(Math.random() * (shuttleSizes.length - 1))) % shuttleSizes.length);
+    return { shape: nextShape, sizeTier: nextTier };
+  }
   // The old shuttle is out of sight (it flew off the screen), so the next one grows in at its serve spot instead of travelling.
   let popIn = false;
   function pickServeX(side) {
@@ -532,15 +543,14 @@ export function createGame({ withCpu = false, quickEvents = false, bombEffects =
     support = undefined;
     strike = undefined;
     showEvent('');
-    shape = shuttleChoice.shape ?? (shape < 0
-      ? Math.floor(Math.random() * shapes.length)
-      : (shape + 1 + Math.floor(Math.random() * (shapes.length - 1))) % shapes.length);
+    // The next shuttle was already chosen when the last point ended (it is the one shown waiting), unless this is a first serve.
+    const next = queuedShuttle ?? pickShuttle();
+    queuedShuttle = undefined;
+    shape = next.shape;
     // Where the serve comes down is anywhere on the server's half of the court (the middle of each range is the old fixed spot).
     const x = queuedServeX ?? pickServeX(server);
     queuedServeX = undefined;
-    sizeTier = shuttleChoice.size ?? (sizeTier < 0
-      ? Math.floor(Math.random() * shuttleSizes.length)
-      : (sizeTier + 1 + Math.floor(Math.random() * (shuttleSizes.length - 1))) % shuttleSizes.length);
+    sizeTier = next.sizeTier;
     const size = shuttleSizes[sizeTier];
     shuttle = { x, y: 56, vx: 0, vy: 35, angle: 0, spin: 0.8, size, ...flightProfile(shapes[shape], size) };
     updateOutline();
@@ -558,6 +568,7 @@ export function createGame({ withCpu = false, quickEvents = false, bombEffects =
 
   function restart(openingCountdown = 0, selectedCpuLevel, { freePlayCpu = false } = {}) {
     queuedServeX = undefined;
+    queuedShuttle = undefined;
     netReturn = undefined;
     winner = undefined;
     score = { left: 0, right: 0 };
@@ -613,6 +624,7 @@ export function createGame({ withCpu = false, quickEvents = false, bombEffects =
     }
     phase = 'between';
     queuedServeX = pickServeX(server);
+    queuedShuttle = pickShuttle();
     popIn = reason === 'out' && (shuttle.x <= offScreenMargin || shuttle.x >= width - offScreenMargin || shuttle.y <= offScreenMargin);
     // The net settles back while the shuttle glides to the next serve, so the pause is the same either way.
     phaseTime = betweenSeconds;
@@ -1651,10 +1663,12 @@ export function createGame({ withCpu = false, quickEvents = false, bombEffects =
     const elapsed = betweenSeconds - phaseTime;
     const t = clamp((elapsed - glideDelay) / glideSeconds, 0, 1);
     const ease = t * t * (3 - 2 * t);
-    if (popIn) return { x: queuedServeX, y: 56, scale: ease };
+    // The waiting shuttle is already the next serve's own shape and size (a bomb is no longer a bomb), so nothing changes when it drops.
+    const next = queuedShuttle && { shape: queuedShuttle.shape, size: shuttleSizes[queuedShuttle.sizeTier], baseSize: shuttleSizes[queuedShuttle.sizeTier] };
+    if (popIn) return { ...next, x: queuedServeX, y: 56, scale: ease };
     const fromX = clamp(shuttle.x, 12, width - 12);
     const fromY = clamp(shuttle.y, 12, floor);
-    return { x: fromX + (queuedServeX - fromX) * ease, y: fromY + (56 - fromY) * ease };
+    return { ...next, x: fromX + (queuedServeX - fromX) * ease, y: fromY + (56 - fromY) * ease };
   }
 
   // Pale while waiting for the serve (and in the opening countdown), solid once it drops.
@@ -1682,7 +1696,7 @@ export function createGame({ withCpu = false, quickEvents = false, bombEffects =
       gazes: decoys.length && shuttle && phase === 'live'
         ? [{ x: shuttle.x, y: shuttle.y }, ...decoys.map(decoy => ({ x: decoy.x, y: decoy.y }))] : undefined,
       effect: activeEffect?.id,
-      bomb: activeEffect?.id === 'bomb' ? bombView(!pendingLanding) : stoppedBomb,
+      bomb: activeEffect?.id === 'bomb' ? bombView(!pendingLanding) : (phase === 'between' && queuedShuttle ? undefined : stoppedBomb),
       bombBurst: bombBurst?.age < 0.57 ? { ...bombBurst } : undefined,
       // How strongly the hidden shuttle shows right now (a soft ghost after a hit), for INVISIBLE only.
       shuttleAlpha: invisible ? revealPeak * Math.min(1, revealAge / 0.05) * (reveal / revealSeconds) ** 1.5 : serveAlpha(),

@@ -106,7 +106,7 @@ test('the site bomb blasts on an in-bounds landing, and an out shot ends normall
   run(game, 0.5);
   assert.equal(game.view().eventText, 'out');
   assert.equal(game.view().bombBurst, undefined);
-  assert.equal(game.view().bomb.lit, false);
+  assert.equal(game.view().bomb, undefined, 'the waiting shuttle is already the next, ordinary one');
   assert.deepEqual(game.view().score, { left: 0, right: 1 });
 });
 

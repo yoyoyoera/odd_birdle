@@ -218,3 +218,25 @@ test('a shuttle that flew off the screen grows in pale at the next serve spot, o
   assert.equal(floor.seen[0].scale, undefined);
   assert.ok(floor.seen[0].y > 300 && floor.seen.at(-1).y < 60);
 });
+
+test('the waiting shuttle already has the next serve\'s shape and size, so nothing changes when it drops', () => {
+  for (const shot of [{ x: 300, y: 420, vx: 0, vy: 700, hitter: 'left' }, { x: 380, y: 200, vx: 1500, vy: -300, hitter: 'left' }]) {
+    const game = createGame({ withCpu: true, bombEffects: true });
+    game.setEffects(false);
+    game.restart(0, 1);
+    game.testShot(shot);
+    let guard = 0;
+    while (game.view().phase !== 'between' && guard++ < 1500) game.simulate(step);
+    const waiting = game.view().shuttle;
+    const middle = [];
+    while (game.view().phase === 'between' && guard++ < 3000) {
+      game.simulate(step);
+      if (game.view().phase === 'between') middle.push(game.view().shuttle);
+    }
+    assert.ok(middle.every(s => s.shape === waiting.shape && s.size === waiting.size), 'one shape and size all through the wait');
+    const live = game.view().shuttle;
+    assert.equal(live.shape, waiting.shape);
+    assert.equal(live.size, waiting.size);
+    assert.equal(game.view().bomb, undefined);
+  }
+});
