@@ -2565,11 +2565,15 @@ function restartCpu() {
   cpuMirrored = !testParams.has('test') && Math.random() < 0.5;
   // Before the restart, so the first serve's outline is already built for this court.
   setMirroredShapes(cpuMirrored);
-  const rules = selectedStage?.rules ?? cpuMatchRules;
-  const touchLimit = (portal === 'reddit' || portal === 'app') && !selectedStage?.daily ? threeTouchLimit : undefined;
+  // Practice while waiting for QUICK MATCH: a plain match by the online rule (the tamer smash) against a CPU of a new random
+  // level each time, whatever level the CPU menu remembers and whatever stage came before.
+  const practice = quick.on;
+  const rules = practice ? undefined : selectedStage?.rules ?? cpuMatchRules;
+  const touchLimit = (portal === 'reddit' || portal === 'app') && (practice || !selectedStage?.daily) ? threeTouchLimit : undefined;
   solo = rules?.twinShuttles ? createTwinShuttleGame() : singles;
-  // Practice while waiting for QUICK MATCH plays by the online rule: the tamer smash.
-  solo.restart(3, rules?.cpuLevel ?? selectedCpuLevel, rules ?? null, { touchLimit, freePlayCpu, peopleSmash: quick.on && !rules });
+  // No level given: the game draws Lv.1 to 5 itself on every restart.
+  solo.restart(3, practice ? undefined : rules?.cpuLevel ?? selectedCpuLevel, rules ?? null,
+    { touchLimit, freePlayCpu: practice ? false : freePlayCpu, peopleSmash: practice });
 }
 
 function startCpu({ duo: twoPlayers = false, freePlay = false, rules } = {}) {
