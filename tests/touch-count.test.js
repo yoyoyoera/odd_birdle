@@ -310,3 +310,18 @@ test('a capped swing keeps its angle (it is scaled, not squashed), and the predi
   const motion = { vx: 0, vy: 1400 };
   assert.ok(projectStrike(pose, motion, 0.2, undefined, cpuSmashDownLimit).y > projectStrike(pose, motion, 0.2, undefined, smashDownLimit).y);
 });
+
+test('a server strike carries the down-speed cap it was held to, for replays and the striker\'s prediction', () => {
+  const strikeOf = (withCpu, options) => {
+    const game = createGame({ withCpu });
+    game.setEffects(false);
+    game.setShuttle({ shape: 0, size: 0 });
+    game.restart(0, 1, options);
+    game.testShot({ x: 237, y: 200, vx: 0, vy: 0, hitter: 'right' });
+    const frame = () => ({ ...game.contactFrame(), time: 0 });
+    game.moveRacket('left', { x: 237, y: 120, time: 0 }, frame());
+    game.moveRacket('left', { x: 237, y: 200, time: 16 }, frame());
+    return game.view().strike;
+  };
+  assert.equal(strikeOf(false)?.limit, smashDownLimit);
+});

@@ -1261,7 +1261,9 @@ export function createGame({ withCpu = false, quickEvents = false, bombEffects =
       strike = { flight, time: frame.time, fromFlight: frame.flight, side,
         racket: { x: to.x, y: to.y },
         pose: networkShuttlePose(), motion: { vx: to.vx, vy: to.vy },
-        force: pastForce(currentForce(), frame.age ?? 0) };
+        force: pastForce(currentForce(), frame.age ?? 0),
+        // The down-speed cap this swing was held to, so everyone who replays it (the striker's prediction too) uses the same one.
+        limit: speedLimited ? smashDownLimit : cpuSmashDownLimit };
     }
     touching[side] = overlaps;
     updateOutline();
