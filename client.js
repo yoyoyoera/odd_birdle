@@ -3171,7 +3171,7 @@ function startPreview() {
     } else {
       const seconds = now / 1000;
       drawSkin(context, racket.id, {
-        x: racketX, y: racketY + give, r: radius, t: seconds, ink: palette.ink, colour, score: Math.floor(seconds / 1.2) % 21,
+        x: racketX, y: racketY + give, r: radius, t: seconds, ink: palette.ink, colour, score: Math.floor(seconds / 1.2) % 16,
         toward: { dx: 0, dy: ballY - racketY, dist: Math.abs(ballY - racketY) }, vx: 0, vy: 0, sinceHit: u < 0.06 ? u : 9,
         flash: racket.id === 'minicourt' && u < 0.3 ? { mine: true, age: u } : undefined, mirror: false, reduced: still, state: previewState
       });
