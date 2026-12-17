@@ -68,7 +68,7 @@ function billiard(c, p) {
     c.fillStyle = ballColours[0];
     c.fillRect(x - r, y - r, r * 2, r * 2);
     c.fillStyle = ballColours[n - 8];
-    const half = r * 0.84 * pop;   // the stripe (wider than the white spot, so its colour still shows)
+    const half = r * 0.62 * pop;   // the stripe
     c.fillRect(x - r, y - half, r * 2, half * 2);
   } else {
     const look = ballSpecials[n - 16];
@@ -83,13 +83,12 @@ function billiard(c, p) {
   c.restore();
   if (n > 0) {
     c.save();
-    // A big white spot and number, readable at a glance on a small phone; the swell never pushes past the ball's edge.
-    const spot = Math.min(r * 0.74 * pop, r * 0.96);
-    disc(c, x, y, spot);
+    disc(c, x, y, r * 0.58 * pop);
     c.fillStyle = '#faf3df';
     c.fill();
     c.fillStyle = '#2a3335';
-    c.font = `800 ${(spot * (n > 9 ? 1.08 : 1.42)).toFixed(1)}px ${numberFont}`;
+    // As big as the white spot allows (measured on Jost Heavy's ink): one digit fills it, two digits still fit inside.
+    c.font = `800 ${(r * (n > 9 ? 0.74 : 1) * pop).toFixed(1)}px ${numberFont}`;
     c.textAlign = 'center';
     c.textBaseline = 'alphabetic';
     // Centre on the ink of the digits themselves (the font's own line box sits low).
