@@ -639,9 +639,9 @@ export function createGame({ withCpu = false, quickEvents = false, bombEffects =
     message = server + ' serve';
   }
 
-  function restart(openingCountdown = 0, selectedCpuLevel, { freePlayCpu = false, practice = false } = {}) {
+  function restart(openingCountdown = 0, selectedCpuLevel, { freePlayCpu = false, peopleSmash = false } = {}) {
     // The practice game while waiting for an online match plays by the rules of a match between people.
-    speedLimited = practice || !withCpu;
+    speedLimited = peopleSmash || !withCpu;
     queuedServeX = undefined;
     queuedShuttle = undefined;
     netReturn = undefined;
@@ -1764,7 +1764,7 @@ export function createGame({ withCpu = false, quickEvents = false, bombEffects =
     const glide = glidePose();
     const position = (racket) => racket && { x: racket.x, y: racket.y, seenTime: racket.seenTime, r: racket.r };
     return {
-      phase, score, pointsToWin, message, winner, eventText, eventWind, flash, frozen, support, cpuLevel, touchLimit, speedLimited, netTop: matchNetTop,
+      phase, score, pointsToWin, message, winner, eventText, eventWind, flash, frozen, support, cpuLevel, touchLimit, speedLimit: speedLimited, netTop: matchNetTop,
       strike: strike?.flight === flight ? strike : undefined,
       force: currentForce(),
       // Where the crowd is looking: the shuttle's place, sent all through a rally so it is still there when
