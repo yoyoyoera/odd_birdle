@@ -126,17 +126,19 @@ if (name === 'app') {
   // Android 16 and the iPhone draw the app under the status bar, the camera cutout or notch and the gesture bar or home
   // indicator. The page keeps clear of them: Capacitor's --safe-area-inset-* when it sets them, else the WebView's env().
   // The court's size limits are the page's own ones less those insets.
-  // The app is landscape only (Android and iOS lock it natively): data-orientation="landscape" makes client.js
-  // (touch-layout.js) skip the upright thumb pad and menu, and the rules below always lay it out on its side, the icon
-  // column beside the court. In a window taller than wide (Android 16 ignores the lock on large screens; the first frame
-  // before the turn) that same layout is scaled to the width and centred, with no "turn your phone" screen.
+  // The app turns with the device (portrait and landscape; the OS rotation lock is respected, and a match keeps the way it
+  // started: app-orientation.js). data-orientation follows the window's shape: "landscape" lays it out on its side, the
+  // icon column beside the court (the rules below); "portrait" is the upright layout the website and Reddit use, the
+  // court on top and the thumb pad or the stacked menu under it (touch-layout.js). A nearly square window stays sideways.
+  const orientationScript = `<script>(() => { const root = document.documentElement;
+      const set = () => { root.dataset.orientation = window.innerHeight > window.innerWidth * 1.05 ? 'portrait' : 'landscape'; };
+      set(); window.addEventListener('resize', set); })();</script>`;
   html = html
     .replace('user-scalable=no', 'user-scalable=no, viewport-fit=cover')
-    .replace('<body>', `<body>
-<div id="rotate-hint" role="alert" aria-live="polite"><svg viewBox="0 0 96 96" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="30" y="12" width="36" height="60" rx="6" transform="rotate(-90 48 48)"/><path d="M20 24a36 36 0 0 1 56 0M76 24v-12M76 24H64"/></svg><div>Please turn your device sideways</div></div>`)
     .replace('<html lang="en" data-portal="app">',
       `<html lang="en" data-portal="app" data-orientation="landscape" data-app-menu="classic" data-features="${appFeatures.join(' ')}">`)
-    .replace('</style>', `  /* The app: safe areas (edge to edge), landscape only. */
+    .replace('</head>', '  ' + orientationScript + '\n</head>')
+    .replace('</style>', `  /* The app: safe areas (edge to edge), either way up. */
     html[data-portal="app"] { --app-safe-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
       --app-safe-right: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
       --app-safe-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
@@ -200,13 +202,21 @@ if (name === 'app') {
       html[data-portal="app"][data-orientation="landscape"] #touch-tune { bottom: calc(132px + min(var(--app-safe-right), 1px) * 76); }
       html[data-portal="app"][data-orientation="landscape"] #back { left: calc(20px + min(var(--app-safe-left), 1px) * 56); } }
     html[data-portal="app"] canvas { background: transparent; }
-    /* Android 16 ignores the landscape lock on large screens: held upright, a "turn your device sideways" screen covers the game. */
-    #rotate-hint { display: none; }
-    @media (orientation: portrait) {
-      html[data-portal="app"][data-orientation="landscape"] #rotate-hint { position: fixed; inset: 0; z-index: 99999; display: flex; flex-direction: column;
-        align-items: center; justify-content: center; gap: 24px; padding: 32px; text-align: center; background: #1c2a23; color: #f1f0df;
-        font: 650 22px/1.3 "Space Grotesk", system-ui, sans-serif; touch-action: none; }
-      #rotate-hint svg { width: 96px; height: 96px; } }
+    /* Held upright (like Reddit): the court across the top, the mode buttons stacked big under it, the sound button and the
+       version at the bottom; in a match the thumb pad fills the space under the court (touch-layout.js). */
+    html[data-portal="app"][data-orientation="portrait"] { --court-bottom: calc(var(--app-safe-top) + 8px + (100vw - 16px - var(--app-safe-left) - var(--app-safe-right)) * 5 / 9); }
+    html[data-portal="app"][data-orientation="portrait"] #app-main-menu { position: fixed; transform: none; z-index: 2;
+      left: calc(var(--app-safe-left) + 16px); right: calc(var(--app-safe-right) + 16px); width: auto;
+      top: calc(var(--court-bottom) + 20px); bottom: calc(var(--app-safe-bottom) + 84px); height: auto;
+      grid-auto-flow: row; grid-template-columns: 1fr 1fr; grid-auto-rows: minmax(64px, 112px); align-content: center; gap: 10px; container-type: normal; }
+    html[data-portal="app"][data-orientation="portrait"] #stage h1 { font-size: clamp(1.8rem, 10vw, 3rem); }
+    html[data-portal="app"][data-orientation="portrait"] #app-main-menu button { font-size: 17px; gap: 10px; letter-spacing: .08em; }
+    html[data-portal="app"][data-orientation="portrait"] #app-main-menu button:first-child:nth-last-child(odd) { grid-column: 1 / -1; }
+    html[data-portal="app"][data-orientation="portrait"] #app-main-menu .app-menu-icon { width: 30px; height: 30px; }
+    html[data-portal="app"][data-orientation="portrait"] #studio-links { position: fixed; left: 50%; transform: translateX(-50%); top: auto; margin: 0; z-index: 3;
+      bottom: calc(var(--app-safe-bottom) + 20px); flex-direction: row; gap: 8px; }
+    html[data-portal="app"][data-orientation="portrait"][data-pad-view="menu"] #touch-tune { display: none; }
+    html[data-portal="app"][data-orientation="portrait"] main #game-version { position: fixed; left: 0; right: 0; width: auto; transform: none; text-align: center; bottom: calc(var(--app-safe-bottom) + 4px); top: auto; font-size: 12px; }
     /* The version number sits low in the middle of the floor, under the net, on every screen (the floor corners hold the icon
        column and the backdrops' props: the suitcase on the platform, the tree, snowman and presents on Christmas Eve). */
     html[data-portal="app"][data-device="tablet"][data-orientation="landscape"] main #game-version { bottom: 8px; font-size: 13px; }

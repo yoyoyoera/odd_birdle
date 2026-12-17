@@ -551,3 +551,55 @@ html[data-app-menu] #app-legal, html[data-app-menu] #app-legal * { touch-action:
   font: inherit; font-size: 15px; font-weight: 650; letter-spacing: .05em; cursor: pointer;
 }
 #app-legal-close:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+/* ---- Held upright (data-orientation="portrait", like Reddit) ------------------------------------------------------------
+   Every panel is one column, top to bottom, with the same margin on both sides; the back button sits in the top left corner
+   and the title beside it; long panels scroll. The sound button is on the main menu only (in a match the thumb pad is there). */
+html[data-app-menu="grid"][data-orientation="portrait"] {
+  --app-menu-inset-left: calc(var(--app-safe-left) + 16px);
+  --app-menu-inset-right: calc(var(--app-safe-right) + 16px);
+  --app-header-top: max(calc(var(--app-safe-top) + 8px), 16px);
+  --app-back-corner: calc(var(--app-safe-left) + 8px);
+  --app-header-inset-left: calc(var(--app-back-corner) + var(--app-back-size) + 8px);
+}
+html[data-app-menu="grid"][data-orientation="portrait"] #back { position: fixed; z-index: 3; left: var(--app-back-corner); top: var(--app-header-top); }
+html[data-app-menu="grid"][data-orientation="portrait"] #stage #game-control { position: fixed; z-index: 3; left: auto; bottom: auto; transform: none;
+  right: calc(var(--app-safe-right) + 8px); top: var(--app-header-top); width: 44px; height: 44px; display: grid; place-items: center; }
+html[data-orientation="portrait"] main:not(:has(#app-main-menu:not([hidden]))) #studio-links { display: none; }
+html[data-orientation="portrait"] .app-menu-panel { overflow-y: auto; touch-action: pan-y; }
+html[data-orientation="portrait"] .app-menu-panel * { touch-action: pan-y; }
+html[data-orientation="portrait"] .app-menu-panel .app-menu-columns,
+html[data-orientation="portrait"] #app-customize-columns,
+html[data-orientation="portrait"] #app-multiplay-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; flex: none; }
+html[data-orientation="portrait"] #app-cpu-setup { flex: none; gap: 12px; }
+html[data-orientation="portrait"] #app-cpu-modes { flex: none; min-height: 0; }
+html[data-orientation="portrait"] .app-mode-cards { grid-template-columns: minmax(0, 1fr); }
+html[data-orientation="portrait"] .app-mode-cards > button { flex-direction: row; justify-content: flex-start; text-align: left; gap: 14px; min-height: 72px; padding: 10px 14px; }
+html[data-orientation="portrait"] .app-mode-cards > button > span:not(.app-mode-description) { flex: 0 0 7.5em; }
+html[data-orientation="portrait"] .app-mode-cards .app-menu-icon { width: 32px; height: 32px; }
+html[data-orientation="portrait"] .app-mode-description { max-width: none; font-size: 13px; }
+html[data-orientation="portrait"] #app-cpu-levels { min-height: 48px; }
+html[data-orientation="portrait"] #app-cpu-setup button { font-size: 15px; }
+html[data-orientation="portrait"] #app-cpu-setup #cpu { min-height: 56px; margin-top: 8px; }
+html[data-orientation="portrait"] #app-multiplay-actions { grid-auto-rows: 64px; }
+html[data-orientation="portrait"] #app-online-panels { --app-room-action-height: 56px; }
+html[data-orientation="portrait"] #app-daily-card { flex: 1 0 auto; }
+html[data-orientation="portrait"] #app-room-modes button { font-size: 14px; }
+/* The stage cards: two columns that scroll down, instead of the sideways strip. */
+html[data-app-menu="grid"][data-orientation="portrait"] #stage-panel #stage-list {
+  grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: none; grid-auto-rows: 148px; grid-auto-columns: auto;
+  overflow-x: hidden; overflow-y: auto; margin-left: 0; margin-right: 0; padding-left: 0; padding-right: 0;
+  -webkit-mask-image: none; mask-image: none; scroll-snap-type: none; align-content: start; }
+html[data-app-menu="grid"][data-orientation="portrait"] #stage-panel #stage-list,
+html[data-app-menu="grid"][data-orientation="portrait"] #stage-panel #stage-list * { touch-action: pan-y; }
+/* ACCOUNT: the card on top, the buttons under it, the whole sheet scrolls. */
+html[data-app-menu="grid"][data-orientation="portrait"] #account-panel { overflow-y: auto; }
+html[data-app-menu="grid"][data-orientation="portrait"] #account-panel * { touch-action: pan-y; }
+html[data-app-menu="grid"][data-orientation="portrait"] #account-body { flex-direction: column; flex: none; height: auto; }
+html[data-app-menu="grid"][data-orientation="portrait"] :is(#ac-card, #ac-side) { flex: none; width: auto; overflow: visible; }
+html[data-app-menu="grid"][data-orientation="portrait"] #ac-side :is(#ac-nick, #ac-actions button, #ac-providers button) { min-height: 52px; font-size: 14px; }
+html[data-app-menu="grid"][data-orientation="portrait"] #app-account-totals dd { font-size: 28px; }
+html[data-app-menu="grid"][data-orientation="portrait"] :is(#app-account-records h3, #app-account-breakdown > div) { font-size: 14px; }
+html[data-app-menu="grid"][data-orientation="portrait"] #app-account-totals dt { font-size: 11px; }
+html[data-app-menu="grid"][data-orientation="portrait"] :is(#account-panel, #shop-panel, #stage-panel) {
+  --padL: var(--app-menu-inset-left); --padR: var(--app-menu-inset-right); padding-left: var(--padL); padding-right: var(--padR); }

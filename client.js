@@ -49,6 +49,7 @@ var coinStore;
 // The stage list and its saved clears: in the Reddit app always, in the phone app when it is built with `stages`.
 const stagesOn = portal === 'reddit' || (portal === 'app' && features.stages);
 import { landscapeOnly, touchLayout } from './touch-layout.js';
+import { createOrientationKeeper } from './app-orientation.js';
 import { createSound } from './sound.js';
 import { createCueTracker } from './sound-cues.js';
 import { matchSoundSample, soundSkinPreview, soundSkinSamples } from './sound-skins.js';
@@ -244,6 +245,7 @@ let onlineView;
 let latestOnlineTime;
 const playback = createPlayback(oldNet ? legacyTuning : beforeNet ? { peakWindowMs: 0 } : {});
 let mode = 'menu';
+let orientationKeeper;
 let onlineRound;
 let rematchReady = false;
 let rematchStatus = '';
@@ -674,6 +676,8 @@ function setMode(next, message = '', roomAction = next === 'join' ? 'join' : 'cr
   if (next !== mode) soundCues.reset();
   if (mode === 'shop' && next !== 'shop') sound.stopPreview();
   mode = next;
+  // The app: a match keeps the way the device was held when it started; everywhere else the screen turns freely.
+  if (portal === 'app') (orientationKeeper ??= createOrientationKeeper()).update(next);
   if (portal === 'app' && courtBounds && previousBase !== courtBasePalette()) paintAppBackground(courtBounds);
   menu.hidden = next !== 'menu' || appGrid;
   stagePanel.hidden = next !== 'stages';
@@ -1225,13 +1229,14 @@ let touchRacket;    // where the racket is on screen, in court units of the half
 
 // A phone held upright (touch, taller than wide): the court at the top, the TOUCH SPEED bar right under its icon row (the
 // same place on the menu and in a match), and under that the menu buttons stacked, or in a match the thumb pad.
-// The app is landscape only (touch-layout.js): never the upright pad or menu, whatever shape the window has.
-const sidewaysOnly = landscapeOnly(document.documentElement.dataset);
+// The app lays itself out by its window's shape (data-orientation, kept current by the page): sideways, never the upright
+// pad or menu; upright, the same layout as the website and Reddit.
+const sidewaysOnly = () => landscapeOnly(document.documentElement.dataset);
 const padMenu = document.querySelector('#pad-menu');
 const menuHome = { parent: menu.parentNode, next: menu.nextSibling };
 function layoutTouch() {
   const { landscape, view } = touchLayout({
-    coarse: coarsePointer.matches, width: window.innerWidth, height: window.innerHeight, mode, landscapeOnly: sidewaysOnly
+    coarse: coarsePointer.matches, width: window.innerWidth, height: window.innerHeight, mode, landscapeOnly: sidewaysOnly()
   });
   document.documentElement.toggleAttribute?.('data-pad', Boolean(view));
   if (document.documentElement.dataset) document.documentElement.dataset.padView = view;
@@ -2411,7 +2416,7 @@ function closeGuide() {
 }
 function guideBeforeCountdown(after) {
   const { sideGuide } = touchLayout({
-    coarse: coarsePointer.matches, width: window.innerWidth, height: window.innerHeight, mode, landscapeOnly: sidewaysOnly
+    coarse: coarsePointer.matches, width: window.innerWidth, height: window.innerHeight, mode, landscapeOnly: sidewaysOnly()
   });
   let seen = !sideGuide || testParams.has('test') || !guide;
   try { seen ||= Boolean(localStorage.getItem(guideKey)); } catch { /* not remembered: show it */ }
