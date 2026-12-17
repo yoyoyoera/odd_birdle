@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Build the Android and iOS launcher assets from the same court artwork."""
 
+import sys
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageOps
@@ -26,18 +27,27 @@ def extend_edges(image, border):
     return extended
 
 
-with Image.open(APP / "resources/launcher-source.png") as source:
-    # Trim the capture's thin transparent edge and the stray cream strip on the right.
-    art = source.convert("RGB").crop((3, 0, source.width - 4, source.height)).resize((SIZE, SIZE), RESAMPLE)
+# A seasonal icon (e.g. resources/launcher-source-christmas.png) can be given as a ready 1024px square:
+#   python3 mobile-app/scripts/make-launcher-icons.py mobile-app/resources/launcher-source-christmas.png
+# It keeps the everyday monochrome (themed) icon, whose shape comes from the dark marks on the cream court.
+seasonal = Path(sys.argv[1]) if len(sys.argv) > 1 else None
+if seasonal:
+    with Image.open(seasonal) as source:
+        art = source.convert("RGB").resize((SIZE, SIZE), RESAMPLE)
+else:
+    with Image.open(APP / "resources/launcher-source.png") as source:
+        # Trim the capture's thin transparent edge and the stray cream strip on the right.
+        art = source.convert("RGB").crop((3, 0, source.width - 4, source.height)).resize((SIZE, SIZE), RESAMPLE)
 
 art.save(APP / "ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png", optimize=True)
 
 # Android shows the center 72dp of the 108dp adaptive layers.
 adaptive = extend_edges(art.resize((684, 684), RESAMPLE), border=170)
-alpha = ImageOps.grayscale(adaptive).point(lambda light: max(0, min(255, (165 - light) * 5)))
-monochrome = Image.new("RGBA", adaptive.size)
-monochrome.putalpha(alpha)
-monochrome.resize((432, 432), RESAMPLE).save(RES / "mipmap-xxxhdpi/ic_launcher_monochrome.png", optimize=True)
+if not seasonal:
+  alpha = ImageOps.grayscale(adaptive).point(lambda light: max(0, min(255, (165 - light) * 5)))
+  monochrome = Image.new("RGBA", adaptive.size)
+  monochrome.putalpha(alpha)
+  monochrome.resize((432, 432), RESAMPLE).save(RES / "mipmap-xxxhdpi/ic_launcher_monochrome.png", optimize=True)
 
 circle = Image.new("L", art.size)
 ImageDraw.Draw(circle).ellipse((0, 0, SIZE - 1, SIZE - 1), fill=255)
