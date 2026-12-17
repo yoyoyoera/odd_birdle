@@ -353,25 +353,28 @@ export function createPlayback(tuning = {}) {
 // (the rule, shared with the web, stays as it is); on screen it should carry on the way it was going instead of jumping back.
 // Give every drawn frame to the returned function and draw what it returns.
 export function createExitGlide({ width, floor, gravity = 900 }) {
+  // Returns a copy of the shuttle that flew off the screen, still flying (drawn on its own, so the next shuttle the game
+  // already shows, growing in or sliding, is drawn where the game says at the same time), or undefined.
   let last, exit;
-  return (shuttle, live, now) => {
-    if (!shuttle) { last = exit = undefined; return shuttle; }
+  return (shuttle, live, now, extra) => {
     if (live) {
+      if (!shuttle) { last = exit = undefined; return undefined; }
       const dt = last ? (now - last.now) / 1000 : 0;
       const moved = dt > 0 && dt < 0.2;
-      last = { x: shuttle.x, y: shuttle.y, now, vx: moved ? (shuttle.x - last.x) / dt : 0, vy: moved ? (shuttle.y - last.y) / dt : 0 };
+      last = { x: shuttle.x, y: shuttle.y, now, vx: moved ? (shuttle.x - last.x) / dt : 0, vy: moved ? (shuttle.y - last.y) / dt : 0, shuttle, extra };
       exit = undefined;
-      return shuttle;
+      return undefined;
     }
     if (!exit && last) {
       const leaving = (last.vx < 0 && last.x < 70) || (last.vx > 0 && last.x > width - 70);
-      if (leaving && last.y < floor - 40) exit = { ...last, held: { x: shuttle.x, y: shuttle.y } };
+      if (leaving && last.y < floor - 40) exit = last;
       last = undefined;
     }
-    // The game has moved the shuttle on (the next serve): stop at once.
-    if (exit && Math.hypot(shuttle.x - exit.held.x, shuttle.y - exit.held.y) > 60) exit = undefined;
-    if (!exit) return shuttle;
+    if (!exit) return undefined;
     const t = Math.max(0, (now - exit.now) / 1000);
-    return { ...shuttle, x: exit.x + exit.vx * t, y: exit.y + exit.vy * t + gravity * t * t / 2 };
+    const x = exit.x + exit.vx * t, y = exit.y + exit.vy * t + gravity * t * t / 2;
+    // Gone well past the screen's side strips (or fallen away): done.
+    if (t > 1.5 || x < -400 || x > width + 400 || y > floor + 300) { exit = undefined; return undefined; }
+    return { shuttle: { ...exit.shuttle, x, y }, extra: exit.extra };
   };
 }

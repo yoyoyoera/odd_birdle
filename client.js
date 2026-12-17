@@ -465,12 +465,18 @@ let overlayFx = {};
 // The app: shuttles outside the 900-wide court are drawn on over the strips beside it, not cut off at its edge.
 let beyondCourt = [];
 let exitGlides = [];
+// A shuttle that flew off the screen keeps flying as its own copy (view.flying) while the game already shows the next one.
 function appShuttles(view) {
   const now = performance.now(), live = view.phase === 'live';
-  const glide = (shuttle, i) => (exitGlides[i] ??= createExitGlide({ width, floor }))(shuttle, live, now);
-  return view.shuttles
-    ? { ...view, shuttles: view.shuttles.map((shuttle, i) => glide(shuttle, i + 1)) }
-    : { ...view, shuttle: glide(view.shuttle, 0) };
+  const glide = (shuttle, i) => (exitGlides[i] ??= createExitGlide({ width, floor }))(shuttle, live, now,
+    { bomb: view.bomb && { ...view.bomb, lit: false }, hot: view.hot });
+  const flying = (view.shuttles ? view.shuttles.map((shuttle, i) => glide(shuttle, i + 1)) : [glide(view.shuttle, 0)]).filter(Boolean);
+  return flying.length ? { ...view, flying } : view;
+}
+function drawFlying({ shuttle, extra }) {
+  if (extra?.bomb) drawBomb(shuttle, extra.bomb);
+  else if (extra?.hot) drawBurningShuttle({ shuttle, hot: extra.hot, flash: 0, phase: 'live' });
+  else drawShuttle({ shuttle, phase: 'live', flash: 0 });
 }
 const outsideCourt = shuttle => shuttle && (shuttle.x < 40 || shuttle.x > width - 40 || shuttle.y < 40);
 function drawBeyondCourt(b) {
@@ -1885,13 +1891,16 @@ function draw(view, scenery = false) {
         ctx.scale(Math.max(grow, 0.001), Math.max(grow, 0.001));
         ctx.translate(-view.shuttle.x, -view.shuttle.y);
       }
-      if (view.hot) drawBurningShuttle(view);
+      // Between points the shuttle sliding or growing in is drawn plain (it turns into the next serve's shape on the way).
+      if (view.hot && view.phase !== 'between') drawBurningShuttle(view);
       else drawShuttle(view, (scenery ? demoAlpha.bird : 1) * (view.shuttleAlpha ?? 1));
       if (grow !== undefined && grow < 1) ctx.restore();
     }
     ctx.globalAlpha = 1;
+    for (const one of view.flying ?? []) drawFlying(one);
     if (portal === 'app' && !scenery) {
       const shown = view;
+      for (const one of view.flying ?? []) if (outsideCourt(one.shuttle)) beyondCourt.push({ flip: flipCourt, draw: () => drawFlying(one) });
       if (shown.bomb && shown.shuttle) {
         if (outsideCourt(shown.shuttle)) beyondCourt.push({ flip: flipCourt, draw: () => drawBomb(shown.shuttle, shown.bomb) });
       } else for (const shuttle of shown.shuttles ?? [shown.shuttle]) {
@@ -4284,6 +4293,30 @@ if (testParams.get('test') === 'netcord') {
   document.addEventListener('keydown', event => { if (event.key.toLowerCase() === 'n' && !event.repeat) shoot(); });
   document.body.append(button, note);
   startCpu();
+}
+
+// ?test=bombout (this computer only, also in the app build): a BOMB match and a button (or B) that sends your bomb out over the far line, to watch the
+// next bomb wait at its serve spot.
+if (['localhost', '127.0.0.1', '[::1]'].includes(location.hostname) && new URLSearchParams(location.search).get('test') === 'bombout') {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = 'B  BOMB OUT';
+  button.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:5;padding:8px 12px;border:0;cursor:pointer;' +
+    'background:var(--court);color:var(--ink);font:650 13px "Space Grotesk",system-ui,sans-serif';
+  const shoot = () => {
+    if (mode === 'solo' && solo.view().phase === 'live') solo.testShot({ x: 300, y: 150, vx: 900, vy: -300, hitter: 'left' });
+    button.blur();
+  };
+  button.addEventListener('click', shoot);
+  document.addEventListener('keydown', event => { if (event.key.toLowerCase() === 'b' && !event.repeat) shoot(); });
+  document.body.append(button);
+  window.oddBirdleBombOut = shoot;
+  window.oddBirdleView = () => solo.view();
+  // F (or oddBirdleFloor) drops it on your own floor instead; &rules=hot plays HOT POTATO.
+  window.oddBirdleFloor = () => mode === 'solo' && solo.view().phase === 'live' && solo.testShot({ x: 200, y: 300, vx: 0, vy: 300, hitter: 'left' });
+  document.addEventListener('keydown', event => { if (event.key.toLowerCase() === 'f' && !event.repeat) window.oddBirdleFloor(); });
+  const hot = new URLSearchParams(location.search).get('rules') === 'hot';
+  startCpu({ rules: { ...(hot ? hotPotatoRules : bombRallyRules), cpuLevel: 1, points: 15 } });
 }
 
 if (testJuice) {
