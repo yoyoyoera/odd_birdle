@@ -190,3 +190,31 @@ test('when the net was raised or lowered, the shuttle still glides to the next s
   for (let i = 0; i < 48; i++) game.simulate(step);
   assert.ok(game.view().shuttle.y < 400, `already on its way up, ${game.view().shuttle.y}`);
 });
+
+test('a shuttle that flew off the screen grows in pale at the next serve spot, one that stopped on court glides there', () => {
+  const play = shot => {
+    const game = createGame({ withCpu: true });
+    game.setEffects(false);
+    game.setShuttle({ shape: 0, size: 0 });
+    game.restart(0, 1);
+    game.testShot(shot);
+    let guard = 0;
+    while (game.view().phase !== 'between' && guard++ < 1500) game.simulate(step);
+    assert.equal(game.view().phase, 'between');
+    const seen = [];
+    while (game.view().phase === 'between' && guard++ < 3000) {
+      game.simulate(step);
+      if (game.view().phase === 'between') seen.push(game.view().shuttle);
+    }
+    return { seen, live: game.view().shuttle };
+  };
+  const off = play({ x: 380, y: 200, vx: 1500, vy: -300, hitter: 'left' });
+  assert.equal(off.seen[0].scale, 0);
+  assert.equal(off.seen[0].y, 56, 'it appears at the serve height, with no travelling');
+  assert.ok(off.seen.at(-1).scale > 0.99);
+  assert.ok(off.seen.every(s => Math.abs(s.x - off.seen.at(-1).x) < 0.5), 'the spot never moves');
+  assert.equal(off.live.scale, undefined);
+  const floor = play({ x: 300, y: 420, vx: 0, vy: 700, hitter: 'left' });
+  assert.equal(floor.seen[0].scale, undefined);
+  assert.ok(floor.seen[0].y > 300 && floor.seen.at(-1).y < 60);
+});

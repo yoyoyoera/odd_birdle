@@ -924,7 +924,18 @@ function draw(view, scenery = false) {
     if (ownRacket && view.phase !== 'finished') drawRacket(ownRacket, '#a9d67877', palette.ink, scenery ? undefined : localSide);
     if (view.bumper) drawBumper(view.bumper);
     if (view.bomb && view.shuttle) drawBomb(view.shuttle, view.bomb);
-    else if (view.shuttle) drawShuttle(view, (scenery ? demoAlpha.bird : 1) * (view.shuttleAlpha ?? 1));
+    else if (view.shuttle) {
+      // A shuttle that flew off the screen grows in at the next serve spot.
+      const grow = view.shuttle.scale;
+      if (grow !== undefined && grow < 1) {
+        ctx.save();
+        ctx.translate(view.shuttle.x, view.shuttle.y);
+        ctx.scale(Math.max(grow, 0.001), Math.max(grow, 0.001));
+        ctx.translate(-view.shuttle.x, -view.shuttle.y);
+      }
+      drawShuttle(view, (scenery ? demoAlpha.bird : 1) * (view.shuttleAlpha ?? 1));
+      if (grow !== undefined && grow < 1) ctx.restore();
+    }
     ctx.globalAlpha = 1;
     if (view.bombBurst) drawBombBurst(view.bombBurst);
     drawDecoys(view);

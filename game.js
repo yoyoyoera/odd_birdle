@@ -112,6 +112,8 @@ const netMoveSeconds = 0.7;
 export const betweenSeconds = 1.25;
 // After a point the shuttle goes pale and glides to where the next serve will come down, and turns solid as it drops.
 export const glideDelay = 0.1;
+// A shuttle this close to the screen's edge (or its top) when the point ends counts as having flown off the screen.
+export const offScreenMargin = 14;
 export const glideSeconds = 0.8;
 export const ghostAlpha = 0.35;
 export const serveRange = { left: [195, 295], right: [610, 710] };
@@ -509,6 +511,8 @@ export function createGame({ withCpu = false, quickEvents = false, bombEffects =
   const opponent = (side) => side === 'left' ? 'right' : 'left';
 
   let queuedServeX;
+  // The old shuttle is out of sight (it flew off the screen), so the next one grows in at its serve spot instead of travelling.
+  let popIn = false;
   function pickServeX(side) {
     const [low, high] = serveRange[side];
     return low + Math.random() * (high - low);
@@ -609,6 +613,7 @@ export function createGame({ withCpu = false, quickEvents = false, bombEffects =
     }
     phase = 'between';
     queuedServeX = pickServeX(server);
+    popIn = reason === 'out' && (shuttle.x <= offScreenMargin || shuttle.x >= width - offScreenMargin || shuttle.y <= offScreenMargin);
     // The net settles back while the shuttle glides to the next serve, so the pause is the same either way.
     phaseTime = betweenSeconds;
     message = reason;
@@ -1646,6 +1651,7 @@ export function createGame({ withCpu = false, quickEvents = false, bombEffects =
     const elapsed = betweenSeconds - phaseTime;
     const t = clamp((elapsed - glideDelay) / glideSeconds, 0, 1);
     const ease = t * t * (3 - 2 * t);
+    if (popIn) return { x: queuedServeX, y: 56, scale: ease };
     const fromX = clamp(shuttle.x, 12, width - 12);
     const fromY = clamp(shuttle.y, 12, floor);
     return { x: fromX + (queuedServeX - fromX) * ease, y: fromY + (56 - fromY) * ease };
