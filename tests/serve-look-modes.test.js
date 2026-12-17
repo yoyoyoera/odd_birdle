@@ -25,3 +25,48 @@ test('after a bomb blast the next shuttle grows in at its serve spot, full size 
   assert.deepEqual(issues, []);
   assert.ok(stats.points >= 3);
 });
+
+import { createGame, step, ghostAlpha } from '../game.js';
+import { bombRallyRules } from '../stages.js';
+
+// Bomb Rally: whatever ends the point (out, in the net, on the floor, a blast), the next bomb shows before its serve: pale,
+// unlit, growing in at the serve spot, full size by the drop, and served exactly there.
+for (const [label, shot] of [
+  ['out past the far line', { x: 300, y: 150, vx: 900, vy: -300 }],
+  ['out over the side', { x: 300, y: 150, vx: 520, vy: -150 }],
+  ['into the net', { x: 300, y: 300, vx: 300, vy: 0 }],
+  ['onto its own floor', { x: 200, y: 300, vx: 0, vy: 300 }]
+]) {
+  test(`Bomb Rally, a bomb ${label}: the next bomb waits visibly at its serve spot`, t => {
+    let r = 7;
+    t.mock.method(Math, 'random', () => (r = (r * 16807) % 2147483647) / 2147483647);
+    const game = createGame({ withCpu: true, bombEffects: true, touchLimit: 3 });
+    game.restart(0, 1, { ...bombRallyRules, cpuLevel: 1, points: 5 }, { touchLimit: 3 });
+    game.simulate(0.5);
+    game.testShot({ ...shot, hitter: 'left' });
+    let waited, shown = 0, lastScale = 0;
+    for (let i = 0; i < 1200; i++) {
+      game.simulate(step);
+      const v = game.view();
+      if (v.phase === 'between') {
+        waited = true;
+        if (v.shuttle && v.bomb?.waiting) {
+          shown++;
+          assert.equal(v.shuttleAlpha, ghostAlpha);
+          assert.equal(v.shuttle.y, 56);
+          assert.ok(v.shuttle.scale >= lastScale - 1e-9, 'it only grows');
+          lastScale = v.shuttle.scale;
+          waited = v.shuttle;
+        }
+      } else if (waited) {
+        assert.equal(v.phase, 'live');
+        assert.ok(shown > 20, `the waiting bomb was on screen (${shown} frames)`);
+        assert.ok(lastScale > 0.99, 'full size by the serve');
+        assert.ok(Math.abs(v.shuttle.x - waited.x) < 1, 'served where it waited');
+        assert.ok(v.bomb?.lit, 'the served bomb is lit');
+        return;
+      }
+    }
+    assert.fail('the point never ended');
+  });
+}

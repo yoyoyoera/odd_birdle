@@ -58,7 +58,10 @@ export function checkMode(label, rules, { seed = 1, seconds = 240, twin = false 
           if (before && Math.abs(drawnSize(s) - drawnSize(before)) > 4) note(time, `drawn size jumps ${drawnSize(before).toFixed(1)} -> ${drawnSize(s).toFixed(1)}`);
           if (before && !s.scale && Math.hypot(s.x - before.x, s.y - before.y) > 30) note(time, `slide jumps ${Math.hypot(s.x - before.x, s.y - before.y).toFixed(0)}px`);
         }
-        if (v.bomb && s) { stats.bombBetween++; note(time, 'bomb shown while the next shuttle waits'); }
+        // Only the next serve's own bomb may wait (Bomb Rally); an old bomb is never shown on the waiting shuttle.
+        if (v.bomb && s && !v.bomb.waiting) { stats.bombBetween++; note(time, 'old bomb shown while the next shuttle waits'); }
+        if (rules?.bomb && s && !v.bomb?.waiting) note(time, 'Bomb Rally: the waiting shuttle is not shown as the next bomb');
+        if (v.bomb?.waiting && s && s.scale === undefined) note(time, 'waiting bomb slides instead of growing in');
         lastBetween = v;
       }
       if (twin && v.phase === 'between') {

@@ -807,6 +807,9 @@ export function createGame({ withCpu = false, twoPlayers = false, quickEvents = 
   }
 
   function finishPoint(side, reason, faultPlayer) {
+    // A point that ends on a bomb (out, on the floor, in the net or in a blast): the bomb does not turn into the next shuttle,
+    // the next one grows in at its serve spot instead.
+    const endedOnBomb = Boolean(rules?.bomb) || activeEffect?.id === 'bomb';
     if (reason === 'out' && activeEffect?.id === 'bomb') stoppedBomb = bombView(false);
     pointReason = reason;
     fault = faultPlayer;
@@ -842,7 +845,7 @@ export function createGame({ withCpu = false, twoPlayers = false, quickEvents = 
     phase = 'between';
     queuedServeX = pickServeX(server);
     queuedShuttle = pickShuttle();
-    popIn = reason === 'out' && (shuttle.x <= offScreenMargin || shuttle.x >= width - offScreenMargin || shuttle.y <= offScreenMargin);
+    popIn = endedOnBomb || (reason === 'out' && (shuttle.x <= offScreenMargin || shuttle.x >= width - offScreenMargin || shuttle.y <= offScreenMargin));
     // The net settles back while the shuttle glides to the next serve, so the pause is the same either way.
     phaseTime = betweenSeconds;
     message = reason;
@@ -2147,7 +2150,9 @@ export function createGame({ withCpu = false, twoPlayers = false, quickEvents = 
       crowdPointsToWin: pointsToWin,
       ...(hot ? { hot: { left: hot.left, right: hot.right, heat: hot.heat } } : {}),
       ...(rules?.bomb ? {
-        bomb: bombFuse !== undefined && (phase === 'live' || pointReason === 'out')
+        // Between points the next serve's bomb waits (pale, unlit, growing in at its spot); the old one is gone.
+        bomb: phase === 'between' && glide ? { fuse: 9, lit: false, remaining: 1, waiting: true }
+          : bombFuse !== undefined && (phase === 'live' || pointReason === 'out')
           ? { fuse: bombFuse, lit: phase === 'live', remaining: bombFuse / bombFuseDuration,
             secondsLeft: Math.ceil(bombFuse - 1e-9) } : undefined,
         bombBurst: bombBurst?.age < bombBurstSeconds ? { ...bombBurst } : undefined

@@ -1849,7 +1849,19 @@ function draw(view, scenery = false) {
       if (ownRacket && view.phase !== 'finished') drawRacket(ownRacket, '#a9d67877', palette.ink, scenery ? undefined : localSide);
     }
     if (view.bumper) drawBumper(view.bumper);
-    if (view.bomb && view.shuttle) drawBomb(view.shuttle, view.bomb);
+    if (view.bomb && view.shuttle) {
+      // The next serve's bomb waits pale at its spot, growing in.
+      const grow = view.bomb.waiting ? view.shuttle.scale : undefined;
+      ctx.save();
+      if (grow !== undefined && grow < 1) {
+        ctx.translate(view.shuttle.x, view.shuttle.y);
+        ctx.scale(Math.max(grow, 0.001), Math.max(grow, 0.001));
+        ctx.translate(-view.shuttle.x, -view.shuttle.y);
+      }
+      if (view.bomb.waiting) ctx.globalAlpha *= view.shuttleAlpha ?? 1;
+      drawBomb(view.shuttle, view.bomb);
+      ctx.restore();
+    }
     else if (view.shuttles) {
       // Between twin-shuttle rounds the two waiting shuttles are pale; one may be growing in at its serve spot.
       for (const shuttle of view.shuttles) {
