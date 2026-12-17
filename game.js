@@ -388,9 +388,19 @@ export const smashDownLimit = 600;
 // Against the CPU (already hard for most people) the old, stronger limit stays.
 export const cpuSmashDownLimit = 1100;
 
-function swingVelocity(x, y, downLimit = smashDownLimit) {
+// Under the people's (tamer) limit a too-hard swing keeps its direction and only loses speed: both parts shrink by the same
+// factor, so a smash to the lower right still goes down as steeply as it was swung. Under the CPU's limit each part is capped
+// on its own, as before (the CPU balance was tuned with it).
+export function swingVelocity(x, y, downLimit = smashDownLimit) {
   const lift = 130 * (1 - clamp(Math.hypot(x, y) / 400, 0, 1));
-  return { vx: clamp(x * 0.92, -1800, 1800), vy: clamp(y * 0.82 - lift, -880, downLimit) };
+  let vx = x * 0.92;
+  let vy = y * 0.82 - lift;
+  if (downLimit < cpuSmashDownLimit) {
+    const k = Math.min(1, Math.abs(vx) > 1800 ? 1800 / Math.abs(vx) : 1, vy > downLimit ? downLimit / vy : 1);
+    vx *= k;
+    vy *= k;
+  }
+  return { vx: clamp(vx, -1800, 1800), vy: clamp(vy, -880, downLimit) };
 }
 
 export function swingMotion(from, to) {
@@ -467,8 +477,9 @@ export function supportedShuttleY(pose, from, to) {
   return low;
 }
 
-export function projectStrike(pose, motion, seconds, force) {
-  const velocity = swingVelocity(motion.vx, motion.vy);
+// `downLimit`: the smash limit the server played the hit by (a server from before 1.1.7 always used the CPU's 1100).
+export function projectStrike(pose, motion, seconds, force, downLimit = cpuSmashDownLimit) {
+  const velocity = swingVelocity(motion.vx, motion.vy, downLimit);
   const { gravity, airDrag } = flightProfile(shapes[pose.shape], pose.baseSize, pose.gravityScale);
   const result = { ...pose, ...velocity };
   if (!force) {
@@ -1460,7 +1471,7 @@ export function createGame({ withCpu = false, twoPlayers = false, quickEvents = 
     if (Number.isFinite(frame.time)) {
       strike = { flight, time: frame.time, fromFlight: frame.flight, side,
         racket: { x: to.x, y: to.y },
-        pose: networkShuttlePose(), motion: { vx: to.vx, vy: to.vy },
+        pose: networkShuttlePose(), motion: { vx: to.vx, vy: to.vy }, limit: smashLimit,
         force: pastForce(currentForce(), frame.age ?? 0) };
     }
     touching[side] = overlaps;

@@ -310,3 +310,35 @@ test('the practice game while waiting for an online match (peopleSmash) uses the
   assert.equal(cpu.flag, false);
   assert.equal(createGame({ twoPlayers: true }).view().speedLimit, true, 'people on one device');
 });
+
+test('under the people\'s limit a hard smash keeps its direction; under the CPU\'s limit nothing changes', async () => {
+  const { swingVelocity } = await import('../game.js');
+  const raw = { vx: 1000 * 0.92, vy: 1000 * 0.82 };
+  const people = swingVelocity(1000, 1000, smashDownLimit);
+  assert.ok(Math.abs(people.vy - smashDownLimit) < 1e-9);
+  assert.ok(Math.abs(Math.atan2(people.vy, people.vx) - Math.atan2(raw.vy, raw.vx)) < 1e-9, 'same angle as swung');
+  assert.deepEqual(swingVelocity(1000, 1000, cpuSmashDownLimit), raw, 'CPU limit: as before');
+  const wide = swingVelocity(2400, 900, smashDownLimit);
+  assert.ok(Math.abs(wide.vx) <= 1800 + 1e-9 && wide.vy <= smashDownLimit + 1e-9);
+  assert.ok(Math.abs(Math.atan2(wide.vy, wide.vx) - Math.atan2(900 * 0.82, 2400 * 0.92)) < 1e-9);
+  assert.deepEqual(swingVelocity(0, -2000, smashDownLimit), swingVelocity(0, -2000, cpuSmashDownLimit), 'upward swings unchanged');
+});
+
+test('an online hit is replayed by the limit the server played it by: 600 from a new server, 1100 from an old one', async () => {
+  const { projectStrike } = await import('../game.js');
+  const game = createGame({ withCpu: false });
+  game.setEffects(false);
+  game.setShuttle({ shape: 0, size: 0 });
+  game.restart(0, 1);
+  assert.equal(game.view().speedLimit, true, 'a new server says the people\'s rule is on');
+  game.testShot({ x: 237, y: 200, vx: 0, vy: 0, hitter: 'right' });
+  game.moveRacket('left', { x: 177, y: 120, time: 0 }, { ...game.contactFrame(), time: 0 });
+  game.moveRacket('left', { x: 237, y: 200, time: 16 }, { ...game.contactFrame(), time: 16 });
+  const { strike, shuttle } = game.view();
+  assert.equal(strike.limit, smashDownLimit);
+  const replay = projectStrike(strike.pose, strike.motion, 0, undefined, strike.limit);
+  assert.ok(Math.abs(replay.vx - shuttle.vx) < 1e-6 && Math.abs(replay.vy - shuttle.vy) < 1e-6, 'client replay = server flight');
+  // A server from before 1.1.7 sends no limit and played the hit at 1100: the replay must follow it, not 600.
+  const old = projectStrike(strike.pose, strike.motion, 0, undefined, undefined);
+  assert.ok(old.vy > smashDownLimit + 50, `old server ${old.vy}`);
+});

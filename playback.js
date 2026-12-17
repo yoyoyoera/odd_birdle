@@ -244,7 +244,7 @@ export function createPlayback(tuning = {}) {
     const until = Math.min(target, sample.time + tune.birdExtrapolateMs);
     const strike = latestStrike;
     if (strike && strike.flight === shuttle.flight && until >= strike.time) {
-      return { shuttle: stayAboveFloor({ ...shuttle, ...projectStrike(strike.pose, strike.motion, (until - strike.time) / 1000, strike.force),
+      return { shuttle: stayAboveFloor({ ...shuttle, ...projectStrike(strike.pose, strike.motion, (until - strike.time) / 1000, strike.force, strike.limit),
         flight: strike.flight, canHit: shuttle.canHit }), until };
     }
     const before = previousSample;
@@ -309,7 +309,7 @@ export function createPlayback(tuning = {}) {
       (strike.fromFlight === b.shuttle.flight || strike.flight === b.shuttle.flight);
     if (sameShuttle || followsStrike) displayedTime = target;
     const shuttle = followsStrike ? stayAboveFloor({
-      ...projectStrike(strike.pose, strike.motion, (target - strike.time) / 1000, strike.force),
+      ...projectStrike(strike.pose, strike.motion, (target - strike.time) / 1000, strike.force, strike.limit),
       flight: strike.flight,
       canHit: target - strike.time >= 140,
       ...(target - strike.time < 140 && { heldSide: strike.side })

@@ -1,7 +1,7 @@
 import {
   center, clamp, createGame, createTwinShuttleGame, floor, height, leftLine, morphOutline, netTop, racketRadius, rightLine, setMirroredShapes, shuttleOutline,
   step, width, contactMotion, isSwing, projectStrike, forceAt, effectIds, shapeCount, shuttleSizeOptions, racketTouches,
-  posesBetween, sweptTouch, supportedShuttleY, swingMotion, trialEffectIds, trialEffectLabels, trampolineLift,
+  posesBetween, sweptTouch, supportedShuttleY, swingMotion, trialEffectIds, trialEffectLabels, trampolineLift, smashDownLimit, cpuSmashDownLimit,
   trampolineDent, threeTouchLimit, touchLimitReason, touchLimitFault, hittableBy } from './game.js';
 import { makeStands, drawStands, createBombCrowdMotion, standsBottom, standsWall, mix, cheerAmount } from './stands.js';
 import { createCrowd } from './crowd.js';
@@ -1050,12 +1050,14 @@ function predictContact(from, to, motion, time, moving = false) {
   // Still report the contact promptly for the server to score the fault, without predicting a return.
   if (shuttle.touchLimitReachedFor === localSide) return true;
   // A wind or balloon in progress shapes the flight the same way on the server.
-  prediction = { shuttle: path[meet], motion, started: time, force: onlineView?.force };
+  // The limit the server will play this hit by: the people's one when it says so, the old 1100 from a server before 1.1.7.
+  prediction = { shuttle: path[meet], motion, started: time, force: onlineView?.force,
+    limit: onlineView?.speedLimit ? smashDownLimit : cpuSmashDownLimit };
   return true;
 }
 
-function drawStrike(pose, motion, elapsed, force) {
-  const projected = projectStrike(pose, motion, elapsed / 1000, force);
+function drawStrike(pose, motion, elapsed, force, limit) {
+  const projected = projectStrike(pose, motion, elapsed / 1000, force, limit);
   const bottom = Math.max(...shuttleOutline(projected).flat().map(point => point.y));
   projected.y = Math.min(projected.y, floor - bottom);
   return projected;
@@ -1074,8 +1076,8 @@ function predictedView(view, time) {
   if (confirmed && !prediction.correction) {
     const targetAge = Math.max(0, playback.displayedTime - strike.time);
     if (!prediction.confirmed) {
-      const local = drawStrike(prediction.shuttle, prediction.motion, elapsed, prediction.force);
-      const server = drawStrike(strike.pose, strike.motion, elapsed, strike.force);
+      const local = drawStrike(prediction.shuttle, prediction.motion, elapsed, prediction.force, prediction.limit);
+      const server = drawStrike(strike.pose, strike.motion, elapsed, strike.force, strike.limit);
       prediction.confirmed = {
         age: elapsed, time, started: time, x: local.x - server.x, y: local.y - server.y,
         angle: local.angle - server.angle
@@ -1085,7 +1087,7 @@ function predictedView(view, time) {
     sync.age = followStrikeClock(sync.age, targetAge, time - sync.time);
     sync.time = time;
     const weight = Math.max(0, 1 - (time - sync.started) / 90);
-    const shuttle = drawStrike(strike.pose, strike.motion, sync.age, strike.force);
+    const shuttle = drawStrike(strike.pose, strike.motion, sync.age, strike.force, strike.limit);
     if (!weight && Math.abs(sync.age - targetAge) <= 1) {
       prediction = undefined;
       return view;
@@ -1098,7 +1100,7 @@ function predictedView(view, time) {
   }
 
   if (!prediction.correction) {
-    const projected = drawStrike(prediction.shuttle, prediction.motion, Math.min(elapsed, 280), prediction.force);
+    const projected = drawStrike(prediction.shuttle, prediction.motion, Math.min(elapsed, 280), prediction.force, prediction.limit);
     if (!prediction.confirmed && view.shuttle.flight === prediction.shuttle.flight && elapsed < 280) {
       prediction.lastPose = projected;
       return { ...view, shuttle: { ...projected, touchesBy: localSide }, flash: Math.max(0, 0.22 - elapsed / 1000) };
