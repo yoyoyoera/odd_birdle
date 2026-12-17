@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createGame, step, threeTouchLimit, touchLimitFault } from '../game.js';
+import { createGame, step, threeTouchLimit, touchLimitFault, betweenSeconds } from '../game.js';
 
 function makeGame(options) {
   const game = createGame(options);
@@ -38,7 +38,7 @@ for (const withCpu of [false, true]) {
     assert.equal(game.view().phase, 'between');
     assert.equal(game.view().eventText, touchLimitFault);
     assert.deepEqual(game.view().score, { left: 0, right: 1 });
-    advance(game, 104);
+    advance(game, Math.ceil(betweenSeconds / step) + 3);
     assert.equal(game.view().phase, 'live');
     assert.equal(game.view().shuttle.touchLimitReachedFor, undefined);
     assert.deepEqual(game.view().score, { left: 0, right: 1 });

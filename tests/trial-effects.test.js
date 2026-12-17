@@ -77,9 +77,10 @@ test('the site bomb turns the current shuttle round and scores once when its fus
   game.restart();
   game.setEffectSeconds('bomb', 0.25);
   assert.ok(game.triggerEffect('bomb'));
+  const startX = game.view().shuttle.x;
   run(game, 0.25);
   const result = JSON.parse(JSON.stringify(game.view()));
-  assert.equal(result.bombBurst.x, 245);
+  assert.equal(result.bombBurst.x, startX);
   assert.equal(result.shuttle, undefined);
   assert.equal(result.eventText, 'BOOM!');
   assert.deepEqual(result.score, { left: 0, right: 1 });
@@ -105,7 +106,7 @@ test('the site bomb blasts on an in-bounds landing, and an out shot ends normall
   run(game, 0.5);
   assert.equal(game.view().eventText, 'out');
   assert.equal(game.view().bombBurst, undefined);
-  assert.equal(game.view().bomb.lit, false);
+  assert.equal(game.view().bomb, undefined, 'the waiting shuttle is already the next, ordinary one');
   assert.deepEqual(game.view().score, { left: 0, right: 1 });
 });
 

@@ -114,6 +114,15 @@ const freePlayCpuLevels = [
   cpuLevels[4]
 ];
 const netMoveSeconds = 0.7;
+// The pause after a point before the next serve starts falling, and where on its half of the court a serve may come down.
+export const betweenSeconds = 1.25;
+// After a point the shuttle goes pale and glides to where the next serve will come down, and turns solid as it drops.
+export const glideDelay = 0.1;
+// A shuttle this close to the screen's edge (or its top) when the point ends counts as having flown off the screen.
+export const offScreenMargin = 14;
+export const glideSeconds = 0.8;
+export const ghostAlpha = 0.35;
+export const serveRange = { left: [195, 295], right: [610, 710] };
 const netEffectSeconds = netMoveSeconds * 2 + 4;
 const effects = [
   { id: 'shock', label: 'SHOCK', duration: 0.55 },
@@ -302,9 +311,14 @@ function flightScale(time, airDrag) {
   return -Math.expm1(-airDrag * time) / airDrag;
 }
 
-function swingVelocity(x, y) {
+// The most a swing can send the shuttle downward (units/s). The sideways limit stays 1800, so only steep, straight-down smashes are tamer.
+export const smashDownLimit = 600;
+// Against the CPU (already hard for most people) the old, stronger limit stays.
+export const cpuSmashDownLimit = 1100;
+
+function swingVelocity(x, y, downLimit = smashDownLimit) {
   const lift = 130 * (1 - clamp(Math.hypot(x, y) / 400, 0, 1));
-  return { vx: clamp(x * 0.92, -1800, 1800), vy: clamp(y * 0.82 - lift, -880, 1100) };
+  return { vx: clamp(x * 0.92, -1800, 1800), vy: clamp(y * 0.82 - lift, -880, downLimit) };
 }
 
 export function swingMotion(from, to) {
@@ -491,7 +505,7 @@ export function createGame({ withCpu = false, twoPlayers = false, quickEvents = 
   let outlinePoints;
   const rackets = {};
   const touching = {};
-  const retouch = { left: { wait: 0, apart: false, held: 0, rose: false }, right: { wait: 0, apart: false, held: 0, rose: false } };
+  const retouch = { left: { wait: 0, apart: false, held: 0, rose: false, spent: false, dir: 0 }, right: { wait: 0, apart: false, held: 0, rose: false, spent: false, dir: 0 }  };
   let cpu;
   let doubles;
   let turn;
@@ -572,6 +586,32 @@ export function createGame({ withCpu = false, twoPlayers = false, quickEvents = 
   }
 
   let pointReason;
+  let queuedServeX;
+  let queuedShuttle;
+  // The shape and size the next serve will use: always a different one from the last, unless the test page pins them.
+  function pickShuttle() {
+    // A stage can fix the shuttle's shape or size (rules.shuttleShape / rules.shuttleSize).
+    const fixedShape = Number.isInteger(rules?.shuttleShape) && rules.shuttleShape >= 0 && rules.shuttleShape < shapeCount
+      ? rules.shuttleShape : shuttleChoice.shape;
+    const fixedSize = Number.isInteger(rules?.shuttleSize) && rules.shuttleSize >= 0 && rules.shuttleSize < shuttleSizes.length
+      ? rules.shuttleSize : shuttleChoice.size;
+    const nextShape = fixedShape ?? (shape < 0
+      ? Math.floor(Math.random() * shapes.length)
+      : (shape + 1 + Math.floor(Math.random() * (shapes.length - 1))) % shapes.length);
+    const nextTier = fixedSize ?? (sizeTier < 0
+      ? Math.floor(Math.random() * shuttleSizes.length)
+      : (sizeTier + 1 + Math.floor(Math.random() * (shuttleSizes.length - 1))) % shuttleSizes.length);
+    return { shape: nextShape, sizeTier: nextTier };
+  }
+  // The old shuttle is out of sight (it flew off the screen), so the next one grows in at its serve spot instead of travelling.
+  let popIn = false;
+  function pickServeX(side) {
+    const [low, high] = serveRange[side];
+    // A CPU driven from outside (Reddit's doubles host) mirrors the left spot instead of the right one.
+    const shift = side === 'right' && externallyDrivenCpu ? (width - 245) - (low + high) / 2 : 0;
+    return low + shift + Math.random() * (high - low);
+  }
+
   function serve() {
     if (hot) Object.assign(hot, { left: hotPotatoSettings.health, right: hotPotatoSettings.health, held: 0, side: undefined, heat: 0 });
     bombBurst = stoppedBomb = undefined;
@@ -587,17 +627,14 @@ export function createGame({ withCpu = false, twoPlayers = false, quickEvents = 
     support = undefined;
     strike = undefined;
     showEvent('');
-    const fixedShape = Number.isInteger(rules?.shuttleShape) && rules.shuttleShape >= 0 && rules.shuttleShape < shapeCount
-      ? rules.shuttleShape : shuttleChoice.shape;
-    const fixedSize = Number.isInteger(rules?.shuttleSize) && rules.shuttleSize >= 0 && rules.shuttleSize < shuttleSizes.length
-      ? rules.shuttleSize : shuttleChoice.size;
-    shape = fixedShape ?? (shape < 0
-      ? Math.floor(Math.random() * shapes.length)
-      : (shape + 1 + Math.floor(Math.random() * (shapes.length - 1))) % shapes.length);
-    const x = server === 'left' ? 245 : externallyDrivenCpu ? width - 245 : 660;
-    sizeTier = fixedSize ?? (sizeTier < 0
-      ? Math.floor(Math.random() * shuttleSizes.length)
-      : (sizeTier + 1 + Math.floor(Math.random() * (shuttleSizes.length - 1))) % shuttleSizes.length);
+    // The next shuttle was already chosen when the last point ended (it is the one shown waiting), unless this is a first serve.
+    const next = queuedShuttle ?? pickShuttle();
+    queuedShuttle = undefined;
+    shape = next.shape;
+    // Where the serve comes down is anywhere on the server's half of the court (the middle of each range is the old fixed spot).
+    const x = queuedServeX ?? pickServeX(server);
+    queuedServeX = undefined;
+    sizeTier = next.sizeTier;
     const size = shuttleSizes[sizeTier];
     shuttle = { x, y: 56, vx: 0, vy: 35, angle: 0, spin: 0.8, size, ...flightProfile(shapes[shape], size, gravityScale()) };
     bombFuseDuration = rules?.bomb ? 3 + Math.floor(Math.random() * 5) : undefined;
@@ -620,6 +657,8 @@ export function createGame({ withCpu = false, twoPlayers = false, quickEvents = 
 
   function restart(openingCountdown = 0, selectedCpuLevel, nextRules, options = {}) {
     // Passing a third argument (including undefined/null) explicitly returns practice to its defaults.
+    queuedServeX = undefined;
+    queuedShuttle = undefined;
     if (arguments.length >= 3) rules = nextRules ? { ...nextRules } : undefined;
     freePlayCpu = options.freePlayCpu === true && !rules;
     touchLimit = options.touchLimit ?? initialTouchLimit;
@@ -713,7 +752,11 @@ export function createGame({ withCpu = false, twoPlayers = false, quickEvents = 
       return;
     }
     phase = 'between';
-    phaseTime = netReturn ? netMoveSeconds : 0.85;
+    queuedServeX = pickServeX(server);
+    queuedShuttle = pickShuttle();
+    popIn = reason === 'out' && (shuttle.x <= offScreenMargin || shuttle.x >= width - offScreenMargin || shuttle.y <= offScreenMargin);
+    // The net settles back while the shuttle glides to the next serve, so the pause is the same either way.
+    phaseTime = betweenSeconds;
     message = reason;
   }
 
@@ -1131,7 +1174,7 @@ export function createGame({ withCpu = false, twoPlayers = false, quickEvents = 
   }
 
   function clearRetouch() {
-    for (const lock of Object.values(retouch)) { lock.wait = 0; lock.apart = false; lock.held = 0; lock.rose = false; }
+    for (const lock of Object.values(retouch)) { lock.wait = 0; lock.apart = false; lock.held = 0; lock.rose = false; lock.spent = false; }
   }
 
   const racketOf = side => side === 'left' ? rackets.left : (cpu ?? rackets.right);
@@ -1148,6 +1191,7 @@ export function createGame({ withCpu = false, twoPlayers = false, quickEvents = 
   function mayTouch(side, planned = false) {
     const lock = retouch[side];
     if (lock.wait > 0) return false;
+    if (lock.spent && !planned) return false;
     if (lock.apart && !planned) {
       if (together(side)) return false;
       lock.apart = false;
@@ -1160,7 +1204,7 @@ export function createGame({ withCpu = false, twoPlayers = false, quickEvents = 
     const locked = {};
     for (const side of ['left', 'right']) {
       const lock = retouch[side];
-      if (lock.wait > 0 || (lock.apart && together(side))) locked[side] = true;
+      if (lock.wait > 0 || lock.spent || (lock.apart && together(side))) locked[side] = true;
     }
     return locked.left || locked.right ? locked : undefined;
   }
@@ -1203,6 +1247,10 @@ export function createGame({ withCpu = false, twoPlayers = false, quickEvents = 
     retouch[team].apart = true;
     retouch[team].held = 0;
     retouch[team].rose = false;
+    // The swing that did this: the same swing (the racket still moving the same way) cannot touch it twice, however slowly the
+    // shuttle drifts off, or however far apart a slow machine's frames put the racket.
+    retouch[team].spent = true;
+    retouch[team].dir = Math.sign(rackets[hitter]?.vy ?? 0);
     retouch[opponent(team)].wait = 0;
     retouch[opponent(team)].apart = false;
     flash = 0.22;
@@ -1221,7 +1269,7 @@ export function createGame({ withCpu = false, twoPlayers = false, quickEvents = 
       cpuFollowUps = 0;
       if (cpu) cpu.outFeint = undefined;
     }
-    const { vx, vy } = swingVelocity(swingX, swingY);
+    const { vx, vy } = swingVelocity(swingX, swingY, withCpu ? cpuSmashDownLimit : smashDownLimit);
     return launch(vx, vy, side);
   }
 
@@ -1393,6 +1441,7 @@ export function createGame({ withCpu = false, twoPlayers = false, quickEvents = 
       rackets[side] = undefined;
       if (support === side) support = undefined;
       touching[side] = false;
+      retouch[side].spent = false;
       return;
     }
     const shape = racketShapes[side];
@@ -1413,6 +1462,9 @@ export function createGame({ withCpu = false, twoPlayers = false, quickEvents = 
     if (decoys.length) racketPopsDecoys(previous, next);
     if (activeEffect?.id === 'freeze') return;
     Object.assign(next, swingMotion(previous, next));
+    // A swing is over once the racket slows right down or turns back; the next touch needs a new one.
+    const lock = retouch[side];
+    if (lock && lock.spent && (!isSwing(next) || (lock.dir !== 0 && Math.sign(next.vy) === -lock.dir && Math.abs(next.vy) > 60))) lock.spent = false;
     if (!doubles && next.vy < 0 && !isSwing(next) && supportShuttle(side, previous, next)) return;
     if (local) checkContact(side, previous, next, next.vx, next.vy);
     else onlineContact(side, previous, next, frame, false, sample, previous === next ? undefined : previous.seenTime);
@@ -1961,10 +2013,33 @@ export function createGame({ withCpu = false, twoPlayers = false, quickEvents = 
     }
   }
 
+  // Between points: where the old shuttle is now on its way to the next serve's spot (kept inside the court if it flew out).
+  function glidePose() {
+    if (phase !== 'between' || queuedServeX === undefined || !shuttle) return undefined;
+    const elapsed = betweenSeconds - phaseTime;
+    const t = clamp((elapsed - glideDelay) / glideSeconds, 0, 1);
+    const ease = t * t * (3 - 2 * t);
+    // The waiting shuttle is already the next serve's own shape and size (a bomb is no longer a bomb), so nothing changes when it drops.
+    const next = queuedShuttle && { shape: queuedShuttle.shape, size: shuttleSizes[queuedShuttle.sizeTier], baseSize: shuttleSizes[queuedShuttle.sizeTier] };
+    if (popIn) return { ...next, x: queuedServeX, y: 56, scale: ease };
+    const fromX = clamp(shuttle.x, 12, width - 12);
+    const fromY = clamp(shuttle.y, 12, floor);
+    return { ...next, x: fromX + (queuedServeX - fromX) * ease, y: fromY + (56 - fromY) * ease };
+  }
+
+  // Pale while waiting for the serve (and in the opening countdown), solid once it drops.
+  function serveAlpha() {
+    if (phase === 'starting') return ghostAlpha;
+    // It goes pale the moment the point ends and solid the moment the serve drops, with nothing in between.
+    if (phase === 'between' && queuedServeX !== undefined) return ghostAlpha;
+    return undefined;
+  }
+
   function view() {
     const frozen = activeEffect?.id === 'freeze';
     const invisible = activeEffect?.id === 'invisible';
-    const visible = shuttle && phase !== 'starting' && (!invisible || reveal > 0);
+    const visible = shuttle && (!invisible || reveal > 0);
+    const glide = glidePose();
     const position = (racket) => racket && { x: racket.x, y: racket.y, seenTime: racket.seenTime, r: racket.r, ...(racket.parts ? { parts: racket.parts } : {}) };
     return {
       phase, score, message, winner, eventText, eventWind, flash, frozen, support, cpuLevel, touchLimit, netTop: matchNetTop,
@@ -1987,10 +2062,11 @@ export function createGame({ withCpu = false, twoPlayers = false, quickEvents = 
       gazes: decoys.length && shuttle && phase === 'live'
         ? [{ x: shuttle.x, y: shuttle.y }, ...decoys.map(decoy => ({ x: decoy.x, y: decoy.y }))] : undefined,
       effect: activeEffect?.id,
-      ...(activeEffect?.id === 'bomb' || stoppedBomb ? { bomb: activeEffect?.id === 'bomb' ? bombView(!pendingLanding) : stoppedBomb } : {}),
+      // Between points the waiting shuttle is already the next serve's, so a stopped bomb is not shown on it.
+      ...(activeEffect?.id === 'bomb' || (stoppedBomb && !(phase === 'between' && queuedShuttle)) ? { bomb: activeEffect?.id === 'bomb' ? bombView(!pendingLanding) : stoppedBomb } : {}),
       ...(rules?.bomb ? {} : { bombBurst: bombBurst?.age < 0.57 ? { ...bombBurst } : undefined }),
       // How strongly the hidden shuttle shows right now (a soft ghost after a hit), for INVISIBLE only.
-      shuttleAlpha: invisible ? revealPeak * Math.min(1, revealAge / 0.05) * (reveal / revealSeconds) ** 1.5 : undefined,
+      shuttleAlpha: invisible ? revealPeak * Math.min(1, revealAge / 0.05) * (reveal / revealSeconds) ** 1.5 : serveAlpha(),
       shake: activeEffect?.id === 'shock' ? activeEffect.remaining : 0,
       bumper: hasBumper()
         ? { x: bumperSpot.x, y: bumperSpot.y, r: bumperSpot.r, size: bumperSize(), ring: bumperFlash / bumperRingSeconds } : undefined,
@@ -2000,7 +2076,7 @@ export function createGame({ withCpu = false, twoPlayers = false, quickEvents = 
         ? { swell: trampolineSwell(), press: press ? { x: press.x, age: press.age } : undefined } : undefined,
       // NET CORD: how many tape clips so far (a new one is a sound and an "ooh") and the tape's wobble.
       cord: { count: cordCount, x: cordX, wobble: cordFlash / netCordSeconds },
-      shuttle: visible && !bombBurst ? { ...networkShuttlePose(), flight, baseSize: shuttle.size, canHit: hitCooldown <= 0 && !pendingLanding && !frozen, ...(hitCooldown > 0 && !pendingLanding && !frozen && { heldSide: lastHitter }), locked: lockedSides() } : undefined,
+      shuttle: visible && !bombBurst ? { ...networkShuttlePose(), baseSize: shuttle.size, ...glide, flight, canHit: hitCooldown <= 0 && !pendingLanding && !frozen, ...(hitCooldown > 0 && !pendingLanding && !frozen && { heldSide: lastHitter }), locked: lockedSides() } : undefined,
       left: position(rackets.left),
       right: (racket => racket && (!doubles && cpu && cpuRadius() !== racketRadius ? { ...racket, radius: cpuRadius() } : racket))(position(doubles ? bots.right : cpu ?? rackets.right)),
       ...(doubles ? {

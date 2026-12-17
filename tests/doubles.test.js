@@ -121,7 +121,9 @@ test('all four rackets alternate in real rallies without the waiting partner mak
   const match = simulateStage(stage, { seed: 20261127, maxSeconds: 120 });
   assert.equal(match.turnFaults.leftB, 0);
 
-  t.mock.method(Math, 'random', () => 0.5);
+  // A fixed sequence (not one constant value), so the points differ from each other.
+  let seed = 7;
+  t.mock.method(Math, 'random', () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32);
   const game = createGame({ withCpu: true, rules: stage.rules });
   game.restart();
   const play = makePlayer(() => 0.5, stage.rules);

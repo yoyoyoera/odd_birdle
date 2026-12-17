@@ -1849,8 +1849,19 @@ function draw(view, scenery = false) {
     else if (view.shuttles) {
       for (const shuttle of view.shuttles) drawShuttle({ shuttle, phase: view.phase, flash: shuttle.flash });
       if (view.settledShuttle) drawShuttle({ shuttle: view.settledShuttle, phase: view.phase, flash: 0 });
-    } else if (view.shuttle && view.hot) drawBurningShuttle(view);
-    else if (view.shuttle) drawShuttle(view, (scenery ? demoAlpha.bird : 1) * (view.shuttleAlpha ?? 1));
+    } else if (view.shuttle) {
+      // A shuttle that flew off the screen grows in at the next serve spot.
+      const grow = view.shuttle.scale;
+      if (grow !== undefined && grow < 1) {
+        ctx.save();
+        ctx.translate(view.shuttle.x, view.shuttle.y);
+        ctx.scale(Math.max(grow, 0.001), Math.max(grow, 0.001));
+        ctx.translate(-view.shuttle.x, -view.shuttle.y);
+      }
+      if (view.hot) drawBurningShuttle(view);
+      else drawShuttle(view, (scenery ? demoAlpha.bird : 1) * (view.shuttleAlpha ?? 1));
+      if (grow !== undefined && grow < 1) ctx.restore();
+    }
     ctx.globalAlpha = 1;
     if (portal === 'app' && !scenery) {
       const shown = view;
@@ -2215,7 +2226,15 @@ function drawShuttle({ flash, phase, shuttle, frozen }, alpha = 1) {
 }
 
 let lastFrameErrorAt = -Infinity;
+// ?maxfps=20 plays at a slow machine's frame rate (for reproducing what only happens there).
+const maxFps = Math.min(240, Math.max(8, Number(testParams.get('maxfps')) || 0)) * (testParams.get('maxfps') ? 1 : 0);
+let lastThrottle = -Infinity;
 function frame(time) {
+  if (maxFps && time - lastThrottle < 1000 / maxFps - 2) {
+    requestAnimationFrame(frame);
+    return;
+  }
+  lastThrottle = time;
   try {
     advanceFrame(time);
   } catch (error) {

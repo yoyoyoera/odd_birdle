@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createGame, step, threeTouchLimit, sameRacketGap } from '../game.js';
+import { createGame, step, threeTouchLimit, sameRacketGap, serveRange, betweenSeconds, smashDownLimit, cpuSmashDownLimit, ghostAlpha } from '../game.js';
 
 function makeGame() {
   const game = createGame({ withCpu: false, touchLimit: threeTouchLimit });
@@ -89,4 +89,154 @@ test('a shuttle that keeps bouncing on a still racket is hit again each time it 
     game.simulate(step);
   }
   assert.ok(flight(game) - start >= 3, `only ${flight(game) - start} hits`);
+});
+
+test('one slow, long swing through a floating shuttle is one touch, and the next swing is a new one', () => {
+  const game = createGame({ withCpu: true });
+  game.setEffects(false);
+  game.setShuttle({ shape: 0, size: 0 });
+  game.restart(0, 1);
+  game.testShot({ x: 237, y: 340, vx: 0, vy: 0, hitter: 'right' });
+  let time = 0;
+  const move = (x, y) => { time += 50; game.moveRacket('left', { x, y, time }); for (let i = 0; i < 6; i++) game.simulate(step); };
+  // 20 fps: the racket goes up through the shuttle and keeps going.
+  for (let i = 0; i < 6; i++) move(237 + i * 2, 410 - i * 70);
+  assert.equal(game.view().shuttle.touches, 1);
+  assert.equal(game.view().shuttle.touchesBy, 'left');
+});
+
+test('a serve comes down anywhere on the server half, and the pause before it is longer', () => {
+  const game = createGame({ withCpu: false });
+  game.setEffects(false);
+  const xs = { left: [], right: [] };
+  for (let i = 0; i < 60; i++) {
+    game.restart(0, 1);
+    const view = game.view();
+    xs[view.message.startsWith('left') ? 'left' : 'right'].push(view.shuttle.x);
+  }
+  assert.ok(xs.left.length > 0);
+  assert.ok(Math.max(...xs.left) - Math.min(...xs.left) > 50, 'the left serve moves around a little');
+  assert.ok(xs.left.every(x => x >= serveRange.left[0] && x <= serveRange.left[1]));
+  assert.ok(betweenSeconds >= 1.1 && betweenSeconds <= 1.3);
+});
+
+test('a hard downward swing is capped at smashDownLimit between people, and keeps the old limit against the CPU', () => {
+  const hit = (dx, dy, withCpu = false) => {
+    const game = createGame({ withCpu });
+    game.setEffects(false);
+    game.setShuttle({ shape: 0, size: 0 });
+    game.restart(0, 1);
+    game.testShot({ x: 237, y: 200, vx: 0, vy: 0, hitter: 'right' });
+    const frame = () => (withCpu ? undefined : { ...game.contactFrame(), time: 0 });
+    game.moveRacket('left', { x: 237 - dx, y: 200 - dy, time: 0 }, frame());
+    game.moveRacket('left', { x: 237, y: 200, time: 16 }, frame());
+    return game.view().shuttle;
+  };
+  const down = hit(0, 80);
+  assert.ok(down.vy <= smashDownLimit + 1 && down.vy > 500, `down ${down.vy}`);
+  const cpu = hit(0, 80, true);
+  assert.ok(cpu.vy > smashDownLimit + 100 && cpu.vy <= cpuSmashDownLimit + 1, `cpu ${cpu.vy}`);
+  const side = hit(110, 0);
+  assert.ok(Math.abs(side.vx) > 900, `side ${side.vx}`);
+});
+
+test('after a point the shuttle goes pale, glides to the next serve spot, and drops there solid', () => {
+  const game = createGame({ withCpu: false });
+  game.setEffects(false);
+  game.setShuttle({ shape: 0, size: 0 });
+  game.restart(0, 1);
+  game.testShot({ x: 300, y: 420, vx: 0, vy: 700, hitter: 'right' });
+  let guard = 0;
+  while (game.view().phase !== 'between' && guard++ < 600) game.simulate(step);
+  assert.equal(game.view().phase, 'between');
+  const restX = game.view().shuttle.x;
+  const seen = [];
+  while (game.view().phase === 'between' && guard++ < 2000) {
+    game.simulate(step);
+    const v = game.view();
+    if (v.phase === 'between') seen.push({ x: v.shuttle.x, y: v.shuttle.y, alpha: v.shuttleAlpha });
+  }
+  assert.equal(seen[0].alpha, ghostAlpha, 'pale at once, not fading');
+  const last = seen.at(-1);
+  assert.ok(Math.abs(last.y - 56) < 3, `ends at the serve height, ${last.y}`);
+  assert.ok(last.alpha <= 0.4, `pale at the end, ${last.alpha}`);
+  assert.notEqual(Math.round(seen[10].x), Math.round(last.x));
+  assert.ok(serveRange.left[0] <= last.x + 0.5 || serveRange.right[0] <= last.x + 0.5);
+  const live = game.view();
+  assert.equal(live.phase, 'live');
+  assert.ok(Math.abs(live.shuttle.x - last.x) < 3, 'the serve drops where the shuttle glided to');
+  assert.equal(live.shuttleAlpha, undefined, 'solid the moment it drops');
+  assert.ok(restX >= 0);
+});
+
+test('the opening countdown shows the pale shuttle at its serve spot', () => {
+  const game = createGame({ withCpu: false });
+  game.restart(3, 1);
+  const v = game.view();
+  assert.equal(v.phase, 'starting');
+  assert.ok(v.shuttle && v.shuttleAlpha === ghostAlpha);
+});
+
+test('when the net was raised or lowered, the shuttle still glides to the next serve spot after the point', () => {
+  const game = createGame({ withCpu: true });
+  game.setEffects(false);
+  game.setShuttle({ shape: 0, size: 0 });
+  game.restart(0, 1);
+  assert.ok(game.triggerEffect('highNet'));
+  game.testShot({ x: 300, y: 420, vx: 0, vy: 700, hitter: 'left' });
+  let guard = 0;
+  while (game.view().phase !== 'between' && guard++ < 800) game.simulate(step);
+  assert.equal(game.view().phase, 'between');
+  for (let i = 0; i < 48; i++) game.simulate(step);
+  assert.ok(game.view().shuttle.y < 400, `already on its way up, ${game.view().shuttle.y}`);
+});
+
+test('a shuttle that flew off the screen grows in pale at the next serve spot, one that stopped on court glides there', () => {
+  const play = shot => {
+    const game = createGame({ withCpu: true });
+    game.setEffects(false);
+    game.setShuttle({ shape: 0, size: 0 });
+    game.restart(0, 1);
+    game.testShot(shot);
+    let guard = 0;
+    while (game.view().phase !== 'between' && guard++ < 1500) game.simulate(step);
+    assert.equal(game.view().phase, 'between');
+    const seen = [];
+    while (game.view().phase === 'between' && guard++ < 3000) {
+      game.simulate(step);
+      if (game.view().phase === 'between') seen.push(game.view().shuttle);
+    }
+    return { seen, live: game.view().shuttle };
+  };
+  const off = play({ x: 380, y: 200, vx: 1500, vy: -300, hitter: 'left' });
+  assert.equal(off.seen[0].scale, 0);
+  assert.equal(off.seen[0].y, 56, 'it appears at the serve height, with no travelling');
+  assert.ok(off.seen.at(-1).scale > 0.99);
+  assert.ok(off.seen.every(s => Math.abs(s.x - off.seen.at(-1).x) < 0.5), 'the spot never moves');
+  assert.equal(off.live.scale, undefined);
+  const floor = play({ x: 300, y: 420, vx: 0, vy: 700, hitter: 'left' });
+  assert.equal(floor.seen[0].scale, undefined);
+  assert.ok(floor.seen[0].y > 300 && floor.seen.at(-1).y < 60);
+});
+
+test('the waiting shuttle already has the next serve\'s shape and size, so nothing changes when it drops', () => {
+  for (const shot of [{ x: 300, y: 420, vx: 0, vy: 700, hitter: 'left' }, { x: 380, y: 200, vx: 1500, vy: -300, hitter: 'left' }]) {
+    const game = createGame({ withCpu: true, bombEffects: true });
+    game.setEffects(false);
+    game.restart(0, 1);
+    game.testShot(shot);
+    let guard = 0;
+    while (game.view().phase !== 'between' && guard++ < 1500) game.simulate(step);
+    const waiting = game.view().shuttle;
+    const middle = [];
+    while (game.view().phase === 'between' && guard++ < 3000) {
+      game.simulate(step);
+      if (game.view().phase === 'between') middle.push(game.view().shuttle);
+    }
+    assert.ok(middle.every(s => s.shape === waiting.shape && s.size === waiting.size), 'one shape and size all through the wait');
+    const live = game.view().shuttle;
+    assert.equal(live.shape, waiting.shape);
+    assert.equal(live.size, waiting.size);
+    assert.equal(game.view().bomb, undefined);
+  }
 });
