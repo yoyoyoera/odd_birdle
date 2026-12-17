@@ -904,7 +904,9 @@ function updateHud(view) {
     bar.fill.style.width = health + '%';
   }
   touchRule.hidden = phase !== 'starting' || !score;
-  if (!touchRule.hidden) setText(touchRule, view.touchLimit === threeTouchLimit ? '3 TOUCH LIMIT' : 'UNLIMITED TOUCHES');
+  // SPEED LIMIT only when the game itself says the tamer smash is on (an online server without the rule sends nothing).
+  if (!touchRule.hidden) setText(touchRule, (view.touchLimit === threeTouchLimit ? '3 TOUCH LIMIT' : 'UNLIMITED TOUCHES')
+    + (view.speedLimit && (mode === 'online' || quick.on) ? ' · SPEED LIMIT' : ''));
   // Show the challenge target under the score throughout the match.
   const goalShown = (portal === 'reddit' || (stagesOn && !!selectedStage)) &&
     !!score && Number.isInteger(view.pointsToWin);
@@ -2566,7 +2568,8 @@ function restartCpu() {
   const rules = selectedStage?.rules ?? cpuMatchRules;
   const touchLimit = (portal === 'reddit' || portal === 'app') && !selectedStage?.daily ? threeTouchLimit : undefined;
   solo = rules?.twinShuttles ? createTwinShuttleGame() : singles;
-  solo.restart(3, rules?.cpuLevel ?? selectedCpuLevel, rules ?? null, { touchLimit, freePlayCpu });
+  // Practice while waiting for QUICK MATCH plays by the online rule: the tamer smash.
+  solo.restart(3, rules?.cpuLevel ?? selectedCpuLevel, rules ?? null, { touchLimit, freePlayCpu, peopleSmash: quick.on && !rules });
 }
 
 function startCpu({ duo: twoPlayers = false, freePlay = false, rules } = {}) {

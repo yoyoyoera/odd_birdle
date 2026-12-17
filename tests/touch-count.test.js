@@ -289,3 +289,24 @@ test('while the shuttle slides to the serve spot it carries the morph from the o
   assert.ok(last.morph.t > 0.98);
   assert.equal(game.view().shuttle.morph, undefined, 'no morph once the serve drops');
 });
+
+test('the practice game while waiting for an online match (peopleSmash) uses the people\'s smash limit and says so', () => {
+  const hit = options => {
+    const game = createGame({ withCpu: true });
+    game.setEffects(false);
+    game.setShuttle({ shape: 0, size: 0 });
+    game.restart(0, 1, null, options);
+    const flag = game.view().speedLimit;
+    game.testShot({ x: 237, y: 200, vx: 0, vy: 0, hitter: 'right' });
+    game.moveRacket('left', { x: 237, y: 120, time: 0 });
+    game.moveRacket('left', { x: 237, y: 200, time: 16 });
+    return { vy: game.view().shuttle.vy, flag };
+  };
+  const practice = hit({ peopleSmash: true });
+  assert.ok(practice.vy <= smashDownLimit + 1 && practice.vy > 500, `practice ${practice.vy}`);
+  assert.equal(practice.flag, true);
+  const cpu = hit({});
+  assert.ok(cpu.vy > smashDownLimit + 100, `cpu ${cpu.vy}`);
+  assert.equal(cpu.flag, false);
+  assert.equal(createGame({ twoPlayers: true }).view().speedLimit, true, 'people on one device');
+});

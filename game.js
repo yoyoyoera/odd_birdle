@@ -659,6 +659,7 @@ export function createGame({ withCpu = false, twoPlayers = false, quickEvents = 
 
   let pointReason;
   let queuedServeX;
+  let smashLimit = withCpu ? cpuSmashDownLimit : smashDownLimit;
   let queuedShuttle;
   // The shape and size the next serve will use: always a different one from the last, unless the test page pins them.
   function pickShuttle() {
@@ -734,6 +735,8 @@ export function createGame({ withCpu = false, twoPlayers = false, quickEvents = 
     if (arguments.length >= 3) rules = nextRules ? { ...nextRules } : undefined;
     freePlayCpu = options.freePlayCpu === true && !rules;
     touchLimit = options.touchLimit ?? initialTouchLimit;
+    // The practice game while waiting for an online match plays by the people's rule (options.peopleSmash).
+    smashLimit = options.peopleSmash || !withCpu ? smashDownLimit : cpuSmashDownLimit;
     permanentAge = 0;
     swayAge = 0;
     if (rules?.permanent === 'wind') permanentWindX = Math.random() < 0.5 ? -1 : 1;
@@ -1341,7 +1344,7 @@ export function createGame({ withCpu = false, twoPlayers = false, quickEvents = 
       cpuFollowUps = 0;
       if (cpu) cpu.outFeint = undefined;
     }
-    const { vx, vy } = swingVelocity(swingX, swingY, withCpu ? cpuSmashDownLimit : smashDownLimit);
+    const { vx, vy } = swingVelocity(swingX, swingY, smashLimit);
     return launch(vx, vy, side);
   }
 
@@ -2118,6 +2121,8 @@ export function createGame({ withCpu = false, twoPlayers = false, quickEvents = 
     const position = (racket) => racket && { x: racket.x, y: racket.y, seenTime: racket.seenTime, r: racket.r, ...(racket.parts ? { parts: racket.parts } : {}) };
     return {
       phase, score, message, winner, eventText, eventWind, flash, frozen, support, cpuLevel, touchLimit, netTop: matchNetTop,
+      // The tamer smash (the people's rule) is on: the start of the match says so beside the touch rule.
+      speedLimit: smashLimit === smashDownLimit,
       ...(rules ? { pointsToWin } : {}),
       // The crowd reads the target in every match (the goal label above only shows it for a stage).
       crowdPointsToWin: pointsToWin,
