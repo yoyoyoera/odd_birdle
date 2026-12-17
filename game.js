@@ -584,6 +584,7 @@ export function createGame({ withCpu = false, quickEvents = false, bombEffects =
 
   let queuedServeX;
   let queuedShuttle;
+  let speedLimited = true;
   // The shape and size the next serve will use: always a different one from the last, unless the test page pins them.
   function pickShuttle() {
     const nextShape = shuttleChoice.shape ?? (shape < 0
@@ -638,7 +639,9 @@ export function createGame({ withCpu = false, quickEvents = false, bombEffects =
     message = server + ' serve';
   }
 
-  function restart(openingCountdown = 0, selectedCpuLevel, { freePlayCpu = false } = {}) {
+  function restart(openingCountdown = 0, selectedCpuLevel, { freePlayCpu = false, practice = false } = {}) {
+    // The practice game while waiting for an online match plays by the rules of a match between people.
+    speedLimited = practice || !withCpu;
     queuedServeX = undefined;
     queuedShuttle = undefined;
     netReturn = undefined;
@@ -1162,7 +1165,7 @@ export function createGame({ withCpu = false, quickEvents = false, bombEffects =
       cpuFollowUps = 0;
       cpuOutFeint = undefined;
     }
-    const { vx, vy } = swingVelocity(swingX, swingY, withCpu ? cpuSmashDownLimit : smashDownLimit);
+    const { vx, vy } = swingVelocity(swingX, swingY, speedLimited ? smashDownLimit : cpuSmashDownLimit);
     return launch(vx, vy, side);
   }
 
@@ -1761,7 +1764,7 @@ export function createGame({ withCpu = false, quickEvents = false, bombEffects =
     const glide = glidePose();
     const position = (racket) => racket && { x: racket.x, y: racket.y, seenTime: racket.seenTime, r: racket.r };
     return {
-      phase, score, pointsToWin, message, winner, eventText, eventWind, flash, frozen, support, cpuLevel, touchLimit, netTop: matchNetTop,
+      phase, score, pointsToWin, message, winner, eventText, eventWind, flash, frozen, support, cpuLevel, touchLimit, speedLimited, netTop: matchNetTop,
       strike: strike?.flight === flight ? strike : undefined,
       force: currentForce(),
       // Where the crowd is looking: the shuttle's place, sent all through a rally so it is still there when

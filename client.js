@@ -414,7 +414,12 @@ function updateHud(view) {
   if (stage.dataset.phase !== phase) stage.dataset.phase = phase;
   scoreboard.hidden = !score;
   touchRule.hidden = phase !== 'starting' || !score;
-  if (!touchRule.hidden) setText(touchRule, view.touchLimit === threeTouchLimit ? '3 TOUCH LIMIT' : 'UNLIMITED TOUCHES');
+  if (!touchRule.hidden) {
+    const touches = view.touchLimit === threeTouchLimit ? '3 TOUCH LIMIT' : 'UNLIMITED TOUCHES';
+    // Matches between people (and the practice game while waiting for one) cap how hard a smash can go down.
+    const speed = mode === 'online' || (mode === 'solo' && view.speedLimited && quick.on);
+    setText(touchRule, speed ? touches + ' \u00b7 SPEED LIMIT' : touches);
+  }
   sideLabel.hidden = mode !== 'online' && mode !== 'solo';
   sideLabel.dataset.side = shownSide();
   cpuLabel.dataset.side = shownSide() === 'left' ? 'right' : 'left';
@@ -1454,7 +1459,7 @@ function restartCpu() {
   cpuMirrored = !testParams.has('test') && Math.random() < 0.5;
   // Before the restart, so the first serve's outline is already built for this court.
   setMirroredShapes(cpuMirrored);
-  solo.restart(3, selectedCpuLevel, { freePlayCpu });
+  solo.restart(3, selectedCpuLevel, { freePlayCpu, practice: quick.on });
 }
 
 function startCpu({ freePlay = false } = {}) {

@@ -121,11 +121,11 @@ test('a serve comes down anywhere on the server half, and the pause before it is
 });
 
 test('a hard downward swing is capped at smashDownLimit between people, and keeps the old limit against the CPU', () => {
-  const hit = (dx, dy, withCpu = false) => {
+  const hit = (dx, dy, withCpu = false, practice = false) => {
     const game = createGame({ withCpu });
     game.setEffects(false);
     game.setShuttle({ shape: 0, size: 0 });
-    game.restart(0, 1);
+    game.restart(0, 1, { practice });
     game.testShot({ x: 237, y: 200, vx: 0, vy: 0, hitter: 'right' });
     const frame = () => (withCpu ? undefined : { ...game.contactFrame(), time: 0 });
     game.moveRacket('left', { x: 237 - dx, y: 200 - dy, time: 0 }, frame());
@@ -136,6 +136,12 @@ test('a hard downward swing is capped at smashDownLimit between people, and keep
   assert.ok(down.vy <= smashDownLimit + 1 && down.vy > 500, `down ${down.vy}`);
   const cpu = hit(0, 80, true);
   assert.ok(cpu.vy > smashDownLimit + 100 && cpu.vy <= cpuSmashDownLimit + 1, `cpu ${cpu.vy}`);
+  const waiting = hit(0, 80, true, true);
+  assert.ok(waiting.vy <= smashDownLimit + 1, `practice while waiting for a match ${waiting.vy}`);
+  const plain = createGame({ withCpu: true }); plain.restart(0, 1);
+  assert.equal(plain.view().speedLimited, false, 'an ordinary CPU game is not speed limited');
+  const practice = createGame({ withCpu: true }); practice.restart(0, 1, { practice: true });
+  assert.equal(practice.view().speedLimited, true);
   const side = hit(110, 0);
   assert.ok(Math.abs(side.vx) > 900, `side ${side.vx}`);
 });
