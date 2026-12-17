@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createGame, step, threeTouchLimit, sameRacketGap, serveRange, betweenSeconds, smashDownLimit, ghostAlpha } from '../game.js';
+import { createGame, step, threeTouchLimit, sameRacketGap, serveRange, betweenSeconds, smashDownLimit, cpuSmashDownLimit, ghostAlpha } from '../game.js';
 
 function makeGame() {
   const game = createGame({ withCpu: false, touchLimit: threeTouchLimit });
@@ -120,19 +120,22 @@ test('a serve comes down anywhere on the server half, and the pause before it is
   assert.ok(betweenSeconds >= 1.1 && betweenSeconds <= 1.3);
 });
 
-test('a hard downward swing is capped at smashDownLimit, the sideways speed is not', () => {
-  const hit = (dx, dy) => {
-    const game = createGame({ withCpu: true });
+test('a hard downward swing is capped at smashDownLimit between people, and keeps the old limit against the CPU', () => {
+  const hit = (dx, dy, withCpu = false) => {
+    const game = createGame({ withCpu });
     game.setEffects(false);
     game.setShuttle({ shape: 0, size: 0 });
     game.restart(0, 1);
     game.testShot({ x: 237, y: 200, vx: 0, vy: 0, hitter: 'right' });
-    game.moveRacket('left', { x: 237 - dx, y: 200 - dy, time: 0 });
-    game.moveRacket('left', { x: 237, y: 200, time: 16 });
+    const frame = () => (withCpu ? undefined : { ...game.contactFrame(), time: 0 });
+    game.moveRacket('left', { x: 237 - dx, y: 200 - dy, time: 0 }, frame());
+    game.moveRacket('left', { x: 237, y: 200, time: 16 }, frame());
     return game.view().shuttle;
   };
   const down = hit(0, 80);
   assert.ok(down.vy <= smashDownLimit + 1 && down.vy > 500, `down ${down.vy}`);
+  const cpu = hit(0, 80, true);
+  assert.ok(cpu.vy > smashDownLimit + 100 && cpu.vy <= cpuSmashDownLimit + 1, `cpu ${cpu.vy}`);
   const side = hit(110, 0);
   assert.ok(Math.abs(side.vx) > 900, `side ${side.vx}`);
 });
@@ -172,4 +175,18 @@ test('the opening countdown shows the pale shuttle at its serve spot', () => {
   const v = game.view();
   assert.equal(v.phase, 'starting');
   assert.ok(v.shuttle && v.shuttleAlpha === ghostAlpha);
+});
+
+test('when the net was raised or lowered, the shuttle still glides to the next serve spot after the point', () => {
+  const game = createGame({ withCpu: true });
+  game.setEffects(false);
+  game.setShuttle({ shape: 0, size: 0 });
+  game.restart(0, 1);
+  assert.ok(game.triggerEffect('highNet'));
+  game.testShot({ x: 300, y: 420, vx: 0, vy: 700, hitter: 'left' });
+  let guard = 0;
+  while (game.view().phase !== 'between' && guard++ < 800) game.simulate(step);
+  assert.equal(game.view().phase, 'between');
+  for (let i = 0; i < 48; i++) game.simulate(step);
+  assert.ok(game.view().shuttle.y < 400, `already on its way up, ${game.view().shuttle.y}`);
 });
