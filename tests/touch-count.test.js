@@ -311,13 +311,16 @@ test('the practice game while waiting for an online match (peopleSmash) uses the
   assert.equal(createGame({ twoPlayers: true }).view().speedLimit, true, 'people on one device');
 });
 
-test('under the people\'s limit a hard smash keeps its direction; under the CPU\'s limit nothing changes', async () => {
+test('a too-hard smash keeps its direction under either limit', async () => {
   const { swingVelocity } = await import('../game.js');
   const raw = { vx: 1000 * 0.92, vy: 1000 * 0.82 };
   const people = swingVelocity(1000, 1000, smashDownLimit);
   assert.ok(Math.abs(people.vy - smashDownLimit) < 1e-9);
   assert.ok(Math.abs(Math.atan2(people.vy, people.vx) - Math.atan2(raw.vy, raw.vx)) < 1e-9, 'same angle as swung');
-  assert.deepEqual(swingVelocity(1000, 1000, cpuSmashDownLimit), raw, 'CPU limit: as before');
+  assert.deepEqual(swingVelocity(1000, 1000, cpuSmashDownLimit), raw, 'under the CPU limit: untouched');
+  const hard = swingVelocity(1400, 1600, cpuSmashDownLimit);
+  assert.ok(Math.abs(hard.vy - cpuSmashDownLimit) < 1e-9);
+  assert.ok(Math.abs(Math.atan2(hard.vy, hard.vx) - Math.atan2(1600 * 0.82, 1400 * 0.92)) < 1e-9, 'the CPU limit keeps the angle too');
   const wide = swingVelocity(2400, 900, smashDownLimit);
   assert.ok(Math.abs(wide.vx) <= 1800 + 1e-9 && wide.vy <= smashDownLimit + 1e-9);
   assert.ok(Math.abs(Math.atan2(wide.vy, wide.vx) - Math.atan2(900 * 0.82, 2400 * 0.92)) < 1e-9);

@@ -388,18 +388,16 @@ export const smashDownLimit = 600;
 // Against the CPU (already hard for most people) the old, stronger limit stays.
 export const cpuSmashDownLimit = 1100;
 
-// Under the people's (tamer) limit a too-hard swing keeps its direction and only loses speed: both parts shrink by the same
-// factor, so a smash to the lower right still goes down as steeply as it was swung. Under the CPU's limit each part is capped
-// on its own, as before (the CPU balance was tuned with it).
+// A too-hard swing keeps its direction and only loses speed: both parts shrink by the same factor (whichever of the sideways
+// 1800 and the downward limit is hit first), so a smash to the lower right goes down as steeply as it was swung. Upward
+// swings keep their own -880 cap.
 export function swingVelocity(x, y, downLimit = smashDownLimit) {
   const lift = 130 * (1 - clamp(Math.hypot(x, y) / 400, 0, 1));
   let vx = x * 0.92;
   let vy = y * 0.82 - lift;
-  if (downLimit < cpuSmashDownLimit) {
-    const k = Math.min(1, Math.abs(vx) > 1800 ? 1800 / Math.abs(vx) : 1, vy > downLimit ? downLimit / vy : 1);
-    vx *= k;
-    vy *= k;
-  }
+  const k = Math.min(1, Math.abs(vx) > 1800 ? 1800 / Math.abs(vx) : 1, vy > downLimit ? downLimit / vy : 1);
+  vx *= k;
+  vy *= k;
   return { vx: clamp(vx, -1800, 1800), vy: clamp(vy, -880, downLimit) };
 }
 
