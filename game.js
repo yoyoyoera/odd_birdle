@@ -122,6 +122,8 @@ export const glideDelay = 0.1;
 export const offScreenMargin = 14;
 export const glideSeconds = 0.8;
 export const ghostAlpha = 0.6;
+// How long a bomb's blast is drawn (the shuttle is hidden meanwhile).
+export const bombBurstSeconds = 0.57;
 export const serveRange = { left: [195, 295], right: [610, 710] };
 const netEffectSeconds = netMoveSeconds * 2 + 4;
 const effects = [
@@ -794,6 +796,8 @@ export function createGame({ withCpu = false, twoPlayers = false, quickEvents = 
     press = undefined;
     clearEffect();
     scheduleEvent();
+    // A twin-shuttle round has already shown where this serve comes down (its waiting shuttles), so it uses that spot.
+    if (Number.isFinite(options.serveX)) queuedServeX = options.serveX;
     serve();
     if (openingCountdown > 0) {
       phase = 'starting';
@@ -875,6 +879,8 @@ export function createGame({ withCpu = false, twoPlayers = false, quickEvents = 
     bombBurst = { x: shuttle.x, y: shuttle.y, age: 0 };
     bombFuse = undefined;
     finishPoint(shuttle.x < center ? 'right' : 'left', 'Explosion');
+    // The bomb is gone in the blast: once the blast has faded, the next shuttle grows in at its serve spot (nothing slides).
+    popIn = true;
     showEvent('BOOM!');
   }
 
@@ -1935,6 +1941,8 @@ export function createGame({ withCpu = false, twoPlayers = false, quickEvents = 
     if (lastHitter && (shuttle.x + right < 0 || shuttle.x + left > width)) {
       shuttle.x = clamp(shuttle.x, -left, width - right);
       finishPoint(opponent(lastHitter), 'out');
+      // It left the screen whole (it is only put back at the edge for the replays): the next one grows in at its serve spot.
+      popIn = true;
       return;
     }
 
@@ -2101,7 +2109,9 @@ export function createGame({ withCpu = false, twoPlayers = false, quickEvents = 
   function glidePose() {
     if (phase !== 'between' || queuedServeX === undefined || !shuttle) return undefined;
     const elapsed = betweenSeconds - phaseTime;
-    const t = clamp((elapsed - glideDelay) / glideSeconds, 0, 1);
+    // After an explosion the waiting shuttle only grows in once the blast is over, and is full size before the serve drops.
+    const t = bombBurst ? clamp((elapsed - 0.6) / (betweenSeconds - 0.05 - 0.6), 0, 1)
+      : clamp((elapsed - glideDelay) / glideSeconds, 0, 1);
     const ease = t * t * (3 - 2 * t);
     // The waiting shuttle is already the next serve's own shape and size (a bomb is no longer a bomb), so nothing changes when it drops.
     const next = queuedShuttle && { shape: queuedShuttle.shape, size: shuttleSizes[queuedShuttle.sizeTier], baseSize: shuttleSizes[queuedShuttle.sizeTier] };
@@ -2140,7 +2150,7 @@ export function createGame({ withCpu = false, twoPlayers = false, quickEvents = 
         bomb: bombFuse !== undefined && (phase === 'live' || pointReason === 'out')
           ? { fuse: bombFuse, lit: phase === 'live', remaining: bombFuse / bombFuseDuration,
             secondsLeft: Math.ceil(bombFuse - 1e-9) } : undefined,
-        bombBurst: bombBurst?.age < 0.57 ? { ...bombBurst } : undefined
+        bombBurst: bombBurst?.age < bombBurstSeconds ? { ...bombBurst } : undefined
       } : {}),
       strike: strike?.flight === flight ? strike : undefined,
       force: currentForce(),
@@ -2153,7 +2163,7 @@ export function createGame({ withCpu = false, twoPlayers = false, quickEvents = 
       effect: activeEffect?.id,
       // Between points the waiting shuttle is already the next serve's, so a stopped bomb is not shown on it.
       ...(activeEffect?.id === 'bomb' || (stoppedBomb && !(phase === 'between' && queuedShuttle)) ? { bomb: activeEffect?.id === 'bomb' ? bombView(!pendingLanding) : stoppedBomb } : {}),
-      ...(rules?.bomb ? {} : { bombBurst: bombBurst?.age < 0.57 ? { ...bombBurst } : undefined }),
+      ...(rules?.bomb ? {} : { bombBurst: bombBurst?.age < bombBurstSeconds ? { ...bombBurst } : undefined }),
       // How strongly the hidden shuttle shows right now (a soft ghost after a hit), for INVISIBLE only.
       shuttleAlpha: invisible ? revealPeak * Math.min(1, revealAge / 0.05) * (reveal / revealSeconds) ** 1.5 : serveAlpha(),
       shake: activeEffect?.id === 'shock' ? activeEffect.remaining : 0,
@@ -2165,7 +2175,7 @@ export function createGame({ withCpu = false, twoPlayers = false, quickEvents = 
         ? { swell: trampolineSwell(), press: press ? { x: press.x, age: press.age } : undefined } : undefined,
       // NET CORD: how many tape clips so far (a new one is a sound and an "ooh") and the tape's wobble.
       cord: { count: cordCount, x: cordX, wobble: cordFlash / netCordSeconds },
-      shuttle: visible && !bombBurst ? { ...networkShuttlePose(), baseSize: shuttle.size, ...glide, flight, canHit: hitCooldown <= 0 && !pendingLanding && !frozen, ...(hitCooldown > 0 && !pendingLanding && !frozen && { heldSide: lastHitter }), locked: lockedSides() } : undefined,
+      shuttle: visible && !(bombBurst?.age < bombBurstSeconds) && (!bombBurst || glide) ? { ...networkShuttlePose(), baseSize: shuttle.size, ...glide, flight, canHit: hitCooldown <= 0 && !pendingLanding && !frozen, ...(hitCooldown > 0 && !pendingLanding && !frozen && { heldSide: lastHitter }), locked: lockedSides() } : undefined,
       left: position(rackets.left),
       right: (racket => racket && (!doubles && cpu && cpuRadius() !== racketRadius ? { ...racket, radius: cpuRadius() } : racket))(position(doubles ? bots.right : cpu ?? rackets.right)),
       ...(doubles ? {
@@ -2342,7 +2352,40 @@ export function createTwinShuttleGame() {
   let clash;
   let shuttleCalls, firstCallTime, settledShuttle;
 
+  // Between rounds (the 1.1.7 serve look, kept calm for two shuttles): the shuttle that came down first is simply gone; the
+  // last one turns pale and slides to the nearer of the two next serve spots, and the other shuttle grows in at the other spot,
+  // both full size as the slide ends. If the last one flew off the screen, both grow in.
+  let waiting;
+  function twinServeX(side) {
+    const [low, high] = serveRange[side];
+    // The children's CPU is driven from here (externallyDrivenCpu): the right spot is the mirror of the left one.
+    const shift = side === 'right' ? (width - 245) - (low + high) / 2 : 0;
+    return low + shift + Math.random() * (high - low);
+  }
+  function prepareWaiting(lastIndex, last, seconds) {
+    const spots = shuttles.map(({ openingSide }) => twinServeX(openingSide));
+    const gone = !last || last.x <= offScreenMargin || last.x >= width - offScreenMargin || last.y <= offScreenMargin;
+    const slider = gone ? -1 : Math.abs(spots[0] - last.x) <= Math.abs(spots[1] - last.x) ? 0 : 1;
+    waiting = { spots, slider, from: last && { x: clamp(last.x, 12, width - 12), y: clamp(last.y, 12, floor), shape: last.shape, size: last.size, angle: last.angle },
+      lastIndex, seconds, age: 0, flight: (last?.flight ?? 0) + 2 };
+  }
+  function waitingShuttles() {
+    if (!waiting) return [];
+    const { spots, slider, from, seconds, age } = waiting;
+    const glide = Math.max(0.2, Math.min(glideSeconds, seconds - glideDelay - 0.05));
+    const t = clamp((age - glideDelay) / glide, 0, 1);
+    const ease = t * t * (3 - 2 * t);
+    // The children always serve shape 1, size tier 1.
+    const next = { shape: 1, size: shuttleSizes[1], baseSize: shuttleSizes[1], angle: 0, alpha: ghostAlpha };
+    return spots.map((x, index) => index === slider
+      ? { ...next, x: from.x + (x - from.x) * ease, y: from.y + (56 - from.y) * ease, flight: waiting.flight + index,
+        morph: { from: { shape: from.shape, size: from.size, angle: from.angle }, t: ease } }
+      : { ...next, x, y: 56, scale: ease, flight: waiting.flight + index });
+  }
+
   function startRound(openingCountdown = 0) {
+    const serveXs = waiting?.spots;
+    waiting = undefined;
     cpu = { x: 660, y: 300 };
     phase = openingCountdown ? 'starting' : 'live';
     eventText = '';
@@ -2350,15 +2393,16 @@ export function createTwinShuttleGame() {
     shuttleCalls = [];
     firstCallTime = 0;
     settledShuttle = undefined;
-    for (const { openingSide, game } of shuttles) {
+    for (const [index, { openingSide, game }] of shuttles.entries()) {
       game.restart(openingCountdown, cpuLevel, {
         ...rules, openingSide, points: 1, shuttleShape: 1, shuttleSize: 1
-      }, matchOptions);
+      }, serveXs ? { ...matchOptions, serveX: serveXs[index] } : matchOptions);
       if (pointer) game.moveRacket('left', pointer);
     }
   }
 
   function restart(openingCountdown, level, stageRules, options) {
+    waiting = undefined;
     rules = stageRules;
     matchOptions = options;
     cpuLevel = level;
@@ -2386,6 +2430,7 @@ export function createTwinShuttleGame() {
     if (phase === 'finished') return;
     if (phase === 'between') {
       betweenTime -= dt;
+      if (waiting) waiting.age += dt;
       if (betweenTime <= 1e-9) startRound();
       return;
     }
@@ -2418,6 +2463,8 @@ export function createTwinShuttleGame() {
       }
       phase = 'between';
       betweenTime = Math.max(1.1, firstCallTime);
+      const lastIndex = shuttleCalls[shuttleCalls.length - 1].index;
+      prepareWaiting(lastIndex, settledShuttle ?? shuttles[lastIndex].game.view().shuttle, betweenTime);
       return;
     }
     if (before[0] && before[1] && first.phase === 'live' && second.phase === 'live') {
@@ -2457,8 +2504,9 @@ export function createTwinShuttleGame() {
     };
     return {
       phase, score, shuttleWins, winner, pointsToWin, cpuLevel, eventText: notice, left, right: cpu, netTop: rounds[0].netTop,
-      shuttle: active[0], shuttles: active, gazes: active, flash: Math.max(...active.map(shuttle => shuttle.flash), 0),
-      shuttleCalls, firstCallVisible: firstCallTime > 1e-9, settledShuttle,
+      shuttle: active[0], shuttles: phase === 'between' && waiting ? waitingShuttles() : active, gazes: active,
+      flash: Math.max(...active.map(shuttle => shuttle.flash), 0),
+      shuttleCalls, firstCallVisible: firstCallTime > 1e-9, settledShuttle: phase === 'between' && waiting ? undefined : settledShuttle,
       shuttleClash: clash,
       cord: { ...rounds.reduce((latest, round) => round.cord.wobble > latest.wobble ? round.cord : latest, rounds[0].cord),
         count: rounds.reduce((total, round) => total + round.cord.count, 0) }

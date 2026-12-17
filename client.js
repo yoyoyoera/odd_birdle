@@ -1851,7 +1851,18 @@ function draw(view, scenery = false) {
     if (view.bumper) drawBumper(view.bumper);
     if (view.bomb && view.shuttle) drawBomb(view.shuttle, view.bomb);
     else if (view.shuttles) {
-      for (const shuttle of view.shuttles) drawShuttle({ shuttle, phase: view.phase, flash: shuttle.flash });
+      // Between twin-shuttle rounds the two waiting shuttles are pale; one may be growing in at its serve spot.
+      for (const shuttle of view.shuttles) {
+        const grow = shuttle.scale;
+        if (grow !== undefined && grow < 1) {
+          ctx.save();
+          ctx.translate(shuttle.x, shuttle.y);
+          ctx.scale(Math.max(grow, 0.001), Math.max(grow, 0.001));
+          ctx.translate(-shuttle.x, -shuttle.y);
+        }
+        drawShuttle({ shuttle, phase: view.phase, flash: shuttle.flash ?? 0 }, shuttle.alpha ?? 1);
+        if (grow !== undefined && grow < 1) ctx.restore();
+      }
       if (view.settledShuttle) drawShuttle({ shuttle: view.settledShuttle, phase: view.phase, flash: 0 });
     } else if (view.shuttle) {
       // A shuttle that flew off the screen grows in at the next serve spot.
@@ -1872,7 +1883,7 @@ function draw(view, scenery = false) {
       if (shown.bomb && shown.shuttle) {
         if (outsideCourt(shown.shuttle)) beyondCourt.push({ flip: flipCourt, draw: () => drawBomb(shown.shuttle, shown.bomb) });
       } else for (const shuttle of shown.shuttles ?? [shown.shuttle]) {
-        if (outsideCourt(shuttle)) beyondCourt.push({ flip: flipCourt, draw: () => drawShuttle({ shuttle, phase: shown.phase, flash: 0 }, shown.shuttles ? 1 : shown.shuttleAlpha ?? 1) });
+        if (outsideCourt(shuttle)) beyondCourt.push({ flip: flipCourt, draw: () => drawShuttle({ shuttle, phase: shown.phase, flash: 0 }, shown.shuttles ? shuttle.alpha ?? 1 : shown.shuttleAlpha ?? 1) });
       }
     }
     if (view.shuttleClash) {
