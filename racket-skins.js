@@ -40,8 +40,15 @@ export const ballSpecials = [
   { base: '#2a3335', mark: '#d9a441', how: 'ring' }
 ];
 
-// A round, wide face for the numbers (Century Gothic where there is one; Futura and Avenir Next are on every iPhone).
-const numberFont = "'Century Gothic', 'Futura', 'Avenir Next', 'Trebuchet MS', system-ui, sans-serif";
+// A round, wide face for the numbers: Jost Heavy (a free Futura-like font, SIL OFL, fonts/OFL-Jost.txt), cut down to the ten
+// digits and shipped with the app so iPhone and Android show the same ball. Where the file is missing (the website) the old
+// list of system fonts takes over.
+const numberFont = "'Ball Digits', 'Century Gothic', 'Futura', 'Avenir Next', 'Trebuchet MS', system-ui, sans-serif";
+if (typeof document !== 'undefined' && typeof FontFace !== 'undefined' && document.fonts?.add) {
+  // A canvas does not ask for a font by itself: load it once, up front.
+  new FontFace('Ball Digits', "url(fonts/jost-heavy-digits.woff2) format('woff2')", { weight: '800' })
+    .load().then(face => document.fonts.add(face), () => {});
+}
 
 function billiard(c, p) {
   const { x, y, r } = p;
@@ -61,7 +68,7 @@ function billiard(c, p) {
     c.fillStyle = ballColours[0];
     c.fillRect(x - r, y - r, r * 2, r * 2);
     c.fillStyle = ballColours[n - 8];
-    const half = r * 0.62 * pop;   // the stripe
+    const half = r * 0.84 * pop;   // the stripe (wider than the white spot, so its colour still shows)
     c.fillRect(x - r, y - half, r * 2, half * 2);
   } else {
     const look = ballSpecials[n - 16];
@@ -76,11 +83,13 @@ function billiard(c, p) {
   c.restore();
   if (n > 0) {
     c.save();
-    disc(c, x, y, r * 0.58 * pop);
+    // A big white spot and number, readable at a glance on a small phone; the swell never pushes past the ball's edge.
+    const spot = Math.min(r * 0.74 * pop, r * 0.96);
+    disc(c, x, y, spot);
     c.fillStyle = '#faf3df';
     c.fill();
     c.fillStyle = '#2a3335';
-    c.font = `800 ${(r * (n > 9 ? 0.68 : 0.88) * pop).toFixed(1)}px ${numberFont}`;
+    c.font = `800 ${(spot * (n > 9 ? 1.08 : 1.42)).toFixed(1)}px ${numberFont}`;
     c.textAlign = 'center';
     c.textBaseline = 'alphabetic';
     // Centre on the ink of the digits themselves (the font's own line box sits low).
