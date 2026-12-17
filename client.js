@@ -508,7 +508,8 @@ function drawFlying({ shuttle, extra }) {
   else if (extra?.hot) drawBurningShuttle({ shuttle, hot: extra.hot, flash: 0, phase: 'live' });
   else drawShuttle({ shuttle, phase: 'live', flash: 0 });
 }
-const outsideCourt = shuttle => shuttle && (shuttle.x < 40 || shuttle.x > width - 40 || shuttle.y < 40);
+// (near enough to an edge that some of it, or a burning shuttle's flame, may reach past it)
+const outsideCourt = (shuttle, margin = 40) => shuttle && (shuttle.x < margin || shuttle.x > width - margin || shuttle.y < margin);
 function drawBeyondCourt(b) {
   const sx = b.width / width, sy = b.height / height;
   const kept = ctx;
@@ -1930,9 +1931,12 @@ function draw(view, scenery = false) {
     for (const one of view.flying ?? []) drawFlying(one);
     if (portal === 'app' && !scenery) {
       const shown = view;
-      for (const one of view.flying ?? []) if (outsideCourt(one.shuttle)) beyondCourt.push({ flip: flipCourt, draw: () => drawFlying(one) });
+      for (const one of view.flying ?? []) if (outsideCourt(one.shuttle, 90)) beyondCourt.push({ flip: flipCourt, draw: () => drawFlying(one) });
       if (shown.bomb && shown.shuttle) {
         if (outsideCourt(shown.shuttle)) beyondCourt.push({ flip: flipCourt, draw: () => drawBomb(shown.shuttle, shown.bomb) });
+      } else if (shown.hot && shown.shuttle && shown.phase !== 'between') {
+        // HOT POTATO: past the court's edge it keeps burning (the same flame, drawn on beside the court).
+        if (outsideCourt(shown.shuttle, 90)) beyondCourt.push({ flip: flipCourt, draw: () => drawBurningShuttle({ ...shown, flash: 0 }) });
       } else for (const shuttle of shown.shuttles ?? [shown.shuttle]) {
         if (outsideCourt(shuttle)) beyondCourt.push({ flip: flipCourt, draw: () => drawShuttle({ shuttle, phase: shown.phase, flash: 0 }, shown.shuttles ? shuttle.alpha ?? 1 : shown.shuttleAlpha ?? 1) });
       }

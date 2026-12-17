@@ -2118,7 +2118,8 @@ export function createGame({ withCpu = false, twoPlayers = false, quickEvents = 
     const ease = t * t * (3 - 2 * t);
     // The waiting shuttle is already the next serve's own shape and size (a bomb is no longer a bomb), so nothing changes when it drops.
     const next = queuedShuttle && { shape: queuedShuttle.shape, size: shuttleSizes[queuedShuttle.sizeTier], baseSize: shuttleSizes[queuedShuttle.sizeTier] };
-    if (popIn) return { ...next, x: queuedServeX, y: 56, scale: ease };
+    // Grown in exactly as it will be served (upright: a bomb's fuse points the way the served one does).
+    if (popIn) return { ...next, x: queuedServeX, y: 56, angle: 0, scale: ease };
     // Sliding: the old shuttle turns into the next one on the way (the client draws the blend from `morph`).
     const old = shuttlePose();
     next.morph = { from: { shape: old.shape, size: old.size, angle: old.angle }, t: ease };

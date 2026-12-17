@@ -44,7 +44,7 @@ for (const [label, shot] of [
     game.restart(0, 1, { ...bombRallyRules, cpuLevel: 1, points: 5 }, { touchLimit: 3 });
     game.simulate(0.5);
     game.testShot({ ...shot, hitter: 'left' });
-    let waited, shown = 0, lastScale = 0;
+    let waited, waitedBomb, shown = 0, lastScale = 0;
     for (let i = 0; i < 1200; i++) {
       game.simulate(step);
       const v = game.view();
@@ -57,12 +57,16 @@ for (const [label, shot] of [
           assert.ok(v.shuttle.scale >= lastScale - 1e-9, 'it only grows');
           lastScale = v.shuttle.scale;
           waited = v.shuttle;
+          waitedBomb = v.bomb;
         }
       } else if (waited) {
         assert.equal(v.phase, 'live');
         assert.ok(shown > 20, `the waiting bomb was on screen (${shown} frames)`);
         assert.ok(lastScale > 0.99, 'full size by the serve');
         assert.ok(Math.abs(v.shuttle.x - waited.x) < 1, 'served where it waited');
+        // Drawn the same way round as the served bomb (its fuse points the same way), and with the same fuse length.
+        assert.equal(waited.angle, v.shuttle.angle, 'same turn as the served bomb');
+        assert.equal(waitedBomb.remaining, v.bomb.remaining, 'same fuse length');
         assert.ok(v.bomb?.lit, 'the served bomb is lit');
         return;
       }
