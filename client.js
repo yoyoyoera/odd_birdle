@@ -1202,6 +1202,7 @@ function drawShuttle({ flash, phase, shuttle, frozen }, alpha = 1) {
     ctx.stroke();
     ctx.globalAlpha = alpha;
   }
+  const waiting = (phase === 'between' || phase === 'starting') && alpha < 1;
   // Sliding to the next serve: the old shuttle turns into the next one on the way.
   const layers = shuttle.morph ? morphOutline(shuttle.morph.from, shuttle, shuttle.morph.t) : [{ rings: shuttleOutline(shuttle), alpha: 1 }];
   for (const layer of layers) {
@@ -1214,6 +1215,14 @@ function drawShuttle({ flash, phase, shuttle, frozen }, alpha = 1) {
         else ctx.lineTo(x, y);
       });
       ctx.closePath();
+    }
+    // The pale waiting shuttle hangs at serve height, over the stands, so it gets a light outline to stay readable.
+    if (waiting) {
+      ctx.globalAlpha = 0.85 * layer.alpha;
+      ctx.strokeStyle = palette.court;
+      ctx.lineWidth = 2.5;
+      ctx.lineJoin = 'round';
+      ctx.stroke();
     }
     // FREEZE: the shuttle fades to a paler version of its own colour, in keeping with the palette.
     ctx.globalAlpha = (frozen ? alpha * 0.4 : alpha) * layer.alpha;
