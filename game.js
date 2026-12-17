@@ -110,7 +110,7 @@ const freePlayCpuLevels = [
 const netMoveSeconds = 0.7;
 // The pause after a point before the next serve starts falling, and where on its half of the court a serve may come down.
 export const betweenSeconds = 1.2;
-export const serveRange = { left: [70, 420], right: [480, 840] };
+export const serveRange = { left: [195, 295], right: [610, 710] };
 const netEffectSeconds = netMoveSeconds * 2 + 4;
 const effects = [
   { id: 'shock', label: 'SHOCK', duration: 0.55 },
@@ -300,7 +300,7 @@ function flightScale(time, airDrag) {
 }
 
 // The most a swing can send the shuttle downward (units/s). The sideways limit stays 1800, so only steep, straight-down smashes are tamer.
-export const smashDownLimit = 750;
+export const smashDownLimit = 600;
 
 function swingVelocity(x, y) {
   const lift = 130 * (1 - clamp(Math.hypot(x, y) / 400, 0, 1));

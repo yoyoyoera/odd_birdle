@@ -913,7 +913,6 @@ function draw(view, scenery = false) {
     ctx.translate(Math.sin(t * 91) * 17 * t, Math.cos(t * 117) * 12 * t);
   }
   drawCourt(view);
-  if (!scenery) drawServeShadow(view);
   if (view.force?.type === 'wind') drawWind(view.force);
   if (view.phase !== 'ready') {
     if (scenery) ctx.globalAlpha = demoAlpha.racket;
@@ -1179,19 +1178,6 @@ function drawBombBurst({ x, y, age }) {
     ctx.arc(x + Math.cos(angle) * radius * 0.82, y + Math.sin(angle) * radius * 0.82, 3 + life * 5, 0, Math.PI * 2);
     ctx.fill();
   }
-  ctx.restore();
-}
-
-// Where a serve is going to come down, shown on the floor until the first hit so the receiver can get there.
-function drawServeShadow({ phase, shuttle }) {
-  if (phase !== 'live' || !shuttle || shuttle.touchesBy !== undefined || shuttle.y > floor) return;
-  const near = Math.min(1, Math.max(0, shuttle.y / floor));
-  ctx.save();
-  ctx.globalAlpha = 0.18 + 0.3 * near;
-  ctx.fillStyle = palette.ink;
-  ctx.beginPath();
-  ctx.ellipse(shuttle.x, floor - 3, 16 + 14 * near, 4 + 3 * near, 0, 0, Math.PI * 2);
-  ctx.fill();
   ctx.restore();
 }
 
