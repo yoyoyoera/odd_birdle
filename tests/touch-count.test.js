@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createGame, step, threeTouchLimit, sameRacketGap, serveRange, betweenSeconds, smashDownLimit, swingMotion } from '../game.js';
+import { createGame, step, threeTouchLimit, sameRacketGap, serveRange, betweenSeconds, smashDownLimit, serveFadeSeconds, ghostAlpha } from '../game.js';
 
 function makeGame() {
   const game = createGame({ withCpu: false, touchLimit: threeTouchLimit });
@@ -135,4 +135,43 @@ test('a hard downward swing is capped at smashDownLimit, the sideways speed is n
   assert.ok(down.vy <= smashDownLimit + 1 && down.vy > 500, `down ${down.vy}`);
   const side = hit(110, 0);
   assert.ok(Math.abs(side.vx) > 900, `side ${side.vx}`);
+});
+
+test('after a point the shuttle fades, glides to the next serve spot, and drops there darkening', () => {
+  const game = createGame({ withCpu: false });
+  game.setEffects(false);
+  game.setShuttle({ shape: 0, size: 0 });
+  game.restart(0, 1);
+  game.testShot({ x: 300, y: 420, vx: 0, vy: 700, hitter: 'right' });
+  let guard = 0;
+  while (game.view().phase !== 'between' && guard++ < 600) game.simulate(step);
+  assert.equal(game.view().phase, 'between');
+  const restX = game.view().shuttle.x;
+  const seen = [];
+  while (game.view().phase === 'between' && guard++ < 2000) {
+    game.simulate(step);
+    const v = game.view();
+    if (v.phase === 'between') seen.push({ x: v.shuttle.x, y: v.shuttle.y, alpha: v.shuttleAlpha });
+  }
+  assert.ok(seen[0].alpha > 0.9 || seen[0].alpha === undefined || seen[0].alpha <= 1);
+  const last = seen.at(-1);
+  assert.ok(Math.abs(last.y - 56) < 3, `ends at the serve height, ${last.y}`);
+  assert.ok(last.alpha <= 0.4, `pale at the end, ${last.alpha}`);
+  assert.notEqual(Math.round(seen[10].x), Math.round(last.x));
+  assert.ok(serveRange.left[0] <= last.x + 0.5 || serveRange.right[0] <= last.x + 0.5);
+  const live = game.view();
+  assert.equal(live.phase, 'live');
+  assert.ok(Math.abs(live.shuttle.x - last.x) < 3, 'the serve drops where the shuttle glided to');
+  assert.ok(live.shuttleAlpha <= 0.4);
+  for (let i = 0; i < Math.ceil(serveFadeSeconds / step) + 2; i++) game.simulate(step);
+  assert.equal(game.view().shuttleAlpha, undefined);
+  assert.ok(restX >= 0);
+});
+
+test('the opening countdown shows the pale shuttle at its serve spot', () => {
+  const game = createGame({ withCpu: false });
+  game.restart(3, 1);
+  const v = game.view();
+  assert.equal(v.phase, 'starting');
+  assert.ok(v.shuttle && v.shuttleAlpha === ghostAlpha);
 });

@@ -109,7 +109,12 @@ const freePlayCpuLevels = [
 ];
 const netMoveSeconds = 0.7;
 // The pause after a point before the next serve starts falling, and where on its half of the court a serve may come down.
-export const betweenSeconds = 1.2;
+export const betweenSeconds = 1.25;
+// After a point the shuttle fades and glides to where the next serve will come down, then darkens as it drops.
+export const glideDelay = 0.15;
+export const glideSeconds = 0.8;
+export const ghostAlpha = 0.35;
+export const serveFadeSeconds = 0.45;
 export const serveRange = { left: [195, 295], right: [610, 710] };
 const netEffectSeconds = netMoveSeconds * 2 + 4;
 const effects = [
@@ -502,6 +507,13 @@ export function createGame({ withCpu = false, quickEvents = false, bombEffects =
 
   const opponent = (side) => side === 'left' ? 'right' : 'left';
 
+  let queuedServeX;
+  let serveAge = serveFadeSeconds;
+  function pickServeX(side) {
+    const [low, high] = serveRange[side];
+    return low + Math.random() * (high - low);
+  }
+
   function serve() {
     bombBurst = stoppedBomb = undefined;
     settledSize = undefined;
@@ -520,8 +532,9 @@ export function createGame({ withCpu = false, quickEvents = false, bombEffects =
       ? Math.floor(Math.random() * shapes.length)
       : (shape + 1 + Math.floor(Math.random() * (shapes.length - 1))) % shapes.length);
     // Where the serve comes down is anywhere on the server's half of the court (the middle of each range is the old fixed spot).
-    const x = server === 'left' ? serveRange.left[0] + Math.random() * (serveRange.left[1] - serveRange.left[0])
-      : serveRange.right[0] + Math.random() * (serveRange.right[1] - serveRange.right[0]);
+    const x = queuedServeX ?? pickServeX(server);
+    queuedServeX = undefined;
+    serveAge = 0;
     sizeTier = shuttleChoice.size ?? (sizeTier < 0
       ? Math.floor(Math.random() * shuttleSizes.length)
       : (sizeTier + 1 + Math.floor(Math.random() * (shuttleSizes.length - 1))) % shuttleSizes.length);
@@ -541,6 +554,7 @@ export function createGame({ withCpu = false, quickEvents = false, bombEffects =
   }
 
   function restart(openingCountdown = 0, selectedCpuLevel, { freePlayCpu = false } = {}) {
+    queuedServeX = undefined;
     netReturn = undefined;
     winner = undefined;
     score = { left: 0, right: 0 };
@@ -595,6 +609,7 @@ export function createGame({ withCpu = false, quickEvents = false, bombEffects =
       return;
     }
     phase = 'between';
+    queuedServeX = pickServeX(server);
     phaseTime = netReturn ? netMoveSeconds : betweenSeconds;
     message = reason;
   }
@@ -1431,6 +1446,7 @@ export function createGame({ withCpu = false, quickEvents = false, bombEffects =
 
   function advanceShuttle(dt) {
     hitCooldown = Math.max(0, hitCooldown - dt);
+    serveAge += dt;
     for (const lock of Object.values(retouch)) {
       lock.wait = Math.max(0, lock.wait - dt);
       // A shuttle that only popped up a little and drops back onto a still racket is a new touch: don't hold it forever.
@@ -1625,10 +1641,34 @@ export function createGame({ withCpu = false, quickEvents = false, bombEffects =
     }
   }
 
+  // Between points: where the old shuttle is now on its way to the next serve's spot (kept inside the court if it flew out).
+  function glidePose() {
+    if (phase !== 'between' || queuedServeX === undefined || netReturn || !shuttle) return undefined;
+    const elapsed = betweenSeconds - phaseTime;
+    const t = clamp((elapsed - glideDelay) / glideSeconds, 0, 1);
+    const ease = t * t * (3 - 2 * t);
+    const fromX = clamp(shuttle.x, 12, width - 12);
+    const fromY = clamp(shuttle.y, 12, floor);
+    return { x: fromX + (queuedServeX - fromX) * ease, y: fromY + (56 - fromY) * ease };
+  }
+
+  // Pale while waiting for the serve (and in the opening countdown), then darkening as the serve drops.
+  function serveAlpha() {
+    if (phase === 'starting') return ghostAlpha;
+    if (phase === 'between' && queuedServeX !== undefined && !netReturn) {
+      return 1 - (1 - ghostAlpha) * Math.min(1, (betweenSeconds - phaseTime) / glideDelay);
+    }
+    if (phase === 'live' && lastHitter === undefined && serveAge < serveFadeSeconds) {
+      return ghostAlpha + (1 - ghostAlpha) * serveAge / serveFadeSeconds;
+    }
+    return undefined;
+  }
+
   function view() {
     const frozen = activeEffect?.id === 'freeze';
     const invisible = activeEffect?.id === 'invisible';
-    const visible = shuttle && phase !== 'starting' && (!invisible || reveal > 0);
+    const visible = shuttle && (!invisible || reveal > 0);
+    const glide = glidePose();
     const position = (racket) => racket && { x: racket.x, y: racket.y, seenTime: racket.seenTime, r: racket.r };
     return {
       phase, score, pointsToWin, message, winner, eventText, eventWind, flash, frozen, support, cpuLevel, touchLimit, netTop: matchNetTop,
@@ -1644,7 +1684,7 @@ export function createGame({ withCpu = false, quickEvents = false, bombEffects =
       bomb: activeEffect?.id === 'bomb' ? bombView(!pendingLanding) : stoppedBomb,
       bombBurst: bombBurst?.age < 0.57 ? { ...bombBurst } : undefined,
       // How strongly the hidden shuttle shows right now (a soft ghost after a hit), for INVISIBLE only.
-      shuttleAlpha: invisible ? revealPeak * Math.min(1, revealAge / 0.05) * (reveal / revealSeconds) ** 1.5 : undefined,
+      shuttleAlpha: invisible ? revealPeak * Math.min(1, revealAge / 0.05) * (reveal / revealSeconds) ** 1.5 : serveAlpha(),
       shake: activeEffect?.id === 'shock' ? activeEffect.remaining : 0,
       bumper: activeEffect?.id === 'bumper'
         ? { x: bumperSpot.x, y: bumperSpot.y, r: bumperSpot.r, size: bumperSize(), ring: bumperFlash / bumperRingSeconds } : undefined,
@@ -1654,7 +1694,7 @@ export function createGame({ withCpu = false, quickEvents = false, bombEffects =
         ? { swell: trampolineSwell(), press: press ? { x: press.x, age: press.age } : undefined } : undefined,
       // NET CORD: how many tape clips so far (a new one is a sound and an "ooh") and the tape's wobble.
       cord: { count: cordCount, x: cordX, wobble: cordFlash / netCordSeconds },
-      shuttle: visible && !bombBurst ? { ...networkShuttlePose(), flight, canHit: hitCooldown <= 0 && !pendingLanding && !frozen, ...(hitCooldown > 0 && !pendingLanding && !frozen && { heldSide: lastHitter }), locked: lockedSides() } : undefined,
+      shuttle: visible && !bombBurst ? { ...networkShuttlePose(), ...glide, flight, canHit: hitCooldown <= 0 && !pendingLanding && !frozen, ...(hitCooldown > 0 && !pendingLanding && !frozen && { heldSide: lastHitter }), locked: lockedSides() } : undefined,
       left: position(rackets.left),
       right: position(cpu ?? rackets.right)
     };
