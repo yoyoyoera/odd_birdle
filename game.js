@@ -258,6 +258,78 @@ export function shuttleOutline({ shape, size, angle }) {
   }));
 }
 
+const morphPoints = 160;
+
+function ringPerimeter(ring) {
+  let total = 0;
+  for (let i = 0; i < ring.length; i++) total += Math.hypot(ring[(i + 1) % ring.length].x - ring[i].x, ring[(i + 1) % ring.length].y - ring[i].y);
+  return total;
+}
+
+function signedArea(ring) {
+  let area = 0;
+  for (let i = 0; i < ring.length; i++) {
+    const next = ring[(i + 1) % ring.length];
+    area += ring[i].x * next.y - next.x * ring[i].y;
+  }
+  return area / 2;
+}
+
+// `count` points spaced evenly along the ring's length, walking the same way round (clockwise on screen) and starting from the
+// point nearest straight up from its centre, so two different shapes line up point for point.
+function resampleRing(ring) {
+  const points = signedArea(ring) < 0 ? [...ring].reverse() : ring;
+  const total = ringPerimeter(points) || 1;
+  const out = [];
+  let edge = 0;
+  let edgeStart = 0;
+  for (let k = 0; k < morphPoints; k++) {
+    const target = total * k / morphPoints;
+    while (edge < points.length - 1 && edgeStart + Math.hypot(points[(edge + 1) % points.length].x - points[edge].x, points[(edge + 1) % points.length].y - points[edge].y) < target) {
+      edgeStart += Math.hypot(points[(edge + 1) % points.length].x - points[edge].x, points[(edge + 1) % points.length].y - points[edge].y);
+      edge++;
+    }
+    const a = points[edge];
+    const b = points[(edge + 1) % points.length];
+    const length = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    const f = clamp((target - edgeStart) / length, 0, 1);
+    out.push({ x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f });
+  }
+  const cx = out.reduce((sum, p) => sum + p.x, 0) / out.length;
+  const cy = out.reduce((sum, p) => sum + p.y, 0) / out.length;
+  let best = 0;
+  let bestScore = -Infinity;
+  out.forEach((p, i) => {
+    const score = -(p.y - cy) / (Math.hypot(p.x - cx, p.y - cy) || 1);
+    if (score > bestScore + 1e-9) { bestScore = score; best = i; }
+  });
+  return [...out.slice(best), ...out.slice(0, best)];
+}
+
+// The shuttle `from` turning into the shuttle `to` as t goes 0 to 1: each ring is resampled to the same number of points and
+// the points slide into place, with a little turn on the way. Shapes with different numbers of rings cannot be paired ring
+// for ring, so those cross-fade instead. Returns the layers to draw: [{ rings, alpha }].
+export function morphOutline(from, to, t) {
+  const a = shuttleOutline(from);
+  const b = shuttleOutline({ ...to, angle: 0 });
+  if (t <= 0) return [{ rings: a, alpha: 1 }];
+  if (t >= 1) return [{ rings: b, alpha: 1 }];
+  if (a.length !== b.length) return [{ rings: a, alpha: 1 - t }, { rings: b, alpha: t }];
+  const turn = 0.6 * Math.sin(Math.PI * t);
+  const cos = Math.cos(turn);
+  const sin = Math.sin(turn);
+  const rings = a.map((ring, i) => {
+    const start = resampleRing(ring);
+    const end = resampleRing(b[i]);
+    return start.map((p, k) => {
+      const x = p.x + (end[k].x - p.x) * t;
+      const y = p.y + (end[k].y - p.y) * t;
+      return { x: x * cos - y * sin, y: x * sin + y * cos };
+    });
+  });
+  return [{ rings, alpha: 1 }];
+}
+
 function pointSegmentDistanceSquared(point, from, to) {
   const dx = to.x - from.x;
   const dy = to.y - from.y;
@@ -2022,6 +2094,9 @@ export function createGame({ withCpu = false, twoPlayers = false, quickEvents = 
     // The waiting shuttle is already the next serve's own shape and size (a bomb is no longer a bomb), so nothing changes when it drops.
     const next = queuedShuttle && { shape: queuedShuttle.shape, size: shuttleSizes[queuedShuttle.sizeTier], baseSize: shuttleSizes[queuedShuttle.sizeTier] };
     if (popIn) return { ...next, x: queuedServeX, y: 56, scale: ease };
+    // Sliding: the old shuttle turns into the next one on the way (the client draws the blend from `morph`).
+    const old = shuttlePose();
+    next.morph = { from: { shape: old.shape, size: old.size, angle: old.angle }, t: ease };
     const fromX = clamp(shuttle.x, 12, width - 12);
     const fromY = clamp(shuttle.y, 12, floor);
     return { ...next, x: fromX + (queuedServeX - fromX) * ease, y: fromY + (56 - fromY) * ease };
