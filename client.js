@@ -36,6 +36,7 @@ import { createDuoTouch } from './duo-touch.js';
 import { createAccount } from './app-account.js';
 import { createErrorReporter, placeOf } from './app-errors.js';
 import { createCloset } from './app-closet.js';
+import { giftOpen } from './christmas-gift.js';
 import { createCoinStore } from './app-coins.js';
 import { catalog, racketById, shelfFor, hexToHsl, hslToHex, hexColour } from './rackets.js';
 import { drawSkin } from './racket-skins.js';
@@ -3583,7 +3584,8 @@ async function renderAccount() {
   if (closet) syncWallet(profile).then(() => renderRackets());
   const providers = appAccount.providers();
   byId('ac-name').textContent = profile?.name ?? '…';
-  byId('ac-status').textContent = !profile ? 'No connection.' : profile.account ? 'Signed in' : 'Playing as a guest';
+  byId('ac-status').textContent = !profile ? 'No connection.' : profile.account ? 'Signed in'
+    : giftOpen() ? 'Playing as a guest · Log in by Dec 27 for a free Christmas Eve background' : 'Playing as a guest';
   byId('ac-signin').hidden = !profile || profile.account || !providers.length;
   byId('ac-apple').hidden = !providers.includes('apple');
   byId('ac-google').hidden = !providers.includes('google');
@@ -3629,7 +3631,22 @@ function showNicknameButton() {
 // The wallet from the server, then the coins of any stage cleared before signing in or while offline.
 async function syncWallet(who) {
   await closet.sync(who);
+  // Christmas week (christmas-gift.js): a guest hears once per visit that signing in gives the background.
+  if (who && !who.account && giftOpen() && !giftHintShown) {
+    giftHintShown = true;
+    showNotice('LOG IN BY DEC 27 FOR A FREE CHRISTMAS EVE BACKGROUND', 8000);
+  }
   closet.claimMissing(stageProgress?.cleared ?? []).then(earned => { if (earned > 0) noteCoins(earned); }, () => {});
+}
+
+let giftHintShown = false;
+
+// The server handed out the Christmas gift just now (and gave back the coins of a player who had bought it).
+function noteGift(gift) {
+  showNotice(gift.refunded > 0
+    ? `MERRY CHRISTMAS! CHRISTMAS EVE IS A GIFT · ${gift.refunded} COINS BACK`
+    : 'MERRY CHRISTMAS! THE CHRISTMAS EVE BACKGROUND IS YOURS', 8000);
+  if (mode === 'shop') renderShop();
 }
 
 function noteCoins(earned) {
@@ -3645,6 +3662,7 @@ function initAppShop(storage) {
     // Only a test build lists `shopdemo` (scripts/build-portal.mjs); a store build never does, and the website has no list.
     demo: /\bshopdemo\b/.test(document.documentElement.dataset.features ?? ''),
     onBackgroundChange: applyAppBackgroundPalette,
+    onGift: noteGift,
     onSoundChange: id => {
       sound.prepareSamples(soundSkinSamples(id));
       sendAppLook();

@@ -4,6 +4,7 @@ import { utcDate } from '../../daily-plan.js';
 import { validClears, stages } from '../../stages.js';
 
 import { rewards } from '../../rewards.js';
+import { christmasGift, giftOpen } from '../../christmas-gift.js';
 export { rewards };
 
 const plain = plainRacket.id;
@@ -25,9 +26,27 @@ async function hadBefore(db, userId, now) {
   return rows.results.map(row => row.racket_id);
 }
 
+// The Christmas gift (christmas-gift.js), handed out once per player while the week lasts. A player who had bought the
+// background gets what they paid back, also once. Returns what this call handed out, or undefined when it was nothing new.
+export async function giveChristmasGift(db, userId, now = Date.now()) {
+  if (!giftOpen(now)) return undefined;
+  await ensure(db, userId, now);
+  const { id, key, refundKey } = christmasGift;
+  const [given] = await db.batch([
+    db.prepare("INSERT OR IGNORE INTO ledger(user_id, key, amount, reason, created_at) VALUES(?1, ?2, 0, 'gift', ?3)").bind(userId, key, now),
+    db.prepare('INSERT OR IGNORE INTO owned_rackets(user_id, racket_id, acquired_at) VALUES(?1, ?2, ?3)').bind(userId, id, now)
+  ]);
+  const bought = await db.prepare('SELECT amount FROM ledger WHERE user_id = ?1 AND key = ?2').bind(userId, 'buy:' + id).first();
+  const paid = bought ? -bought.amount : 0;
+  const refunded = paid > 0 && await grant(db, userId, refundKey, paid, 'refund', now) ? paid : 0;
+  if (given.meta.changes === 0 && !refunded) return undefined;
+  return { id, refunded };
+}
+
 export async function walletOf(db, user, now = Date.now()) {
   if (!user.is_account) return { ok: false, reason: 'login-required', status: 403 };
   await ensure(db, user.id, now);
+  const gift = await giveChristmasGift(db, user.id, now);
   const [wallet, owned, claimed] = await Promise.all([
     db.prepare('SELECT coins, equipped, background FROM wallets WHERE user_id = ?1').bind(user.id).first(),
     db.prepare('SELECT racket_id FROM owned_rackets WHERE user_id = ?1 ORDER BY acquired_at, racket_id').bind(user.id).all(),
@@ -39,7 +58,8 @@ export async function walletOf(db, user, now = Date.now()) {
   return {
     had,
     ok: true, claimedStages: claimed.results.map(row => Number(row.key.slice('stage:'.length))).sort((a, b) => a - b), coins: wallet.coins, equipped: wallet.equipped, background: wallet.background, owned: owned.results.map(row => row.racket_id),
-    shelf: onShelf('racket'), backgroundShelf: onShelf('background'), soundShelf: onShelf('sound'), date
+    shelf: onShelf('racket'), backgroundShelf: onShelf('background'), soundShelf: onShelf('sound'), date,
+    ...(gift ? { gift } : {})
   };
 }
 
@@ -80,6 +100,8 @@ export async function buyRacket(db, user, id, now = Date.now()) {
   const racket = typeof id === 'string' ? racketById(id) : undefined;
   if (!racket || racket.price <= 0) return { ok: false, reason: 'not-for-sale', status: 404 };
   await ensure(db, user.id, now);
+  // During the Christmas week the gift comes first, so nobody pays for what they are about to be given.
+  if (racket.id === christmasGift.id) await giveChristmasGift(db, user.id, now);
   // The player's own shelf, or the shared one (what an older app shows).
   const shelves = [shelfFor(utcDate(now), 3, racket.kind), shelfFor(utcDate(now), 3, racket.kind, await hadBefore(db, user.id, now))];
   if (!shelves.some(shelf => shelf.some(item => item.id === racket.id))) return { ok: false, reason: 'not-on-shelf', status: 409 };

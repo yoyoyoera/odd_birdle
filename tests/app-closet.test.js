@@ -169,3 +169,15 @@ test('signing in pays the cleared stages that were never paid, and only those', 
   assert.deepEqual(asked, [1, 3]);
   assert.equal(await closet.claimMissing([1, 2, 3]), 0);
 });
+
+test('the Christmas gift in a wallet answer is announced, and the background is owned', async () => {
+  const gifts = [];
+  const answers = [wallet({ owned: ['classic', 'christmas-eve'], gift: { id: 'christmas-eve', refunded: 480 } }), wallet({ owned: ['classic', 'christmas-eve'] })];
+  const closet = createCloset(memory(), { account: account({ wallet: async () => answers.shift() }), onGift: gift => gifts.push(gift) });
+  await closet.sync(member);
+  await closet.sync(member);
+  assert.deepEqual(gifts, [{ id: 'christmas-eve', refunded: 480 }]);
+  assert.ok(closet.has('christmas-eve'));
+  await closet.sync({ account: false });
+  assert.equal(gifts.length, 1, 'a guest hears nothing from the wallet');
+});

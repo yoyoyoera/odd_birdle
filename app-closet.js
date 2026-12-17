@@ -8,7 +8,7 @@ export const closetKey = 'oddbirdle-closet';
 // `demo` is for test builds only (feature `shopdemo`): the shop works on the device alone, with coins to spend and nothing sent.
 const slots = { racket: 'equipped', background: 'background', sound: 'sound' };
 
-export function createCloset(storage, { account, demo = false, onBackgroundChange, onClaimedChange, onSoundChange } = {}) {
+export function createCloset(storage, { account, demo = false, onBackgroundChange, onClaimedChange, onSoundChange, onGift } = {}) {
   let state;
   let signedIn = demo;
   let backfill;
@@ -79,11 +79,15 @@ export function createCloset(storage, { account, demo = false, onBackgroundChang
       signedIn = Boolean(profile.account);
       if (!signedIn) { apply(fresh()); return false; }
       const wallet = await account.wallet();
-      if (wallet?.ok) { apply(wallet); return true; }
+      if (wallet?.ok) { apply(wallet); if (wallet.gift) onGift?.(wallet.gift); return true; }
       return false;
     },
     // A wallet the server just sent (after a purchase), taken as it is.
-    accept(wallet) { if (signedIn && !demo && wallet?.ok) apply(wallet); },
+    accept(wallet) {
+      if (!signedIn || demo || !wallet?.ok) return;
+      apply(wallet);
+      if (wallet.gift) onGift?.(wallet.gift);
+    },
     equip(id) {
       const kind = racketById(id)?.kind;
       if (!load().owned.includes(id) || !kind) return false;
