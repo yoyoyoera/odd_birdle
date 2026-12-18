@@ -709,7 +709,7 @@ function syncAppMenu(next, message, roomAction) {
 function setMode(next, message = '', roomAction = next === 'join' ? 'join' : 'create') {
   const previousBase = courtBasePalette();
   if (next !== mode) soundCues.reset();
-  if (mode === 'shop' && next !== 'shop') sound.stopPreview();
+  if (mode === 'shop' && next !== 'shop') { sound.stopPreview(); closet?.markSeen(); }
   mode = next;
   if (portal === 'app' && courtBounds && previousBase !== courtBasePalette()) paintAppBackground(courtBounds);
   menu.hidden = next !== 'menu' || appGrid;
@@ -3289,6 +3289,7 @@ function renderRackets() {
     button.setAttribute('aria-label', racket.name);
     button.setAttribute('aria-selected', String(id === wearing));
     button.innerHTML = racketIcon(racket, 44);
+    button.toggleAttribute('data-new', closet.unseen.includes(id));
     if (kind === 'sound') {
       const label = document.createElement('span');
       label.textContent = racket.name;
@@ -3437,6 +3438,22 @@ function previewShopSound(id) {
       setText(byId('shop-message'), 'Sound preview is unavailable.');
     }
   });
+}
+
+// The red dot: skins the player got (an event gift, a reward) and has not looked at in CUSTOMIZE yet. It sits on the CUSTOMIZE
+// button and, inside, on the category and the skin itself; leaving CUSTOMIZE counts everything there as seen.
+function renderUnseen() {
+  const unseen = closet?.unseen ?? [];
+  const has = kind => unseen.some(id => racketById(id)?.kind === kind);
+  for (const button of [document.querySelector('[data-app-open="shop"]'), byId('ac-shop')]) {
+    if (!button) continue;
+    button.toggleAttribute('data-new', unseen.length > 0);
+    if (unseen.length) button.setAttribute('aria-description', 'New items');
+    else button.removeAttribute('aria-description');
+  }
+  for (const button of byId('app-shop-categories')?.querySelectorAll('[data-app-shop-category]') ?? []) {
+    button.toggleAttribute('data-new', has(button.dataset.appShopCategory));
+  }
 }
 
 function showShopCategory(category) {
@@ -3769,6 +3786,7 @@ function initAppShop(storage) {
     demo: /\bshopdemo\b/.test(document.documentElement.dataset.features ?? ''),
     onBackgroundChange: applyAppBackgroundPalette,
     onGift: noteGift,
+    onUnseenChange: () => { renderUnseen(); if (mode === 'shop' && appGrid) renderRackets(); },
     onSoundChange: id => {
       sound.prepareSamples(soundSkinSamples(id));
       sendAppLook();
@@ -3779,6 +3797,7 @@ function initAppShop(storage) {
   });
   applyAppBackgroundPalette(closet.background);
   sound.prepareSamples(soundSkinSamples(closet.sound));
+  renderUnseen();
   byId('app-sound-preview').addEventListener('click', () => previewShopSound(closet.sound));
   byId('ac-shop').hidden = false;
   byId('ac-shop').addEventListener('click', openShop);

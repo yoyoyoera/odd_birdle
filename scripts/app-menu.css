@@ -551,3 +551,13 @@ html[data-app-menu] #app-legal, html[data-app-menu] #app-legal * { touch-action:
   font: inherit; font-size: 15px; font-weight: 650; letter-spacing: .05em; cursor: pointer;
 }
 #app-legal-close:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+/* The red dot: a skin the player got (an event gift, a reward) and has not looked at in CUSTOMIZE yet (renderUnseen in
+   client.js). On the CUSTOMIZE button, on the shop category it belongs to, and on the skin in the owned row. */
+#app-main-menu button[data-new], #app-shop-categories button[data-new], #app-equipped .rk[data-new], #ac-shop[data-new] { position: relative; }
+#app-main-menu button[data-new]::after, #app-shop-categories button[data-new]::after, #app-equipped .rk[data-new]::after, #ac-shop[data-new]::after {
+  content: ''; position: absolute; border-radius: 50%; background: #ff3b30; pointer-events: none;
+  top: 6px; right: 6px; width: 8px; height: 8px;
+}
+#app-main-menu button[data-new]::after { top: clamp(6px, 1.2cqw, 12px); right: clamp(6px, 1.2cqw, 12px); width: clamp(9px, 1.5cqw, 14px); height: clamp(9px, 1.5cqw, 14px); }
+#app-equipped .rk[data-new]::after { top: 2px; right: 2px; }
