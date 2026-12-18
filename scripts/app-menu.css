@@ -730,19 +730,29 @@ html[data-portal="app"][data-orientation="portrait"] #touch-tune input { color: 
 /* After a match, upright: the thumb pad has nothing more to do, so the result buttons take its place, big, with their names. */
 html[data-app-menu="grid"][data-orientation="portrait"][data-pad-view="play"]:has(#stage[data-phase="finished"]) :is(#pad, #touch-tune) { visibility: hidden; }
 html[data-app-menu="grid"][data-orientation="portrait"][data-pad-view="play"] #stage[data-phase="finished"] #result-actions:not([hidden]) {
+  /* Two columns of squares, as tall as the space under the result lets them be (an iPhone SE's squares come out a little flat). */
+  --result-top: calc(var(--app-court-bottom) + 88px);
+  --result-rows: 2;
+  --result-col: calc((100vw - var(--app-safe-left) - var(--app-safe-right) - 2 * var(--app-edge) - 6px) / 2);
+  --result-space: calc(100svh - var(--result-top) - var(--app-safe-bottom) - 16px);
   position: fixed; z-index: 3; transform: none; margin: 0;
-  left: calc(var(--app-safe-left) + var(--app-edge)); right: calc(var(--app-safe-right) + var(--app-edge)); top: calc(var(--app-court-bottom) + 104px);
-  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
-html[data-app-menu="grid"][data-orientation="portrait"][data-pad-view="play"] #stage #result-actions button { width: auto; height: auto; aspect-ratio: 1; min-height: 0; padding: 0;
-  border: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
-  font: 650 12.5px "Space Grotesk", system-ui, sans-serif; letter-spacing: .06em; }
+  left: calc(var(--app-safe-left) + var(--app-edge)); right: calc(var(--app-safe-right) + var(--app-edge)); top: var(--result-top);
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: row;
+  grid-auto-rows: min(var(--result-col), calc((var(--result-space) - (var(--result-rows) - 1) * 6px) / var(--result-rows))); gap: 6px; }
+/* Five buttons (a stage won: next stage too) take three rows; an odd number puts the first one across the whole row. */
+html[data-app-menu="grid"][data-orientation="portrait"][data-pad-view="play"] #stage #result-actions:not(:has(> button[hidden])) { --result-rows: 3; }
+html[data-app-menu="grid"][data-orientation="portrait"][data-pad-view="play"] #stage #result-actions:is(:not(:has(> button[hidden])), :has(> button[hidden] ~ button[hidden]):not(:has(> button[hidden] ~ button[hidden] ~ button[hidden])), :has(> button[hidden] ~ button[hidden] ~ button[hidden] ~ button[hidden]))
+  > button:not([hidden]):not(button:not([hidden]) ~ button) { grid-column: 1 / -1; }
+html[data-app-menu="grid"][data-orientation="portrait"][data-pad-view="play"] #stage #result-actions button { width: auto; height: auto; min-height: 0; padding: 0;
+  border: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+  font: 650 15px "Space Grotesk", system-ui, sans-serif; letter-spacing: .06em; }
 html[data-app-menu="grid"][data-orientation="portrait"][data-pad-view="play"] #stage #result-actions button[hidden] { display: none; }
-html[data-app-menu="grid"][data-orientation="portrait"][data-pad-view="play"] #stage #result-actions .icon { width: 28px; height: 28px; }
+html[data-app-menu="grid"][data-orientation="portrait"][data-pad-view="play"] #stage #result-actions .icon { width: 36px; height: 36px; }
 html[data-app-menu="grid"][data-orientation="portrait"][data-pad-view="play"] #stage #result-actions .label { display: block; }
-/* ...and the result itself (You Win! / You Lose.., the record above it) moves off the court to head the buttons, in the pad's place. */
-html[data-app-menu="grid"][data-orientation="portrait"][data-pad-view="play"] #stage #winner { position: fixed; z-index: 3; top: calc(var(--app-court-bottom) + 42px);
+/* ...and the result itself (You Win! / You Lose..) moves off the court, level with the sound button, the record under it. */
+html[data-app-menu="grid"][data-orientation="portrait"][data-pad-view="play"] #stage #winner { position: fixed; z-index: 3; top: calc(var(--app-court-bottom) + 16px);
   bottom: auto; left: 50%; transform: translateX(-50%); font-size: 34px; line-height: 44px; }
-html[data-app-menu="grid"][data-orientation="portrait"][data-pad-view="play"] #stage #record { position: fixed; z-index: 3; top: calc(var(--app-court-bottom) + 22px);
+html[data-app-menu="grid"][data-orientation="portrait"][data-pad-view="play"] #stage #record { position: fixed; z-index: 3; top: calc(var(--app-court-bottom) + 62px);
   bottom: auto; left: 50%; transform: translateX(-50%); font-size: 12.5px; line-height: 16px; }
 /* CUSTOMIZE upright: what you have on first (the preview and your skins), the shop under it. */
 html[data-app-menu="grid"][data-orientation="portrait"] #app-equipped { order: -1; }
@@ -805,3 +815,9 @@ html[data-app-menu="grid"][data-orientation="portrait"] #ac-side { --account-act
 html[data-app-menu="grid"][data-orientation="portrait"] #ac-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 html[data-app-menu="grid"][data-orientation="portrait"] #ac-actions :is(#ac-signout, #ac-licenses) { grid-column: 1 / -1; }
 html[data-app-menu="grid"][data-orientation="portrait"] #ac-side #ac-actions button { min-height: 48px; padding-inline: 12px; font-size: 13px; }
+
+/* CUSTOMIZE upright keeps one layout for RACKET, BACKGROUND and SOUND: the preview, the note (two lines, the background's is
+   that long) and the shelf have set heights, so switching tabs moves nothing, and the whole sheet fits an iPhone's screen. */
+html[data-app-menu="grid"][data-orientation="portrait"] #app-equipped-preview { flex: none; height: 200px; }
+html[data-app-menu="grid"][data-orientation="portrait"] #app-equipped #ac-rackets-note { flex: none; height: 34px; line-height: 17px; overflow: hidden; }
+html[data-app-menu="grid"][data-orientation="portrait"] #app-custom-shop #shop-shelf { flex: none; height: 104px; }
