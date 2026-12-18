@@ -731,14 +731,19 @@ html[data-portal="app"][data-orientation="portrait"] #touch-tune input { color: 
 html[data-app-menu="grid"][data-orientation="portrait"][data-pad-view="play"]:has(#stage[data-phase="finished"]) :is(#pad, #touch-tune) { visibility: hidden; }
 html[data-app-menu="grid"][data-orientation="portrait"][data-pad-view="play"] #stage[data-phase="finished"] #result-actions:not([hidden]) {
   position: fixed; z-index: 3; transform: none; margin: 0;
-  left: calc(var(--app-safe-left) + var(--app-edge)); right: calc(var(--app-safe-right) + var(--app-edge)); top: calc(var(--app-court-bottom) + 76px);
+  left: calc(var(--app-safe-left) + var(--app-edge)); right: calc(var(--app-safe-right) + var(--app-edge)); top: calc(var(--app-court-bottom) + 104px);
   display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
-html[data-app-menu="grid"][data-orientation="portrait"][data-pad-view="play"] #stage #result-actions button { width: auto; height: 104px; min-height: 0; padding: 0;
+html[data-app-menu="grid"][data-orientation="portrait"][data-pad-view="play"] #stage #result-actions button { width: auto; height: auto; aspect-ratio: 1; min-height: 0; padding: 0;
   border: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
   font: 650 12.5px "Space Grotesk", system-ui, sans-serif; letter-spacing: .06em; }
 html[data-app-menu="grid"][data-orientation="portrait"][data-pad-view="play"] #stage #result-actions button[hidden] { display: none; }
 html[data-app-menu="grid"][data-orientation="portrait"][data-pad-view="play"] #stage #result-actions .icon { width: 28px; height: 28px; }
 html[data-app-menu="grid"][data-orientation="portrait"][data-pad-view="play"] #stage #result-actions .label { display: block; }
+/* ...and the result itself (You Win! / You Lose.., the record above it) moves off the court to head the buttons, in the pad's place. */
+html[data-app-menu="grid"][data-orientation="portrait"][data-pad-view="play"] #stage #winner { position: fixed; z-index: 3; top: calc(var(--app-court-bottom) + 42px);
+  bottom: auto; left: 50%; transform: translateX(-50%); font-size: 34px; line-height: 44px; }
+html[data-app-menu="grid"][data-orientation="portrait"][data-pad-view="play"] #stage #record { position: fixed; z-index: 3; top: calc(var(--app-court-bottom) + 22px);
+  bottom: auto; left: 50%; transform: translateX(-50%); font-size: 12.5px; line-height: 16px; }
 /* CUSTOMIZE upright: what you have on first (the preview and your skins), the shop under it. */
 html[data-app-menu="grid"][data-orientation="portrait"] #app-equipped { order: -1; }
 
