@@ -3,11 +3,10 @@
 // Upright phone (touch, clearly taller than wide): the court at the top, under it the menu buttons stacked ('menu') or,
 // in a match, the thumb pad ('play'). On its side: the icon column beside the court and the whole screen is the pad.
 //
-// The app (<html data-orientation="landscape">, scripts/build-portal.mjs app) is landscape only: the OS keeps it on its
-// side, so it never uses the upright pad or menu, always shows the TOUCH SPEED button and the sideways first-play guide.
-// If its window is ever taller than wide anyway (Android 16 ignores the lock on large screens; the first frame before
-// the turn), it still draws the landscape layout, scaled to the width. The website and the other portals have no
-// data-orientation and keep both ways exactly as before.
+// The app (scripts/build-portal.mjs app) turns with the device and keeps <html data-orientation> current: "landscape"
+// (on its side, or a nearly square window) always draws the sideways layout, the TOUCH SPEED button and the sideways
+// first-play guide; "portrait" is laid out exactly as the website and Reddit lay out an upright phone. The website and the
+// other portals have no data-orientation and keep both ways exactly as before.
 export function landscapeOnly(dataset) {
   return dataset?.orientation === 'landscape';
 }
@@ -23,4 +22,13 @@ export function touchLayout({ coarse, width, height, mode, landscapeOnly: locked
     // The first-play guide is about the whole screen being the pad, so only for phones on their side.
     sideGuide: locked || (coarse && !upright)
   };
+}
+
+// Where TOUCH SPEED is set. On its side: a button in the icon column that opens the bar (open). Upright on the website and
+// Reddit: the bar itself, always shown under the court. The app held upright: in a match the bar over the thumb pad, on the
+// menu a button in the bottom row that opens the bar just above it.
+export function touchTune({ landscape, view, app = false, open = false }) {
+  const button = landscape || (app && view === 'menu');
+  const opened = button && open;
+  return { button, open: opened, bar: app && view === 'menu' ? opened : Boolean(view) || opened };
 }

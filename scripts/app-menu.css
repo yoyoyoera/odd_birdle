@@ -561,3 +561,183 @@ html[data-app-menu] #app-legal, html[data-app-menu] #app-legal * { touch-action:
 }
 #app-main-menu button[data-new]::after { top: clamp(6px, 1.2cqw, 12px); right: clamp(6px, 1.2cqw, 12px); width: clamp(9px, 1.5cqw, 14px); height: clamp(9px, 1.5cqw, 14px); }
 #app-equipped .rk[data-new]::after { top: 2px; right: 2px; }
+/* ---- Held upright (data-orientation="portrait", like Reddit) ------------------------------------------------------------
+   Every panel is one column, top to bottom, with the same margin on both sides; the back button sits in the top left corner
+   and the title beside it; long panels scroll. The sound button is on the main menu only (in a match the thumb pad is there). */
+html[data-app-menu="grid"][data-orientation="portrait"] {
+  --app-menu-inset-left: calc(var(--app-safe-left) + 16px);
+  --app-menu-inset-right: calc(var(--app-safe-right) + 16px);
+  --app-header-top: max(calc(var(--app-safe-top) + 6px), 16px);
+  --app-back-corner: calc(var(--app-safe-left) + 16px);
+  --app-header-inset-left: calc(var(--app-back-corner) + var(--app-back-size) + 8px);
+}
+html[data-app-menu="grid"][data-orientation="portrait"] #back { position: fixed; z-index: 3; left: var(--app-back-corner); top: var(--app-header-top); }
+html[data-app-menu="grid"][data-orientation="portrait"] #stage #game-control { position: fixed; z-index: 3; left: auto; bottom: auto; transform: none;
+  right: calc(var(--app-safe-right) + 16px); top: var(--app-header-top); width: 44px; height: 44px; display: grid; place-items: center; }
+html[data-orientation="portrait"]:not([data-pad-view="play"]) main:not(:has(#app-main-menu:not([hidden]))) #studio-links { display: none; }
+html[data-orientation="portrait"] .app-menu-panel { overflow-y: auto; touch-action: pan-y; }
+html[data-orientation="portrait"] .app-menu-panel * { touch-action: pan-y; }
+html[data-orientation="portrait"] .app-menu-panel .app-menu-columns,
+html[data-orientation="portrait"] #app-customize-columns,
+html[data-orientation="portrait"] #app-multiplay-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; flex: none; }
+html[data-orientation="portrait"] #app-cpu-setup { flex: none; gap: 12px; }
+html[data-orientation="portrait"] #app-cpu-modes { flex: none; min-height: 0; }
+html[data-orientation="portrait"] .app-mode-cards { grid-template-columns: minmax(0, 1fr); }
+html[data-orientation="portrait"] .app-mode-cards > button { flex-direction: row; justify-content: flex-start; text-align: left; gap: 14px; min-height: 72px; padding: 10px 14px; }
+html[data-orientation="portrait"] .app-mode-cards > button > span:not(.app-mode-description) { flex: 0 0 7.5em; }
+html[data-orientation="portrait"] .app-mode-cards .app-menu-icon { width: 32px; height: 32px; }
+html[data-orientation="portrait"] .app-mode-description { max-width: none; font-size: 13px; }
+html[data-orientation="portrait"] #app-cpu-levels { min-height: 48px; }
+html[data-orientation="portrait"] #app-cpu-setup button { font-size: 15px; }
+html[data-orientation="portrait"] #app-cpu-setup #cpu { min-height: 56px; margin-top: 8px; }
+html[data-orientation="portrait"] #app-multiplay-actions { grid-auto-rows: 64px; }
+html[data-orientation="portrait"] #app-online-panels { --app-room-action-height: 56px; }
+html[data-orientation="portrait"] #app-daily-card { flex: 1 0 auto; }
+html[data-orientation="portrait"] #app-room-modes button { font-size: 14px; }
+/* The stage cards: two columns that scroll down, instead of the sideways strip. */
+html[data-app-menu="grid"][data-orientation="portrait"] #stage-panel #stage-list {
+  grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: none; grid-auto-rows: 148px; grid-auto-columns: auto;
+  overflow-x: hidden; overflow-y: auto; margin-left: 0; margin-right: 0; padding-left: 0; padding-right: 0;
+  -webkit-mask-image: none; mask-image: none; scroll-snap-type: none; align-content: start; }
+html[data-app-menu="grid"][data-orientation="portrait"] #stage-panel #stage-list,
+html[data-app-menu="grid"][data-orientation="portrait"] #stage-panel #stage-list * { touch-action: pan-y; }
+/* ACCOUNT: the card on top, the buttons under it, the whole sheet scrolls. */
+html[data-app-menu="grid"][data-orientation="portrait"] #account-panel { overflow-y: auto; }
+html[data-app-menu="grid"][data-orientation="portrait"] #account-panel * { touch-action: pan-y; }
+html[data-app-menu="grid"][data-orientation="portrait"] #account-body { flex-direction: column; flex: none; height: auto; }
+html[data-app-menu="grid"][data-orientation="portrait"] :is(#ac-card, #ac-side) { flex: none; width: auto; overflow: visible; }
+html[data-app-menu="grid"][data-orientation="portrait"] #ac-side :is(#ac-nick, #ac-actions button, #ac-providers button) { min-height: 52px; font-size: 14px; }
+html[data-app-menu="grid"][data-orientation="portrait"] #app-account-totals dd { font-size: 28px; }
+html[data-app-menu="grid"][data-orientation="portrait"] :is(#app-account-records h3, #app-account-breakdown > div) { font-size: 14px; }
+html[data-app-menu="grid"][data-orientation="portrait"] #app-account-totals dt { font-size: 11px; }
+html[data-app-menu="grid"][data-orientation="portrait"] :is(#account-panel, #shop-panel, #stage-panel) {
+  --padL: var(--app-menu-inset-left); --padR: var(--app-menu-inset-right); padding-left: var(--padL); padding-right: var(--padR); }
+
+/* ---- Held upright: the main menu and the match ----------------------------------------------------------------------------
+   The court spans the screen's width in its upper middle, with the hall's wall above it (the stands' end rails run up to the top:
+   paintAppBackground). The main menu: the title on that wall, the five buttons under the court (three, then two, as on the side),
+   and a bottom row with the account on the left and TOUCH SPEED and sound on the right. A match: one row at the top (back, the
+   score with each name under its number, restart), then the court, then the TOUCH SPEED bar and the thumb pad, as on Reddit. */
+html[data-portal="app"][data-orientation="portrait"] {
+  --app-court-top: calc(var(--app-safe-top) + clamp(104px, 16svh, 150px));
+  --app-court-bottom: calc(var(--app-court-top) + 100vw * 5 / 9);
+  --app-edge: 16px;
+  --app-foot: 56px;
+  --app-foot-bottom: calc(var(--app-safe-bottom) + 10px);
+  /* The two score numbers (and the names under them) stand over the middle of the space either side of the colon. */
+  --app-score-left: calc(25vw + 24px);
+  --app-score-right: calc(75vw - 24px);
+}
+html[data-portal="app"][data-orientation="portrait"] body { display: block; padding: 0 0 var(--app-safe-bottom); }
+html[data-portal="app"][data-orientation="portrait"] main { display: block; box-sizing: border-box; width: 100vw; max-width: none;
+  margin: 0; padding: var(--app-court-top) 0 0; }
+html[data-app-menu="grid"] #pad-menu { display: none !important; }
+
+/* The menu: the title on the wall above the court. */
+html[data-portal="app"][data-orientation="portrait"] #stage h1 { top: calc((var(--app-safe-top) - var(--app-court-top)) / 2);
+  font-size: clamp(2.4rem, 13vw, 4.2rem); white-space: nowrap; }
+html[data-app-menu="grid"][data-orientation="portrait"] #app-main-menu { position: fixed; z-index: 2; transform: none; container-type: normal;
+  left: calc(var(--app-safe-left) + var(--app-edge)); right: calc(var(--app-safe-right) + var(--app-edge)); width: auto; height: auto;
+  top: calc(var(--app-court-bottom) + 16px); bottom: calc(var(--app-foot-bottom) + var(--app-foot) + 16px);
+  grid-auto-flow: row; grid-template-columns: 1fr 1fr; grid-auto-rows: minmax(64px, 132px); align-content: center; gap: 6px; }
+/* All five buttons: three across, then two wider ones, like the row on the side. */
+html[data-app-menu="grid"][data-orientation="portrait"] #app-main-menu:not(:has(> button[hidden])) { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+html[data-app-menu="grid"][data-orientation="portrait"] #app-main-menu:not(:has(> button[hidden])) > button { grid-column: span 2; }
+html[data-app-menu="grid"][data-orientation="portrait"] #app-main-menu:not(:has(> button[hidden])) > button:nth-child(n + 4) { grid-column: span 3; }
+html[data-app-menu="grid"][data-orientation="portrait"] #app-main-menu button { flex-direction: column; gap: 10px; font-size: 15px; letter-spacing: .06em; }
+html[data-app-menu="grid"][data-orientation="portrait"] #app-main-menu .app-menu-icon { width: 30px; height: 30px; }
+html[data-app-menu="grid"][data-orientation="portrait"] #app-main-menu button[data-new]::after { top: 9px; right: 9px; width: 11px; height: 11px; }
+
+/* The bottom row: the account card, then TOUCH SPEED and sound as two square buttons. */
+html[data-app-menu="grid"][data-orientation="portrait"] #app-profile { position: fixed; z-index: 3; top: auto; max-width: none;
+  left: calc(var(--app-safe-left) + var(--app-edge)); right: calc(var(--app-safe-right) + var(--app-edge) + 2 * var(--app-foot) + 12px);
+  bottom: var(--app-foot-bottom); height: var(--app-foot); box-sizing: border-box; padding: 0 14px 0 10px;
+  display: grid; grid-template-columns: 36px minmax(0, 1fr) 14px; grid-template-rows: auto auto; align-content: center; column-gap: 11px; row-gap: 2px;
+  background: var(--app-menu-fill); text-align: left; font-size: 15px; }
+html[data-app-menu="grid"][data-orientation="portrait"] #app-profile > svg { grid-row: 1 / 3; width: 36px; height: 36px; padding: 8px; box-sizing: border-box;
+  border-radius: 50%; background: color-mix(in srgb, var(--court) 70%, transparent); }
+html[data-app-menu="grid"][data-orientation="portrait"] #app-profile > span { grid-column: 2; align-self: end; }
+html[data-app-menu="grid"][data-orientation="portrait"] #app-profile > small { grid-column: 2; align-self: start; display: flex; align-items: center; gap: 3px;
+  font-size: 11px; font-weight: 650; letter-spacing: .05em; opacity: .62; white-space: nowrap; overflow: hidden; }
+html[data-app-menu="grid"][data-orientation="portrait"] #app-profile > small .app-menu-icon { width: 13px; height: 13px; }
+html[data-app-menu="grid"][data-orientation="portrait"] #app-profile::after { content: ''; grid-column: 3; grid-row: 1 / 3; width: 8px; height: 8px;
+  border: solid currentColor; border-width: 2px 2px 0 0; transform: rotate(45deg); opacity: .45; }
+#app-profile > small { display: none; }
+html[data-app-menu="grid"][data-orientation="portrait"] #app-profile > small:not([hidden]) { display: flex; }
+html[data-app-menu="grid"][data-orientation="portrait"][data-pad-view="menu"] #studio-links { position: fixed; z-index: 3; top: auto; left: auto; transform: none;
+  right: calc(var(--app-safe-right) + var(--app-edge)); bottom: var(--app-foot-bottom); margin: 0; flex-direction: row-reverse; gap: 6px; }
+html[data-app-menu="grid"][data-orientation="portrait"][data-pad-view="menu"] #studio-links :is(#sound-toggle, #touch-tune-toggle) {
+  width: var(--app-foot); height: var(--app-foot); background: var(--app-menu-fill); }
+html[data-app-menu="grid"][data-orientation="portrait"] #studio-links .app-menu-icon { width: 22px; height: 22px; }
+html[data-app-menu="grid"][data-orientation="portrait"] #touch-tune-toggle[aria-expanded="true"] { background: var(--app-menu-pressed); }
+/* TOUCH SPEED from the menu: the bar opens just above the bottom row. */
+html[data-app-menu="grid"][data-orientation="portrait"][data-touch-tune-pop] #touch-tune { position: fixed; z-index: 4; margin: 0;
+  left: calc(var(--app-safe-left) + var(--app-edge)); right: calc(var(--app-safe-right) + var(--app-edge));
+  bottom: calc(var(--app-foot-bottom) + var(--app-foot) + 8px); padding: 0 14px; background: var(--court);
+  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--ink) 25%, transparent); }
+
+/* The TOUCH SPEED bar, upright (menu and match): the words, a slider and the value, in the court's ink. */
+html[data-portal="app"][data-orientation="portrait"] #touch-tune { display: flex; align-items: center; gap: 12px; height: 52px; box-sizing: border-box;
+  color: var(--app-court-ink, var(--ink)); font: 650 13px "Space Grotesk", system-ui, sans-serif; letter-spacing: .08em; }
+html[data-portal="app"][data-orientation="portrait"] #touch-tune[hidden] { display: none; }
+html[data-portal="app"][data-orientation="portrait"] #touch-tune .tune-step { display: none; }
+html[data-portal="app"][data-orientation="portrait"] #touch-tune :is(label, input) { display: block; }
+html[data-portal="app"][data-orientation="portrait"] #touch-tune input { flex: 1; min-width: 0; height: 44px; margin: 0; -webkit-appearance: none; appearance: none;
+  background: transparent; touch-action: none; }
+html[data-portal="app"][data-orientation="portrait"] #touch-tune input::-webkit-slider-runnable-track { height: 4px; background: color-mix(in srgb, currentColor 30%, transparent); }
+html[data-portal="app"][data-orientation="portrait"] #touch-tune input::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 32px; margin-top: -14px;
+  border: 0; border-radius: 0; background: currentColor; }
+html[data-portal="app"][data-orientation="portrait"] #touch-tune output { min-width: 3em; text-align: right; font-variant-numeric: tabular-nums; opacity: .8; }
+
+/* A match: back, score and restart share one row; each number has its name under it; the colon is in the middle. */
+html[data-portal="app"][data-orientation="portrait"][data-pad-view="play"] #score { display: none; }
+#side-score { display: none; }
+html[data-portal="app"][data-orientation="portrait"][data-pad-view="play"] #side-score:not([hidden]) { display: block; position: fixed; z-index: 3;
+  left: 0; right: 0; top: var(--app-header-top); height: 44px; pointer-events: none; color: var(--app-court-ink, var(--ink));
+  font: 700 40px/44px "Space Grotesk", system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+#side-score > span { position: absolute; top: 0; display: block; transform: translateX(-50%); }
+#side-score > [data-side="left"] { left: var(--app-score-left); }
+#side-score > [data-side="right"] { left: var(--app-score-right); }
+#side-score > .side-score-colon { left: 50%; font-size: 32px; opacity: .45; }
+html[data-portal="app"][data-orientation="portrait"][data-pad-view="play"] #stage :is(#side-label, #cpu-label) { position: fixed;
+  top: calc(var(--app-header-top) + 44px); left: var(--app-score-left); transform: translateX(-50%);
+  font-size: 12.5px; letter-spacing: .06em; white-space: nowrap; text-shadow: none; }
+html[data-portal="app"][data-orientation="portrait"][data-pad-view="play"] #stage :is(#side-label, #cpu-label)[data-side="right"] { left: var(--app-score-right); }
+html[data-portal="app"][data-orientation="portrait"][data-pad-view="play"] #stage :is(.hp, .shuttle-lights) { position: fixed; z-index: 3;
+  top: calc(var(--app-header-top) + 64px); left: var(--app-score-left); width: 72px; }
+html[data-portal="app"][data-orientation="portrait"][data-pad-view="play"] #stage .shuttle-lights { width: auto; }
+html[data-portal="app"][data-orientation="portrait"][data-pad-view="play"] #stage :is(.hp, .shuttle-lights)[data-side="right"] { left: var(--app-score-right); }
+/* With the score up in the top row, the rule for the match (3 TOUCH LIMIT) takes its place in the middle of the court. */
+html[data-portal="app"][data-orientation="portrait"][data-pad-view="play"] #stage #touch-rule { top: 46%; }
+html[data-portal="app"][data-orientation="portrait"][data-pad-view="play"] #stage #goal { top: 46%; }
+
+/* Under the court: the TOUCH SPEED bar with the sound button at its end (in line with restart), then the thumb pad. */
+html[data-portal="app"][data-orientation="portrait"][data-pad-view="play"] #touch-tune { margin: 12px calc(var(--app-safe-right) + var(--app-edge) + 44px + 12px)
+  0 calc(var(--app-safe-left) + var(--app-edge)); }
+html[data-portal="app"][data-orientation="portrait"][data-pad-view="play"] #studio-links { position: fixed; z-index: 3; left: auto; transform: none; margin: 0;
+  right: calc(var(--app-safe-right) + var(--app-edge)); top: calc(var(--app-court-bottom) + 16px); bottom: auto; flex-direction: row; gap: 6px; }
+html[data-portal="app"][data-orientation="portrait"][data-pad-view="play"] #studio-links #sound-toggle { width: 44px; height: 44px; }
+html[data-portal="app"][data-orientation="portrait"] #pad { box-sizing: border-box; width: auto; margin: 12px calc(var(--app-safe-right) + var(--app-edge)) 0
+  calc(var(--app-safe-left) + var(--app-edge)); color: var(--app-court-ink, var(--ink));
+  border-color: color-mix(in srgb, var(--app-court-ink, var(--ink)) 30%, transparent); }
+html[data-portal="app"][data-orientation="portrait"] #pad[data-held] { border-color: color-mix(in srgb, var(--app-court-ink, var(--ink)) 60%, transparent); }
+/* The version number: on the floor just under the court, where it is out of the way of the buttons below. */
+html[data-portal="app"][data-orientation="portrait"] main #game-version { top: calc(100% + 1px); bottom: auto; font-size: 11px; }
+/* In a match the back button is a square like restart, the two of them framing the score. */
+html[data-app-menu="grid"][data-orientation="portrait"][data-pad-view="play"] #stage #back { width: 44px; height: 44px;
+  background: color-mix(in srgb, var(--ink) 9%, transparent); }
+html[data-portal="app"][data-orientation="portrait"] #touch-tune input { color: inherit; }
+/* After a match, upright: the thumb pad has nothing more to do, so the result buttons take its place, big, with their names. */
+html[data-app-menu="grid"][data-orientation="portrait"][data-pad-view="play"]:has(#stage[data-phase="finished"]) :is(#pad, #touch-tune) { visibility: hidden; }
+html[data-app-menu="grid"][data-orientation="portrait"][data-pad-view="play"] #stage[data-phase="finished"] #result-actions:not([hidden]) {
+  position: fixed; z-index: 3; transform: none; margin: 0;
+  left: calc(var(--app-safe-left) + var(--app-edge)); right: calc(var(--app-safe-right) + var(--app-edge)); top: calc(var(--app-court-bottom) + 76px);
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
+html[data-app-menu="grid"][data-orientation="portrait"][data-pad-view="play"] #stage #result-actions button { width: auto; height: 104px; min-height: 0; padding: 0;
+  border: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+  font: 650 12.5px "Space Grotesk", system-ui, sans-serif; letter-spacing: .06em; }
+html[data-app-menu="grid"][data-orientation="portrait"][data-pad-view="play"] #stage #result-actions button[hidden] { display: none; }
+html[data-app-menu="grid"][data-orientation="portrait"][data-pad-view="play"] #stage #result-actions .icon { width: 28px; height: 28px; }
+html[data-app-menu="grid"][data-orientation="portrait"][data-pad-view="play"] #stage #result-actions .label { display: block; }
+/* CUSTOMIZE upright: what you have on first (the preview and your skins), the shop under it. */
+html[data-app-menu="grid"][data-orientation="portrait"] #app-equipped { order: -1; }

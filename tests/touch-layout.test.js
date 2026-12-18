@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { landscapeOnly, touchLayout } from '../touch-layout.js';
+import { landscapeOnly, touchLayout, touchTune } from '../touch-layout.js';
 
 const phone = (width, height, mode, more = {}) => touchLayout({ coarse: true, width, height, mode, ...more });
 
@@ -32,4 +32,18 @@ test('only <html data-orientation="landscape"> locks it', () => {
   assert.equal(landscapeOnly({ portal: 'itch' }), false);
   assert.equal(landscapeOnly({}), false);
   assert.equal(landscapeOnly(undefined), false);
+});
+
+test('TOUCH SPEED: a button on its side and on the app\'s upright menu, the bar itself under an upright court', () => {
+  // On its side (any portal): the button opens the bar.
+  assert.deepEqual(touchTune({ landscape: true, view: '', open: false }), { button: true, open: false, bar: false });
+  assert.deepEqual(touchTune({ landscape: true, view: '', open: true }), { button: true, open: true, bar: true });
+  // Website and Reddit upright: always the bar, no button, nothing to open.
+  for (const view of ['menu', 'play']) {
+    assert.deepEqual(touchTune({ landscape: false, view, open: true }), { button: false, open: false, bar: true });
+  }
+  // The app upright: the menu has the button and shows the bar only while it is open; a match always shows the bar.
+  assert.deepEqual(touchTune({ landscape: false, view: 'menu', app: true }), { button: true, open: false, bar: false });
+  assert.deepEqual(touchTune({ landscape: false, view: 'menu', app: true, open: true }), { button: true, open: true, bar: true });
+  assert.deepEqual(touchTune({ landscape: false, view: 'play', app: true, open: true }), { button: false, open: false, bar: true });
 });

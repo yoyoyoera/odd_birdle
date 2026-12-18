@@ -48,7 +48,8 @@ var closet;
 var coinStore;
 // The stage list and its saved clears: in the Reddit app always, in the phone app when it is built with `stages`.
 const stagesOn = portal === 'reddit' || (portal === 'app' && features.stages);
-import { landscapeOnly, touchLayout } from './touch-layout.js';
+import { landscapeOnly, touchLayout, touchTune as touchTuneLayout } from './touch-layout.js';
+import { createOrientationKeeper } from './app-orientation.js';
 import { createSound } from './sound.js';
 import { createCueTracker } from './sound-cues.js';
 import { matchSoundSample, soundSkinPreview, soundSkinSamples } from './sound-skins.js';
@@ -79,6 +80,25 @@ if (frameDiagnostics) {
 }
 const stage = document.querySelector('#stage');
 const scoreboard = document.querySelector('#score');
+// The app held upright: the score sits in the top row between the back and restart buttons, one number over each name
+// (YOU, CPU Lv. 3), the colon in the middle of the screen (app-menu.css). The same numbers as #score, one element per side.
+const sideScores = (() => {
+  if (portal !== 'app' || !stage?.append) return undefined;
+  const board = document.createElement('div');
+  board.id = 'side-score';
+  board.setAttribute('aria-hidden', 'true');
+  board.hidden = true;
+  const left = document.createElement('span');
+  const right = document.createElement('span');
+  const colon = document.createElement('span');
+  left.dataset.side = 'left';
+  right.dataset.side = 'right';
+  colon.className = 'side-score-colon';
+  colon.textContent = ':';
+  board.append(left, colon, right);
+  stage.append(board);
+  return { board, left, right };
+})();
 const touchRule = document.querySelector('#touch-rule');
 const sideLabel = document.querySelector('#side-label');
 const cpuLabel = document.querySelector('#cpu-label');
@@ -244,6 +264,7 @@ let onlineView;
 let latestOnlineTime;
 const playback = createPlayback(oldNet ? legacyTuning : beforeNet ? { peakWindowMs: 0 } : {});
 let mode = 'menu';
+let orientationKeeper;
 let onlineRound;
 let rematchReady = false;
 let rematchStatus = '';
@@ -711,6 +732,8 @@ function setMode(next, message = '', roomAction = next === 'join' ? 'join' : 'cr
   if (next !== mode) soundCues.reset();
   if (mode === 'shop' && next !== 'shop') { sound.stopPreview(); closet?.markSeen(); }
   mode = next;
+  // The app: a match keeps the way the device was held when it started; everywhere else the screen turns freely.
+  if (portal === 'app') (orientationKeeper ??= createOrientationKeeper()).update(next, { sideways: duo && next === 'solo' });
   if (portal === 'app' && courtBounds && previousBase !== courtBasePalette()) paintAppBackground(courtBounds);
   menu.hidden = next !== 'menu' || appGrid;
   stagePanel.hidden = next !== 'stages';
@@ -721,6 +744,7 @@ function setMode(next, message = '', roomAction = next === 'join' ? 'join' : 'cr
   if (next !== 'account' && !(appGrid && next === 'shop')) stopPreview();
   if (next !== 'shop') stopShopClock();
   if (next === 'menu' && (portal === 'reddit' || portal === 'app') && typeof refreshDaily === 'function' && dailyReady) refreshDaily();
+  if (next === 'menu' && portal === 'app') renderProfileLine();
   roomDisplay.hidden = next !== 'waiting';
   const multiplayer = appMenuAvailable && syncAppMenu(next, message, roomAction);
   joinForm.hidden = next !== 'join' && !multiplayer;
@@ -929,6 +953,7 @@ function updateHud(view) {
   if (stage.dataset.phase !== phase) stage.dataset.phase = phase;
   // HOT POTATO: a thin health line under each name.
   scoreboard.hidden = !score;
+  if (sideScores) sideScores.board.hidden = !score;
   const hotShown = !!view.hot && (mode === 'solo' || mode === 'online');
   for (const bar of healthBars) {
     bar.element.hidden = !hotShown;
@@ -975,6 +1000,10 @@ function updateHud(view) {
   if (score) {
     const value = mirrored() ? score.right + ':' + score.left : score.left + ':' + score.right;
     if (scoreboard.value !== value) scoreboard.value = value;
+    if (sideScores) {
+      setText(sideScores.left, String(mirrored() ? score.right : score.left));
+      setText(sideScores.right, String(mirrored() ? score.left : score.right));
+    }
   }
   winnerLabel.hidden = !winner;
   setText(winnerLabel, winner ? (duo ? (winner === 'left' ? 'P1 WINS' : 'P2 WINS') : winner === localSide ? 'You Win!' : 'You Lose..') : '');
@@ -1262,22 +1291,27 @@ let touchRacket;    // where the racket is on screen, in court units of the half
 
 // A phone held upright (touch, taller than wide): the court at the top, the TOUCH SPEED bar right under its icon row (the
 // same place on the menu and in a match), and under that the menu buttons stacked, or in a match the thumb pad.
-// The app is landscape only (touch-layout.js): never the upright pad or menu, whatever shape the window has.
-const sidewaysOnly = landscapeOnly(document.documentElement.dataset);
+// The app lays itself out by its window's shape (data-orientation, kept current by the page): sideways, never the upright
+// pad or menu; upright, the same layout as the website and Reddit.
+const sidewaysOnly = () => landscapeOnly(document.documentElement.dataset);
 const padMenu = document.querySelector('#pad-menu');
 const menuHome = { parent: menu.parentNode, next: menu.nextSibling };
 function layoutTouch() {
   const { landscape, view } = touchLayout({
-    coarse: coarsePointer.matches, width: window.innerWidth, height: window.innerHeight, mode, landscapeOnly: sidewaysOnly
+    coarse: coarsePointer.matches, width: window.innerWidth, height: window.innerHeight, mode, landscapeOnly: sidewaysOnly()
   });
   document.documentElement.toggleAttribute?.('data-pad', Boolean(view));
   if (document.documentElement.dataset) document.documentElement.dataset.padView = view;
-  if (!landscape) touchTuneOpen = false;
+  // TOUCH SPEED (touch-layout.js): the app held upright has a button for it in the menu's bottom row that opens the bar just
+  // above it; in a match the bar is always shown over the thumb pad, as on the website and Reddit.
+  const tune = touchTuneLayout({ landscape, view, app: portal === 'app', open: touchTuneOpen });
+  touchTuneOpen = tune.open;
   document.documentElement.toggleAttribute?.('data-landscape-touch', landscape);
-  document.documentElement.toggleAttribute?.('data-touch-tune-open', touchTuneOpen);
-  touchTuneToggle.hidden = !landscape;
+  document.documentElement.toggleAttribute?.('data-touch-tune-open', touchTuneOpen && landscape);
+  document.documentElement.toggleAttribute?.('data-touch-tune-pop', touchTuneOpen && !landscape);
+  touchTuneToggle.hidden = !tune.button;
   touchTuneToggle.setAttribute('aria-expanded', String(touchTuneOpen));
-  touchTune.hidden = !(view || touchTuneOpen);
+  touchTune.hidden = !tune.bar;
   // The menu buttons move under the court on the upright menu, and back into the court everywhere else.
   if (view === 'menu' && menu.parentNode !== padMenu) padMenu?.append(menu);
   if (view !== 'menu' && menu.parentNode !== menuHome.parent) menuHome.parent?.insertBefore(menu, menuHome.next);
@@ -2028,8 +2062,12 @@ function playJuice(events, time, side) {
       }
     } else if (event.type === 'land' && moving('dust')) {
       dust.push(...makeDust(event.x, time));
-    } else if (event.type === 'score' && (duo || event.side === side) && moving('scorePop')) {
-      scoreboard.animate?.([{ scale: 1.18 }, { scale: 1 }], { duration: juiceTiming.popMs, easing: 'ease-out' });
+    } else if (event.type === 'score' && moving('scorePop')) {
+      const pop = [{ scale: 1.18 }, { scale: 1 }];
+      if (duo || event.side === side) scoreboard.animate?.(pop, { duration: juiceTiming.popMs, easing: 'ease-out' });
+      // The upright app shows one number per side: the one that just went up pops, whoever won the point.
+      const shown = mirrored() ? (event.side === 'left' ? 'right' : 'left') : event.side;
+      if (sideScores && !sideScores.board.hidden) sideScores[shown]?.animate?.(pop, { duration: juiceTiming.popMs, easing: 'ease-out' });
     }
   }
 }
@@ -2317,6 +2355,9 @@ function frame(time) {
     return;
   }
   lastThrottle = time;
+  // The app held upright: the court can move without changing size (the safe areas arrive after the first frame, the screen
+  // turns), and the page's bands and the stands' rails are painted around where it is.
+  if (portal === 'app' && courtBounds && court.getBoundingClientRect().top !== courtBounds.top) resize();
   try {
     advanceFrame(time);
   } catch (error) {
@@ -2477,7 +2518,7 @@ function closeGuide() {
 }
 function guideBeforeCountdown(after) {
   const { sideGuide } = touchLayout({
-    coarse: coarsePointer.matches, width: window.innerWidth, height: window.innerHeight, mode, landscapeOnly: sidewaysOnly
+    coarse: coarsePointer.matches, width: window.innerWidth, height: window.innerHeight, mode, landscapeOnly: sidewaysOnly()
   });
   let seen = !sideGuide || testParams.has('test') || !guide;
   try { seen ||= Boolean(localStorage.getItem(guideKey)); } catch { /* not remembered: show it */ }
@@ -3632,6 +3673,7 @@ async function syncCloset() {
   if (!closet || !appAccount) return;
   const profile = (await appAccount.me()) ?? appAccount.profile;
   await syncWallet(profile);
+  renderProfileLine();
   coinStore?.recover().then(earned => { if (earned > 0 && mode === 'shop') renderShop(); });
 }
 
@@ -3678,6 +3720,20 @@ const accountText = {
 function showAppName(name) {
   setText(byId('account-name'), name ?? 'ACCOUNT');
   if (appMenuAvailable) setText(byId('app-profile').querySelector('span'), name ?? 'Guest');
+  renderProfileLine();
+}
+
+// The second line of the account button, shown when the phone is held upright (the button is then a card in the bottom row of
+// the menu): coins and matches played when signed in, an invitation to sign in for a guest.
+function renderProfileLine() {
+  // Only once the menu is built (initAppMenu), when everything it reads is ready.
+  const line = appGrid && byId('app-profile-sub');
+  if (!line) return;
+  const matches = appMatchRecord?.summary?.matches ?? 0;
+  const played = `${matches} ${matches === 1 ? 'MATCH' : 'MATCHES'}`;
+  line.hidden = false;
+  if (closet?.signedIn) shopAmount(line, closet.coins), line.append(' · ' + played);
+  else line.textContent = 'TAP TO SIGN IN';
 }
 
 const winRate = ({ matches, wins }) => matches ? `${Math.round(100 * wins / matches)}%` : '—';

@@ -2,13 +2,13 @@ import UIKit
 import Capacitor
 
 /// Root view controller of Odd Birdle: the Capacitor bridge plus the settings a
-/// landscape-only, whole-screen touch game needs.
+/// whole-screen touch game needs.
 ///
 /// - Status bar hidden; home indicator auto-hidden via the SystemBars plugin config.
 /// - Top and bottom screen-edge system gestures are deferred: the whole landscape
 ///   screen is the racket pad, so the first swipe from the bottom edge goes to the
 ///   game and only a second swipe goes Home (same for Notification/Control Center).
-/// - Landscape left/right only.
+/// - iPhone: upright or on either side (Info.plist); a match keeps its orientation. iPad: landscape only.
 /// - The screen stays on while the app is active.
 class MainViewController: CAPBridgeViewController {
     private var lifecycleObservers: [NSObjectProtocol] = []
@@ -58,9 +58,9 @@ class MainViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(CoinStorePlugin())
     }
 
-    override var supportedInterfaceOrientations: UIInterfaceOrientationMask { .landscape }
-
-    override var preferredInterfaceOrientationForPresentation: UIInterfaceOrientation { .landscapeRight }
+    // Orientations: the bridge's own supportedInterfaceOrientations is used, so Info.plist decides (iPhone: upright and both
+    // sides; iPad: both sides, it keeps its fixed landscape window, SceneDelegate) and the ScreenOrientation plugin can hold
+    // the way the phone was held for the length of a match (app-orientation.js).
 
     override func viewDidLoad() {
         super.viewDidLoad()
