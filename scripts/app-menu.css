@@ -765,3 +765,38 @@ html[data-app-menu="grid"][data-orientation="portrait"] #stage-panel #stage-list
   padding-bottom: calc(var(--app-safe-bottom) + 48px);
   -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - var(--app-safe-bottom) - 48px), transparent 100%);
   mask-image: linear-gradient(to bottom, #000 calc(100% - var(--app-safe-bottom) - 48px), transparent 100%); }
+
+/* Upright, the panels are narrow, so the sizes that follow the panel's width (cqw) fall to their floors (8 to 11px): DAILY and
+   CUSTOMIZE get fixed sizes in line with CPU's and MULTIPLAY's instead. */
+html[data-app-menu="grid"][data-orientation="portrait"] #app-daily-card #teaser-day { font-size: 12px; }
+html[data-app-menu="grid"][data-orientation="portrait"] #app-daily-card #teaser-title { font-size: 20px; }
+html[data-app-menu="grid"][data-orientation="portrait"] #app-daily-description { font-size: 14px; }
+html[data-app-menu="grid"][data-orientation="portrait"] #app-daily-reward { font-size: 14px; }
+html[data-app-menu="grid"][data-orientation="portrait"] #app-daily-reward .app-menu-icon { width: 16px; height: 16px; }
+html[data-app-menu="grid"][data-orientation="portrait"] #app-daily-card #daily-button { min-height: 56px; }
+html[data-app-menu="grid"][data-orientation="portrait"] #app-daily-card #daily-label { font-size: 15px; }
+html[data-app-menu="grid"][data-orientation="portrait"] #app-daily-rankings #teaser-board { grid-template-rows: repeat(10, minmax(30px, auto)); }
+html[data-app-menu="grid"][data-orientation="portrait"] #app-daily-rankings #teaser-board li { font-size: 14px; }
+html[data-app-menu="grid"][data-orientation="portrait"] #app-shop-categories button { min-height: 44px; font-size: 13px; }
+html[data-app-menu="grid"][data-orientation="portrait"] #app-custom-shop .tile .rname,
+html[data-app-menu="grid"][data-orientation="portrait"] #app-custom-shop .tile .price { font-size: 13px; }
+html[data-app-menu="grid"][data-orientation="portrait"] #app-custom-shop .app-menu-icon { width: 15px; height: 15px; }
+html[data-app-menu="grid"][data-orientation="portrait"] #app-custom-shop #shop-when { font-size: 13px; }
+html[data-app-menu="grid"][data-orientation="portrait"] #app-shop-packs button { font-size: 15px; }
+html[data-app-menu="grid"][data-orientation="portrait"] #app-shop-actions { flex-basis: 52px; }
+html[data-app-menu="grid"][data-orientation="portrait"] #app-shop-actions button { font-size: 15px; }
+html[data-app-menu="grid"][data-orientation="portrait"] #app-equipped #app-equipped-name { font-size: 15px; }
+html[data-app-menu="grid"][data-orientation="portrait"] #app-equipped #ac-rackets-note { font-size: 13px; }
+html[data-app-menu="grid"][data-orientation="portrait"] #app-equipped #ac-rackets[data-category="sound"] .rk { font-size: 12px; }
+
+/* MULTIPLAY upright fits an iPhone's screen without scrolling: the two room buttons and the two rows under them are a little
+   lower than the cards. */
+html[data-app-menu="grid"][data-orientation="portrait"] #app-multiplay-panel :is(#app-join-room, #app-create-room) > button { min-height: 52px; height: 52px; }
+html[data-app-menu="grid"][data-orientation="portrait"] #app-multiplay-actions { grid-auto-rows: 64px; }
+
+/* ACCOUNT upright: the smaller links pair up in two columns (signing out and the licences take a whole row), so the sheet
+   ends on the screen instead of cutting through a button. */
+html[data-app-menu="grid"][data-orientation="portrait"] #ac-side { --account-action-gap: 6px; }
+html[data-app-menu="grid"][data-orientation="portrait"] #ac-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+html[data-app-menu="grid"][data-orientation="portrait"] #ac-actions :is(#ac-signout, #ac-licenses) { grid-column: 1 / -1; }
+html[data-app-menu="grid"][data-orientation="portrait"] #ac-side #ac-actions button { min-height: 48px; padding-inline: 12px; font-size: 13px; }
