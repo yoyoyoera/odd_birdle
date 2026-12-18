@@ -821,3 +821,15 @@ html[data-app-menu="grid"][data-orientation="portrait"] #ac-side #ac-actions but
 html[data-app-menu="grid"][data-orientation="portrait"] #app-equipped-preview { flex: none; height: 200px; }
 html[data-app-menu="grid"][data-orientation="portrait"] #app-equipped #ac-rackets-note { flex: none; height: 34px; line-height: 17px; overflow: hidden; }
 html[data-app-menu="grid"][data-orientation="portrait"] #app-custom-shop #shop-shelf { flex: none; height: 104px; }
+
+/* A match upright: the words over the court follow the screen's width (vw), so held upright they came out at about half
+   their size on the side. Here they are set: the countdown and the effects, the calls (OUT, a touch fault), the rules line
+   under the net and the pause notice. */
+html[data-portal="app"][data-orientation="portrait"] #stage:not([data-phase="ready"]) #event-banner { font-size: 32px; }
+html[data-portal="app"][data-orientation="portrait"] #stage:not([data-phase="ready"]) #event-banner[data-wind] { font-size: 36px; }
+html[data-portal="app"][data-orientation="portrait"] #stage #shuttle-calls { font-size: 40px; white-space: normal; width: max-content;
+  max-width: calc(100vw - 32px); }
+html[data-portal="app"][data-orientation="portrait"] #stage #touch-rule { font-size: 14px; }
+html[data-portal="app"][data-orientation="portrait"] #stage #goal { font-size: 12px; }
+html[data-portal="app"][data-orientation="portrait"] #pause-title { font-size: 40px; line-height: 1.1; }
+html[data-portal="app"][data-orientation="portrait"] #pause-detail { margin-top: 14px; font-size: 17px; }

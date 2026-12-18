@@ -64,14 +64,35 @@ export function createSound() {
     master = context.createGain();
     master.gain.value = audible() ? 1 : 0;
     master.connect(shaper).connect(context.destination);
-    buffers = Object.fromEntries(Object.entries(renderEffects())
+    // The effects are made once: an AudioBuffer plays in any context, so a renewed one (renew()) keeps them.
+    buffers ??= Object.fromEntries(Object.entries(renderEffects())
       .map(([name, [samples, gain]]) => [name, { buffer: toBuffer(samples), gain }]));
     return true;
+  }
+
+  // Back from the background, an iPhone's context can say 'running' (wake() resumed it without a touch) and still play
+  // nothing until the app is restarted. The first touch after the background therefore swaps it for a new one, which a
+  // touch is allowed to start; the effects and the sound skins' samples carry over.
+  let stale = false;
+  function renew() {
+    const old = context;
+    stopPreview();
+    for (const bed of running.values()) {
+      for (const source of bed.sources) { try { source.stop(); } catch { /* already stopped */ } }
+    }
+    running.clear();
+    nextShuttleCue = 0;
+    if (!build()) { context = old; return; }
+    try { Promise.resolve(old.close?.()).catch(() => {}); } catch { /* gone already */ }
   }
 
   function unlock() {
     try {
       if (!context && !build()) return;
+      if (stale && document.visibilityState === 'visible') {
+        stale = false;
+        renew();
+      }
       for (const name of pending) loadSample(name);
       pending.clear();
       // Every tap or key: cheap when already running, and the first touch after a call or the background starts it again.
@@ -219,6 +240,7 @@ export function createSound() {
 
   // The app going to the background and coming back (app-shell.js; its WebView may not report visibility).
   function sleep() {
+    if (context) stale = true;
     stopPreview();
     try { Promise.resolve(context?.suspend()).catch(() => {}); } catch { /* nothing to stop */ }
   }

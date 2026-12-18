@@ -23,6 +23,7 @@ class FakeContext {
     return Promise.resolve();
   }
   suspend() { this.calls.push('suspend'); this.state = 'suspended'; return Promise.resolve(); }
+  close() { this.closedBy = 'renew'; this.state = 'closed'; return Promise.resolve(); }
   createWaveShaper() { return { connect: next => next }; }
   createGain() { return { gain: { value: 1, setTargetAtTime() {} }, connect: next => next }; }
   createBuffer() { return { copyToChannel() {} }; }
@@ -100,4 +101,28 @@ test('a missing custom sample never plays the standard hit by mistake', async ()
   assert.ok(!context.calls.includes('play'));
   sound.play('hit');
   assert.ok(context.calls.includes('play'));
+});
+
+test('the first touch after the background plays through a new context (an iPhone can come back running but silent)', () => {
+  const sound = createSound();
+  sound.unlock();
+  const first = contexts.at(-1);
+  // Out and back: wake() resumes the old one without a touch, so it says 'running'.
+  sound.sleep();
+  sound.wake();
+  assert.equal(first.state, 'running');
+  sound.unlock();
+  const second = contexts.at(-1);
+  assert.notEqual(second, first);
+  assert.equal(first.closedBy, 'renew');
+  assert.equal(second.state, 'running');
+  sound.play('hit');
+  assert.ok(second.calls.includes('play'));
+  // Only once per trip: the next touch keeps it.
+  sound.unlock();
+  assert.equal(contexts.at(-1), second);
+  // A touch that never went to the background renews nothing.
+  sound.wake();
+  sound.unlock();
+  assert.equal(contexts.at(-1), second);
 });
