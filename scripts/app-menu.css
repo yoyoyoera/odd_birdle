@@ -593,7 +593,7 @@ html[data-orientation="portrait"] #app-cpu-setup #cpu { min-height: 56px; margin
 html[data-orientation="portrait"] #app-multiplay-actions { grid-auto-rows: 64px; }
 html[data-orientation="portrait"] #app-online-panels { --app-room-action-height: 56px; }
 html[data-orientation="portrait"] #app-daily-card { flex: 1 0 auto; }
-html[data-orientation="portrait"] #app-room-modes button { font-size: 14px; }
+html[data-orientation="portrait"] #app-room-modes button { font-size: 15px; }
 /* The stage cards: two columns that scroll down, instead of the sideways strip. */
 html[data-app-menu="grid"][data-orientation="portrait"] #stage-panel #stage-list {
   grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: none; grid-auto-rows: 148px; grid-auto-columns: auto;
@@ -674,7 +674,7 @@ html[data-app-menu="grid"][data-orientation="portrait"] #touch-tune-toggle[aria-
 html[data-app-menu="grid"][data-orientation="portrait"][data-touch-tune-pop] #touch-tune { position: fixed; z-index: 4; margin: 0;
   left: calc(var(--app-safe-left) + var(--app-edge)); right: calc(var(--app-safe-right) + var(--app-edge));
   bottom: calc(var(--app-foot-bottom) + var(--app-foot) + 8px); padding: 0 14px; background: var(--court);
-  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--ink) 25%, transparent); }
+  border: 1.5px solid color-mix(in srgb, var(--ink) 25%, transparent); }
 
 /* The TOUCH SPEED bar, upright (menu and match): the words, a slider and the value, in the court's ink. */
 html[data-portal="app"][data-orientation="portrait"] #touch-tune { display: flex; align-items: center; gap: 12px; height: 52px; box-sizing: border-box;
@@ -686,7 +686,7 @@ html[data-portal="app"][data-orientation="portrait"] #touch-tune input { flex: 1
   background: transparent; touch-action: none; }
 html[data-portal="app"][data-orientation="portrait"] #touch-tune input::-webkit-slider-runnable-track { height: 4px; background: color-mix(in srgb, currentColor 30%, transparent); }
 html[data-portal="app"][data-orientation="portrait"] #touch-tune input::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 32px; margin-top: -14px;
-  border: 0; border-radius: 0; background: currentColor; }
+  border: 0; border-radius: 0; background: currentColor; box-shadow: none; }
 html[data-portal="app"][data-orientation="portrait"] #touch-tune output { min-width: 3em; text-align: right; font-variant-numeric: tabular-nums; opacity: .8; }
 
 /* A match: back, score and restart share one row; each number has its name under it; the colon is in the middle. */
@@ -741,3 +741,27 @@ html[data-app-menu="grid"][data-orientation="portrait"][data-pad-view="play"] #s
 html[data-app-menu="grid"][data-orientation="portrait"][data-pad-view="play"] #stage #result-actions .label { display: block; }
 /* CUSTOMIZE upright: what you have on first (the preview and your skins), the shop under it. */
 html[data-app-menu="grid"][data-orientation="portrait"] #app-equipped { order: -1; }
+
+/* A match upright: the court (its stands first) starts just under the score row and the health bars, which leaves the thumb pad
+   as much room as it can have. */
+html[data-portal="app"][data-orientation="portrait"][data-pad-view="play"] { --app-court-top: calc(var(--app-header-top) + 86px); }
+
+/* MULTIPLAY upright: the room modes are the same cards as CPU's (name and what it does); the side room's descriptions only
+   show here, the sideways cards keep to their names. */
+html:not([data-orientation="portrait"]) #app-room-modes .app-mode-description { display: none; }
+/* QUICK MATCH and 2 PLAYERS: wide rows like the cards above them, the icon on the left. */
+html[data-app-menu="grid"][data-orientation="portrait"] #app-multiplay-actions { grid-auto-rows: 72px; }
+html[data-app-menu="grid"][data-orientation="portrait"] #app-multiplay-actions button { flex-direction: row; justify-content: flex-start; text-align: left;
+  gap: 14px; padding: 10px 14px; font-size: 15px; letter-spacing: .06em; }
+html[data-app-menu="grid"][data-orientation="portrait"] #app-multiplay-actions .app-menu-icon { width: 32px; height: 32px; }
+html[data-app-menu="grid"][data-orientation="portrait"] #app-multiplay-actions #duo > span { display: grid; grid-template-columns: 7.5em minmax(0, 1fr);
+  align-items: center; gap: 14px; flex: 1; }
+html[data-app-menu="grid"][data-orientation="portrait"] #app-multiplay-actions .app-duo-subtitle { margin: 0; font-size: 13px; letter-spacing: .02em; }
+
+/* STAGES upright: the cards run to the bottom of the screen and fade out there instead of stopping short above the home bar;
+   the list ends with that much room, so the last row still scrolls clear of the fade. */
+html[data-app-menu="grid"][data-orientation="portrait"] #stage-panel { padding-bottom: 0; }
+html[data-app-menu="grid"][data-orientation="portrait"] #stage-panel #stage-list {
+  padding-bottom: calc(var(--app-safe-bottom) + 48px);
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - var(--app-safe-bottom) - 48px), transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - var(--app-safe-bottom) - 48px), transparent 100%); }
