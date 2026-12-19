@@ -275,3 +275,42 @@ test('pavilion sunlight covers the themed stands and court in one continuous was
   drawBackdrop(cloudy, 'weather', facts({ lead: 0 }), 'front');
   assert.ok(!cloudy.calls.some(call => call[0] === 'fillRect'));
 });
+
+test('Rain Pavilion: above the stands a roof with the sky over it, its weather following the match; the floor below the court matches it', () => {
+  // A canvas that notes the fill colour each rectangle was painted with.
+  const recorder = () => {
+    const calls = [];
+    const state = { calls, stack: 0, globalAlpha: 1, fillStyle: '' };
+    return new Proxy(state, {
+      get(object, name) {
+        if (name in object) return object[name];
+        if (name === 'save') return () => { object.stack++; };
+        if (name === 'restore') return () => { object.stack--; };
+        if (name === 'createLinearGradient' || name === 'createRadialGradient') return () => ({ addColorStop() {} });
+        return (...args) => { calls.push([name, ...args, object.fillStyle]); };
+      },
+      set(object, name, value) { object[name] = value; return true; }
+    });
+  };
+  const upright = extra => facts({ area: { x0: 0, y0: -320, x1: 900, y1: 900 }, span: [0, 900], ...extra });
+  const sunDisc = c => c.calls.some(([name, , , rx, ry]) => name === 'ellipse' && rx === 17 && ry === 17);
+  const warmFloor = c => c.calls.some(([name, , y, , , fill]) => name === 'fillRect' && y === 500 && fill === '#ffebbc2b');
+  const rainInSky = c => c.calls.some(([name, , y]) => name === 'moveTo' && y < -28);
+
+  const sunny = recorder();
+  drawBackdrop(sunny, 'weather', upright({ lead: 2 }), 'overlay');
+  assert.ok(sunDisc(sunny), 'the sun is out for the side that leads');
+  assert.ok(warmFloor(sunny), 'the floor below the court carries the sunlight on');
+  assert.ok(!rainInSky(sunny));
+  assert.equal(sunny.stack, 0);
+
+  const wet = recorder();
+  drawBackdrop(wet, 'weather', upright({ lead: -3 }), 'overlay');
+  assert.ok(rainInSky(wet), 'it rains in the sky for the side behind');
+  assert.ok(!sunDisc(wet) && !warmFloor(wet));
+
+  // A phone on its side shows nothing above the stands: no sky is drawn there.
+  const flat = recorder();
+  drawBackdrop(flat, 'weather', facts({ area: { x0: 0, y0: 0, x1: 900, y1: 560 }, span: [0, 900], lead: 2 }), 'overlay');
+  assert.ok(!sunDisc(flat));
+});

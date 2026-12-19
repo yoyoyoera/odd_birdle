@@ -630,7 +630,9 @@ html[data-app-menu="grid"][data-orientation="portrait"] :is(#account-panel, #sho
 html[data-portal="app"][data-orientation="portrait"] {
   --app-band: calc(100vw - var(--app-safe-left) - var(--app-safe-right));
   --app-band-middle: calc(var(--app-safe-left) + var(--app-band) / 2);
-  --app-court-top: calc(var(--app-safe-top) + clamp(104px, 16svh, 150px));
+  /* The court stands at the same height on the main menu and in a match (just under the score row), so starting a match does not
+     move it; the title fits on the wall above it. */
+  --app-court-top: calc(var(--app-header-top) + 86px);
   --app-court-bottom: calc(var(--app-court-top) + var(--app-band) * 5 / 9);
   --app-edge: 16px;
   --app-foot: 56px;
@@ -775,9 +777,6 @@ html[data-app-menu="grid"][data-orientation="portrait"][data-pad-view="play"] #s
 /* CUSTOMIZE upright: what you have on first (the preview and your skins), the shop under it. */
 html[data-app-menu="grid"][data-orientation="portrait"] #app-equipped { order: -1; }
 
-/* A match upright: the court (its stands first) starts just under the score row and the health bars, which leaves the thumb pad
-   as much room as it can have. */
-html[data-portal="app"][data-orientation="portrait"][data-pad-view="play"] { --app-court-top: calc(var(--app-header-top) + 86px); }
 
 /* MULTIPLAY upright: the room modes are the same cards as CPU's (name and what it does); the side room's descriptions only
    show here, the sideways cards keep to their names. */
@@ -878,8 +877,9 @@ html[data-portal="app"][data-orientation="portrait"] #stage[data-auction~="left"
 html[data-portal="app"][data-orientation="portrait"] #stage[data-auction~="right"] [data-side="right"] {
   --wall-ink: var(--auction-text); --wall-edge: var(--auction-text-edge); }
 html[data-portal="app"][data-orientation="portrait"] #stage:is([data-platform], [data-christmas], [data-pavilion], [data-auction])
-  :is(h1, #back, :is(.app-menu-panel, #account-panel, #shop-panel) > header > h2, #side-score > span, #side-label, #cpu-label) {
-  /* The edge is a stroke along each letter's outline, painted under the letter (paint-order), so only its outer half shows: it
+  :is(h1, #back, :where(.app-menu-panel, #account-panel, #shop-panel) > header > h2, :where(#side-score) > span, #side-label, #cpu-label) {
+  /* (:where keeps this rule's weight at one id, so the plainer rules after it, such as the back tile in a match, still win.)
+     The edge is a stroke along each letter's outline, painted under the letter (paint-order), so only its outer half shows: it
      follows the curves smoothly, where four shifted shadows left steps at the corners of the bigger letters. */
   --edge: 1.2px;
   color: var(--wall-ink, var(--app-court-ink, var(--ink)));
@@ -903,3 +903,10 @@ html[data-portal="app"][data-orientation="portrait"] #stage:has(> #stage-panel:n
 /* The TOUCH SPEED bar and the thumb pad, too: a background paints the floor under the court over the whole screen, and without
    this the pad and the bar were hidden under it (only the plain stadium, which paints nothing there, showed them). */
 html[data-portal="app"][data-orientation="portrait"] :is(#pad, #touch-tune) { position: relative; z-index: 3; }
+
+/* The title card before a stage, a daily try or a mode: it covers the whole screen (the thumb pad and the touch speed bar of an
+   upright phone included), its text stands at the middle of the screen's height, and the sound and touch speed buttons stay
+   out of sight until the match begins. The back button stays, to leave. */
+html[data-portal="app"] #stage-intro { position: fixed; inset: 0; z-index: 4; padding-block: 0; }
+html[data-portal="app"] #stage:has(> #stage-intro:not([hidden])) #back { z-index: 5; }
+html[data-portal="app"]:has(#stage-intro:not([hidden])) :is(#sound-toggle, #touch-tune-toggle, #touch-tune) { visibility: hidden; }
