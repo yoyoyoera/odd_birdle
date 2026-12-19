@@ -12,6 +12,12 @@ const sound = (id, name, note, price = 180) => ({ kind: 'sound', id, name, price
 
 const palette6 = ['#a9d678'];
 
+// Awarded individually. No price means no shop listing, not automatic ownership.
+export const dailyMedals = ['Gold', 'Silver', 'Bronze'].map((metal, index) => ({
+  ...skin('mint-court-' + metal.toLowerCase(), 'Mint Court · ' + metal, 0, 'A tiny rally inside a Daily medal.'),
+  dailyRank: index + 1
+}));
+
 export const catalog = [
   skin('classic', 'Classic', 0, 'The plain racket.', palette6),
   skin('billiard', 'Billiard', 180, 'Your score is the ball number.'),
@@ -22,6 +28,7 @@ export const catalog = [
   skin('compass', 'Compass', 180, 'The red needle points at the shuttle.', ['#ecdcb8']),
   skin('flame', 'Flame', 240, 'Burns all around, brighter the faster you swing.'),
   skin('wings', 'Golden Wings', 180, 'Wings flap outside a golden racket.'),
+  ...dailyMedals,
   backdrop('stadium', 'Stadium', 0, 'The usual stands.'),
   backdrop('night-platform', 'Midnight Platform', 480, 'A late train rolls through the station when you score.'),
   backdrop('weather', 'Rain Pavilion', 360, 'Parasol in the lead, cloudy at a tie, and terracotta umbrellas in the rain.'),

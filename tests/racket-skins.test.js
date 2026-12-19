@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { catalog, shelfFor, racketById } from '../rackets.js';
+import { catalog, dailyMedals, shelfFor, racketById } from '../rackets.js';
 import { drawSkin, skinIds, eyesMood } from '../racket-skins.js';
 
 // A canvas that remembers what it was asked to draw and complains about nothing, so a skin can be run with no screen.
@@ -25,7 +25,7 @@ const facts = (extra = {}) => ({
   flash: undefined, mirror: false, reduced: false, state: {}, ...extra
 });
 
-test('every skin in the shop has a drawing, and every drawing is in the shop', () => {
+test('every skin in the catalog has a drawing, and every drawing is in the catalog', () => {
   assert.deepEqual([...skinIds].sort(), catalog.filter(item => item.kind === 'racket' && item.id !== 'classic').map(item => item.id).sort());
 });
 
@@ -103,9 +103,39 @@ test('the shelf shows three skins for sale, the same for everyone on a day', () 
   assert.ok(new Set(Array.from({ length: 12 }, (_, i) => shelfFor('2026-12-' + String(i + 1).padStart(2, '0')).map(item => item.id).join())).size > 1);
 });
 
-test('prices follow the plan: plain is free, the rest cost 120 to 240 coins', () => {
+test('Mint Court medals keep their ranks and never enter the shop rotation', () => {
+  assert.deepEqual(dailyMedals.map(item => [item.id, item.dailyRank]), [
+    ['mint-court-gold', 1], ['mint-court-silver', 2], ['mint-court-bronze', 3]
+  ]);
+  const fullShelf = shelfFor('2026-12-19', catalog.length);
+  for (const item of dailyMedals) {
+    assert.equal(item.price, 0);
+    assert.ok(!fullShelf.includes(item));
+    const c = fakeContext();
+    drawSkin(c, item.id, facts({ score: 15, mirror: true }));
+    assert.deepEqual([...new Set(c.calls.filter(call => call[0] === 'fillText').map(call => call[1]))], [String(item.dailyRank)]);
+  }
+});
+
+test('the medal rally accelerates on hits, celebrates only its own point and respects reduced motion', () => {
+  const frame = extra => {
+    const c = fakeContext();
+    drawSkin(c, dailyMedals[0].id, facts({ state: { t: 1.25 }, ...extra }));
+    return c.calls;
+  };
+  const normal = frame({});
+  const point = { flash: { mine: true, age: 0.12 } };
+  const players = calls => calls.filter(call => call[0] === 'arc' && call[3] === 18);
+  const shuttleX = calls => calls.filter(call => call[0] === 'translate').at(-1)[1];
+  assert.ok(shuttleX(frame({ sinceHit: 0.01 })) > shuttleX(normal));
+  assert.ok(players(frame(point)).every((player, i) => player[2] < players(normal)[i][2]));
+  assert.deepEqual(frame({ flash: { mine: false, age: 0.12 } }), normal);
+  assert.deepEqual(frame({ ...point, sinceHit: 0, reduced: true }), frame({ reduced: true, t: 3 }));
+});
+
+test('prices follow the plan: plain is free, shop rackets cost 120 to 240 coins', () => {
   assert.equal(racketById('classic').price, 0);
-  for (const item of catalog.filter(entry => entry.kind === 'racket' && entry.id !== 'classic')) assert.ok(item.price >= 120 && item.price <= 240, item.id);
+  for (const item of catalog.filter(entry => entry.kind === 'racket' && entry.id !== 'classic' && !dailyMedals.includes(entry))) assert.ok(item.price >= 120 && item.price <= 240, item.id);
   for (const item of catalog.filter(entry => entry.kind === 'background' && entry.id !== 'stadium')) assert.ok(item.price >= 360 && item.price <= 600, item.id);
   assert.equal(racketById('billiard').price, 180);
   assert.equal(racketById('flame').price, 240);

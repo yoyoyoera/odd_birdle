@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createTestDb } from '../app-server/test-db.js';
 import { createHandler } from '../app-server/src/index.js';
 import { rewards } from '../app-server/src/wallet.js';
-import { shelfFor } from '../rackets.js';
+import { dailyMedals, shelfFor } from '../rackets.js';
 import { utcDate, dailyFor, minimumSeconds } from '../daily-plan.js';
 
 const origin = 'https://app.oddbirdle';
@@ -98,6 +98,24 @@ test('many buys at once take the coins and give the racket only once', async () 
   const answers = await Promise.all(Array.from({ length: 6 }, () => ctx.call('POST', '/shop/buy', { auth: me, body: { id } })));
   assert.equal(answers.filter(answer => answer.body.ok).length, 1);
   assert.equal((await ctx.call('GET', '/wallet', { auth: me })).body.coins, price * 2);
+});
+
+test('medals are available only to the account explicitly granted each one', async () => {
+  const ctx = await setup();
+  const me = await ctx.player(), other = await ctx.player();
+  const get = async auth => (await ctx.call('GET', '/wallet', { auth })).body;
+  const before = await get(me);
+  for (const { id } of dailyMedals) {
+    assert.equal((await ctx.call('POST', '/shop/buy', { auth: me, body: { id } })).body.reason, 'not-for-sale');
+    ctx.db.raw.prepare('INSERT INTO owned_rackets(user_id, racket_id, acquired_at) VALUES(?, ?, ?)').run(me.userId, id, ctx.clock.now);
+    assert.equal((await ctx.call('PUT', '/wallet/equip', { auth: other, body: { id } })).body.reason, 'not-owned');
+    assert.equal((await get(other)).owned.includes(id), false);
+    assert.ok((await get(me)).owned.includes(id));
+  }
+  const after = await get(me);
+  assert.equal(after.coins, before.coins);
+  assert.equal(after.equipped, before.equipped);
+  assert.deepEqual(after.shelf, before.shelf);
 });
 
 test('the background shop rotates two choices each day and keeps owned backgrounds equippable off the shelf', async () => {

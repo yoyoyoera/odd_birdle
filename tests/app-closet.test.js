@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createCloset, closetKey } from '../app-closet.js';
-import { catalog, kindOf } from '../rackets.js';
+import { catalog, dailyMedals, kindOf } from '../rackets.js';
 
 // The rackets only (the plain stadium background is always owned too).
 const rackets = closet => closet.owned.filter(id => kindOf(id) === 'racket');
@@ -13,6 +13,38 @@ const account = (overrides = {}) => ({
   wallet: async () => wallet(), buy: async () => ({ ok: false, reason: 'coins' }), equip: async () => wallet(), claimStage: async () => ({ ok: false }), ...overrides
 });
 const member = { account: true };
+
+test('only a wallet grant unlocks a medal, with local selection surviving a restart and no shop purchase', async () => {
+  const storage = memory(), sent = [];
+  const medals = dailyMedals.map(item => item.id);
+  let response = wallet();
+  const service = account({ wallet: async () => response, equip: async id => { sent.push(id); return wallet({ equipped: id }); } });
+  const closet = createCloset(storage, { account: service });
+  await closet.sync(member);
+  for (const id of medals) {
+    assert.equal(closet.equip(id), false);
+    assert.equal((await closet.buy(id)).ok, false);
+  }
+  response = wallet({ owned: [...response.owned, ...medals] });
+  await closet.sync(member);
+  assert.deepEqual(closet.unseen, medals);
+  assert.equal(closet.equipped, 'classic');
+  for (const id of medals) assert.ok(closet.equip(id));
+  assert.deepEqual(sent, []);
+  const again = createCloset(storage, { account: service });
+  await again.sync(member);
+  assert.equal(again.equipped, medals[2]);
+  assert.equal(again.coins, 100);
+  again.accept(wallet({ equipped: 'eyes' }));
+  assert.equal(again.equipped, 'eyes');
+  assert.equal(again.equip(medals[2]), false);
+  await again.sync(member);
+  again.equip(medals[0]);
+  again.equip('classic');
+  assert.deepEqual(sent, ['classic']);
+  await again.sync({ account: false });
+  assert.deepEqual(rackets(again), ['classic']);
+});
 
 test('a test build owns every sound before sign-in and remembers the one equipped', async () => {
   const storage = memory();

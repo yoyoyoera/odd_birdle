@@ -54,7 +54,12 @@ export function createCloset(storage, { account, demo = false, onBackgroundChang
   }
   // The first wallet sets what counts as seen: all it owns, except a gift handed out by this very answer (that one is new).
   const seenAfter = wallet => load().seen ?? wallet.owned?.filter(id => id !== wallet.gift?.id);
-  const apply = wallet => update(sane({ ...wallet, colours: load().colours, sound: load().sound, seen: seenAfter(wallet) }));
+  // Until the live equip endpoint knows the medals, remember the selection here, never the entitlement.
+  function apply(wallet) {
+    const { equipped, colours, sound } = load();
+    const keepMedal = racketById(equipped)?.dailyRank && wallet.owned?.includes(equipped);
+    update(sane({ ...wallet, equipped: keepMedal ? equipped : wallet.equipped, colours, sound, seen: seenAfter(wallet) }));
+  }
   // Looked at in CUSTOMIZE: these (all owned skins when no list is given) stop being new. Before the first wallet there is
   // nothing to mark (a guest's list would make everything new at sign-in).
   function markSeen(ids = load().owned) {
@@ -110,12 +115,18 @@ export function createCloset(storage, { account, demo = false, onBackgroundChang
       if (wallet.gift) onGift?.(wallet.gift);
     },
     equip(id) {
-      const kind = racketById(id)?.kind;
+      const item = racketById(id);
+      const kind = item?.kind;
       if (!load().owned.includes(id) || !kind) return false;
       const slot = slots[kind];
       update({ ...state, [slot]: id });
-      // Sound is heard on this device only. The account owns it, and each device can pick its own sound.
-      if (kind !== 'sound' && signedIn && !demo) account?.equip(id).then(answer => { if (answer?.ok) apply(answer); }, () => {});
+      // Sound and medal choices are local to the device. Ownership always comes from the wallet.
+      if (kind !== 'sound' && !item.dailyRank && signedIn && !demo) {
+        account?.equip(id).then(answer => {
+          // A late reply must not replace a newer selection or refill a signed-out closet.
+          if (answer?.ok && signedIn && load()[slot] === id) apply(answer);
+        }, () => {});
+      }
       return true;
     },
     // One racket for coins: the server checks the shelf, the price and the coins and answers with the new wallet.

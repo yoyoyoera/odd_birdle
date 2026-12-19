@@ -1500,7 +1500,9 @@ function drawRacket(position, fill, stroke, side) {
   // Online, the other player's racket wears what they have on.
   const theirs = portal === 'app' && mode === 'online' && side !== undefined && side !== localSide;
   const skin = own ? racketById(closet?.equipped) : theirs ? racketById(opponentLook?.racket) : undefined;
-  const facts = skin && skin.id !== 'classic' ? skinFacts(position, r, side, theirs) : undefined;
+  // In local two-player, keep each medal's hits and point celebration on the correct side.
+  const secondMedal = duo && skin?.dailyRank && side !== localSide;
+  const facts = skin && skin.id !== 'classic' ? skinFacts(position, r, side, theirs || secondMedal) : undefined;
   // The plain racket takes the colour the player picked.
   if (own && !facts && closet?.colour('classic')) fill = closet.colour('classic') + '77';
   if (theirs && !facts && opponentLook?.racket === 'classic' && opponentLook.colour) fill = opponentLook.colour + '99';
@@ -3282,7 +3284,8 @@ function startPreview() {
       drawSkin(context, racket.id, {
         x: racketX, y: racketY + give, r: radius, t: seconds, ink: palette.ink, colour, score: Math.floor(seconds / 1.2) % 16,
         toward: { dx: 0, dy: ballY - racketY, dist: Math.abs(ballY - racketY) }, vx: 0, vy: 0, sinceHit: u < 0.06 ? u : 9,
-        flash: racket.id === 'minicourt' && u < 0.3 ? { mine: true, age: u } : undefined, mirror: false, reduced: still, state: previewState
+        flash: racket.dailyRank ? { mine: true, age: seconds % (period * 4) }
+          : racket.id === 'minicourt' && u < 0.3 ? { mine: true, age: u } : undefined, mirror: false, reduced: still, state: previewState
       });
     }
     context.beginPath();

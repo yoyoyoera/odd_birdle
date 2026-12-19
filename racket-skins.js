@@ -16,7 +16,8 @@
 //   state          an object this skin keeps between frames (one per racket)
 
 import { drawHotShuttle } from './hot-flame.js';
-import { tone, tint } from './rackets.js';
+import { dailyMedals, tone, tint } from './rackets.js';
+import { rankAccent } from './card-rank.js';
 
 const TAU = Math.PI * 2;
 const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
@@ -532,7 +533,88 @@ function wings(c, p) {
   c.stroke();
 }
 
+// --- Mint Court: a tiny rally struck into the metal of each Daily medal -----------------------------------------------
+const metals = [
+  { light: '#fff2b9', rim: '#af7828', deep: '#6d491d', mid: '#d59d38' },
+  { light: '#fafbf7', rim: '#8799a2', deep: '#405660', mid: '#a4b3bc' },
+  { light: '#ffd6a4', rim: '#ac5f3c', deep: '#6d3829', mid: '#c0774c' }
+];
+
+function mintCourt(c, p, rank) {
+  const m = metals[rank - 1], base = rankAccent(rank);
+  const { state, dt } = step(p);
+  // A hit speeds up the rally without teleporting the little shuttle. The same frame may be drawn twice at a court edge.
+  const kick = p.reduced ? 0 : clamp(1 - p.sinceHit / 0.32, 0, 1);
+  state.rally = ((state.rally ?? 0.37) + dt * (0.85 + kick * 3.5)) % 2;
+  const phase = p.reduced ? 0.73 : state.rally;
+  const across = 1 - 2 * Math.abs(1 - phase);
+  const age = !p.reduced && p.flash?.mine ? p.flash.age : 9;
+  const jump = age < 0.52 ? Math.abs(Math.sin(age * TAU / 0.52)) * (1 - age / 0.52) : 0;
+
+  c.translate(p.x, p.y);
+  c.scale(p.r / 100, p.r / 100);
+  const dot = (x, y, r, fill) => { disc(c, x, y, r); c.fillStyle = fill; c.fill(); };
+  dot(0, 0, 100, m.rim);
+  dot(0, -3, 97, base);
+  c.lineWidth = 7;
+  c.lineCap = 'round';
+  c.beginPath(); c.arc(0, 0, 93, 3.12, 5.03); c.strokeStyle = m.light; c.stroke();
+  c.beginPath(); c.arc(0, 0, 93, 0.15, 1.45); c.strokeStyle = m.mid; c.stroke();
+  dot(0, 2, 83, m.light);
+  dot(0, -1, 83, m.rim);
+  dot(0, 1, 80, base);
+  c.save();
+  disc(c, 0, 0, 78);
+  c.clip();
+  c.fillStyle = m.mid;
+  c.fillRect(-80, 35, 160, 45);
+  c.fillStyle = m.deep;
+  c.fillRect(-80, 32, 160, 6);
+  c.fillRect(-3, -7, 6, 42);
+  c.fillRect(-10, -10, 20, 6);
+  for (const side of [-1, 1]) {
+    const y = 4 - 5 * side * across - 16 * jump;
+    dot(42 * side, y, 18, m.deep);
+    dot(42 * side, y, 12, side < 0 ? m.light : m.mid);
+  }
+  c.save();
+  // At each end one tip just touches the racket, even while both rackets jump.
+  const lift = 1 - across * across;
+  c.translate(42 * across, -35 - 16 * jump - lift * (17 - 9 * jump + 5 * kick));
+  c.rotate(phase * TAU / 3);
+  c.beginPath();
+  c.moveTo(0, 16); c.lineTo(-8 * Math.sqrt(3), -8); c.lineTo(8 * Math.sqrt(3), -8); c.closePath();
+  c.fillStyle = m.deep;
+  c.fill();
+  c.restore();
+
+  // The engraved place stays legible when the court is mirrored or the score changes.
+  c.font = '800 40px ' + numberFont;
+  c.textAlign = 'center';
+  c.textBaseline = 'alphabetic';
+  c.fillStyle = m.light;
+  c.fillText(String(rank), 0, 73);
+  c.fillStyle = m.deep;
+  c.fillText(String(rank), 0, 71);
+  for (const side of [-1, 1]) dot(27 * side, 57, 3, m.rim);
+  c.restore();
+
+  // A quick, narrow reflection, occasionally and on a point. Keep it inside the hitbox.
+  const sweep = age < 0.6 ? age / 0.6 : (p.t % 4.8) / 0.72;
+  if (!p.reduced && sweep < 1) {
+    disc(c, 0, 0, 96);
+    c.clip();
+    c.rotate(0.52);
+    c.globalAlpha *= age < 0.6 ? 0.42 : 0.24;
+    c.fillStyle = m.light;
+    const x = 252 * sweep - 126;
+    c.fillRect(x - 20, -100, 29, 200);
+    c.fillRect(x + 18, -100, 7, 200);
+  }
+}
+
 const drawers = { billiard, eyes, swirl, minicourt, eclipse, compass, flame, wings };
+for (const { id, dailyRank } of dailyMedals) drawers[id] = (c, p) => mintCourt(c, p, dailyRank);
 
 export const skinIds = Object.keys(drawers);
 
