@@ -919,3 +919,13 @@ html[data-portal="app"][data-orientation="portrait"] #notice { position: fixed; 
   top: calc((var(--app-court-top) + var(--app-court-bottom)) / 2); transform: translate(-50%, -50%); max-width: calc(var(--app-band) - 2 * var(--app-edge));
   min-height: 44px; padding-left: 14px; font-size: 13px; white-space: nowrap; }
 html[data-portal="app"][data-orientation="portrait"] #notice-close { width: 44px; height: 44px; }
+
+/* Upright on a short screen (16:9 phones, iPhone SE): MULTIPLAY and CUSTOMIZE are laid out for a tall phone and would run off the
+   bottom, so their rows and the racket preview come down a size; nothing in them scrolls. */
+@media (orientation: portrait) and (max-height: 800px) {
+  html[data-app-menu="grid"][data-orientation="portrait"] #app-multiplay-panel .app-mode-cards > button { min-height: 46px; padding-block: 4px; }
+  html[data-app-menu="grid"][data-orientation="portrait"] #app-multiplay-panel .app-mode-cards .app-menu-icon { width: 26px; height: 26px; }
+  html[data-app-menu="grid"][data-orientation="portrait"] #app-online-panels { --app-room-action-height: 44px; }
+  html[data-app-menu="grid"][data-orientation="portrait"] #app-multiplay-actions { grid-auto-rows: 50px; }
+  html[data-app-menu="grid"][data-orientation="portrait"] #app-equipped-preview { height: 88px; }
+}
