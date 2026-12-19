@@ -929,3 +929,9 @@ html[data-portal="app"][data-orientation="portrait"] #notice-close { width: 44px
   html[data-app-menu="grid"][data-orientation="portrait"] #app-multiplay-actions { grid-auto-rows: 50px; }
   html[data-app-menu="grid"][data-orientation="portrait"] #app-equipped-preview { height: 88px; }
 }
+
+/* Portrait: the panel scrolls up and down, so a finger that drifted a little let the panel take the drag and the owned row
+   stopped mid-swipe. The browser takes no gesture on this row (it would not slide it either, see dragScroll in client.js):
+   the finger drags it, and a tap still picks a racket. */
+html[data-orientation="portrait"] #app-equipped #ac-rackets,
+html[data-orientation="portrait"] #app-equipped #ac-rackets * { touch-action: none; }
