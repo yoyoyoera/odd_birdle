@@ -36,6 +36,9 @@ html[data-app-menu="classic"] { background: #EFE5D5 url(boot-logo.png) center / 
 html[data-app-menu="classic"] body { visibility: hidden; animation: app-boot-reveal 0s 3s forwards; }
 @keyframes app-boot-reveal { to { visibility: visible; } }
 
+/* Lettering with an edge (over a background's art): the edge is a stroke along each letter's outline painted under the letter
+   (paint-order), so only its outer half shows and it follows the curves; four shifted shadows left steps at the corners. The stroke
+   is inherited like a shadow, so a rule that takes the edge away sets -webkit-text-stroke: 0 as well. */
 /* Keep the court visible under lettering that sits over the auction crowd. */
 #stage[data-auction] {
   --auction-text: #322719;
@@ -46,8 +49,8 @@ html[data-app-menu="classic"] body { visibility: hidden; animation: app-boot-rev
 #stage[data-auction~="right"] :is(#side-label, #cpu-label, #you-flag, #doubles-turn)[data-side="right"] {
   --edge: .8px;
   color: var(--auction-text);
-  text-shadow: var(--edge) 0 0 var(--auction-text-edge), calc(-1 * var(--edge)) 0 0 var(--auction-text-edge),
-    0 var(--edge) 0 var(--auction-text-edge), 0 calc(-1 * var(--edge)) 0 var(--auction-text-edge);
+  -webkit-text-stroke: calc(2 * var(--edge)) var(--auction-text-edge);
+  paint-order: stroke fill;
 }
 #stage[data-auction] :is(h1, #back, #event-banner, #you-flag) { --edge: clamp(.8px, .2cqh, 1.3px); }
 #stage[data-auction] :is(#app-profile, #back) .app-menu-icon { filter: drop-shadow(0 0 1px var(--auction-text-edge)) drop-shadow(0 0 .5px var(--auction-text-edge)); }
@@ -60,7 +63,8 @@ html[data-app-menu="classic"] body { visibility: hidden; animation: app-boot-rev
 #stage[data-platform~="left"] :is(#side-label, #cpu-label)[data-side="left"],
 #stage[data-platform~="right"] :is(#side-label, #cpu-label)[data-side="right"] {
   color: #fff0d3;
-  text-shadow: 1px 0 #40535d, -1px 0 #40535d, 0 1px #40535d, 0 -1px #40535d;
+  -webkit-text-stroke: 2px #40535d;
+  paint-order: stroke fill;
 }
 
 #stage[data-platform] {
@@ -72,8 +76,8 @@ html[data-app-menu="classic"] body { visibility: hidden; animation: app-boot-rev
   --title-edge: clamp(.8px, .24cqh, 1.4px);
   --title-shadow: var(--backdrop-title-shadow, #293b32);
   color: var(--backdrop-title-ink, #fff6df);
-  text-shadow: var(--title-edge) 0 var(--title-shadow), calc(-1 * var(--title-edge)) 0 var(--title-shadow),
-    0 var(--title-edge) var(--title-shadow), 0 calc(-1 * var(--title-edge)) var(--title-shadow);
+  -webkit-text-stroke: calc(2 * var(--title-edge)) var(--title-shadow);
+  paint-order: stroke fill;
 }
 #stage:is([data-christmas], [data-platform]) :is(#app-profile, #back) .app-menu-icon { filter: drop-shadow(0 0 1px var(--title-shadow)); }
 #stage:is([data-christmas], [data-platform])[data-phase="ready"] #event-banner { opacity: 1; }
@@ -85,7 +89,8 @@ html[data-app-menu="classic"] body { visibility: hidden; animation: app-boot-rev
 #stage[data-christmas~="left"] :is(#side-label, #cpu-label)[data-side="left"],
 #stage[data-christmas~="right"] :is(#side-label, #cpu-label)[data-side="right"] {
   color: #fff6df;
-  text-shadow: 1px 0 #293b32, -1px 0 #293b32, 0 1px #293b32, 0 -1px #293b32;
+  -webkit-text-stroke: 2px #293b32;
+  paint-order: stroke fill;
   font-size: max(12px, 1.55cqw);
   font-weight: 700;
   line-height: 1.15;
@@ -99,7 +104,8 @@ html[data-device="tablet"] #stage[data-pavilion~="left"] :is(#side-label, #cpu-l
 html[data-device="tablet"] #stage[data-pavilion~="right"] :is(#side-label, #cpu-label)[data-side="right"] {
   --pavilion-edge: #2e3833;
   color: #f4f1e4;
-  text-shadow: 1px 0 var(--pavilion-edge), -1px 0 var(--pavilion-edge), 0 1px var(--pavilion-edge), 0 -1px var(--pavilion-edge);
+  -webkit-text-stroke: 2px var(--pavilion-edge);
+  paint-order: stroke fill;
 }
 html[data-device="tablet"] #stage[data-pavilion] :is(#app-profile, #back) .app-menu-icon { filter: drop-shadow(0 0 1px #2e3833); }
 
@@ -646,7 +652,7 @@ html[data-portal="app"][data-orientation="portrait"] #stage h1 { top: calc((var(
 html[data-portal="app"][data-orientation="portrait"][data-pad-view="menu"] #stage h1 { z-index: 3; }
 /* The account card is a tile like the menu buttons: their ink, never the light lettering with a dark edge that a background gives
    it on its side, where it stands over the art. */
-html[data-app-menu="grid"][data-orientation="portrait"] #stage #app-profile { color: var(--ink); text-shadow: none; }
+html[data-app-menu="grid"][data-orientation="portrait"] #stage #app-profile { color: var(--ink); text-shadow: none; -webkit-text-stroke: 0; }
 html[data-app-menu="grid"][data-orientation="portrait"] #stage #app-profile .app-menu-icon { filter: none; }
 html[data-app-menu="grid"][data-orientation="portrait"] #app-main-menu { position: fixed; z-index: 2; transform: none; container-type: normal;
   left: calc(var(--app-safe-left) + var(--app-edge)); right: calc(var(--app-safe-right) + var(--app-edge)); width: auto; height: auto;
@@ -713,7 +719,7 @@ html[data-portal="app"][data-orientation="portrait"][data-pad-view="play"] #side
 #side-score > .side-score-colon { left: var(--app-band-middle, 50%); font-size: 32px; opacity: .45; }
 html[data-portal="app"][data-orientation="portrait"][data-pad-view="play"] #stage :is(#side-label, #cpu-label) { position: fixed;
   top: calc(var(--app-header-top) + 44px); left: var(--app-score-left); transform: translateX(-50%);
-  font-size: 12.5px; letter-spacing: .06em; white-space: nowrap; text-shadow: none; }
+  font-size: 12.5px; letter-spacing: .06em; white-space: nowrap; text-shadow: none; -webkit-text-stroke: 0; }
 html[data-portal="app"][data-orientation="portrait"][data-pad-view="play"] #stage :is(#side-label, #cpu-label)[data-side="right"] { left: var(--app-score-right); }
 html[data-portal="app"][data-orientation="portrait"][data-pad-view="play"] #stage :is(.hp, .shuttle-lights) { position: fixed; z-index: 3;
   top: calc(var(--app-header-top) + 64px); left: var(--app-score-left); width: 72px; }
@@ -888,7 +894,7 @@ html[data-portal="app"][data-orientation="portrait"] #stage:is([data-platform], 
 html[data-portal="app"][data-orientation="portrait"][data-pad-view="play"] #stage #back { background: var(--app-menu-fill); color: var(--ink); text-shadow: none; -webkit-text-stroke: 0; }
 html[data-portal="app"][data-orientation="portrait"][data-pad-view="play"] #stage #back .app-menu-icon { filter: none; }
 /* You Win / You Lose and the record under them are on the floor under the court, which is light on every background. */
-html[data-portal="app"][data-orientation="portrait"][data-pad-view="play"] #stage :is(#winner, #record) { color: var(--ink); text-shadow: none; }
+html[data-portal="app"][data-orientation="portrait"][data-pad-view="play"] #stage :is(#winner, #record) { color: var(--ink); text-shadow: none; -webkit-text-stroke: 0; }
 /* The version under the court: above the background's art, like the title. */
 html[data-portal="app"][data-orientation="portrait"][data-pad-view="menu"] #game-version { z-index: 3; }
 /* STAGES covers the wall with its own panel: the back arrow keeps the panel's ink there. */
