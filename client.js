@@ -981,8 +981,10 @@ function updateHud(view) {
   // Inside Reddit the player's own name stands where YOU does.
   const redditUser = portal === 'reddit' ? redditName() : '';
   sideLabel.textContent = duo ? 'P1' : redditUser ? 'u/' + (redditUser.length > 14 ? redditUser.slice(0, 13) + '…' : redditUser) : 'YOU';
-  cpuLabel.hidden = mode !== 'solo' || (!view.cpuLevel && !duo);
-  setText(cpuLabel, duo ? 'P2' : view.doubles ? 'CPU TEAM' : view.cpuLevel ? 'CPU Lv. ' + view.cpuLevel : '');
+  // The app's upright score row has a name under each score, so online the other side reads OPPONENT.
+  const rivalNamed = portal === 'app' && mode === 'online';
+  cpuLabel.hidden = rivalNamed ? false : mode !== 'solo' || (!view.cpuLevel && !duo);
+  setText(cpuLabel, rivalNamed ? 'OPPONENT' : duo ? 'P2' : view.doubles ? 'CPU TEAM' : view.cpuLevel ? 'CPU Lv. ' + view.cpuLevel : '');
   for (const { element, side, label } of shuttleLights) {
     element.hidden = !view.shuttleWins || stageIntroRemaining > 0;
     if (element.hidden) continue;
