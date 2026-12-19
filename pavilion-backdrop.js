@@ -133,7 +133,8 @@ function paintCourt(c, p, from, to) {
   c.save();
   c.globalAlpha *= w.rain;
   const sheen = c.createLinearGradient(0, p.floor, 0, height);
-  sheen.addColorStop(0, mix(t.floor, t.ink, .20)); sheen.addColorStop(1, t.floor);
+  // The wet sheen is gone a little before the bottom, so the picture's last rows are the floor's own colour, like the floor below it.
+  sheen.addColorStop(0, mix(t.floor, t.ink, .20)); sheen.addColorStop(.85, t.floor); sheen.addColorStop(1, t.floor);
   rect(c, from, p.floor + 6, to - from, height - p.floor - 6, sheen);
   segments(c, from - 20, to + 20, 83, (x, index) => {
     const y = p.floor + 12 + ((index % 4 + 4) % 4) * 8;
@@ -310,14 +311,15 @@ export const pavilionBackdrop = {
       c.restore();
     }
     skyAndRoof(c, p, x0, x1, y0);
-    rect(c, x0, height, x1 - x0, y1 - height, t.floor);
+    // The floor below starts a little under the court's picture, which covers that, so no row at the picture's edge shows the page.
+    rect(c, x0, height - 3, x1 - x0, y1 - height + 3, t.floor);
     // The sunlight over the court ends at the bottom of its picture with a little warmth left: the floor below carries that on,
     // so the floor is one colour in the sun too (rain's sheen already fades out to the floor's own colour there).
     const warmth = weather(p).sun;
     if (warmth > .02) {
       c.save();
       c.globalAlpha *= warmth;
-      rect(c, x0, height, x1 - x0, y1 - height, '#ffebbc2b');
+      rect(c, x0, height - 3, x1 - x0, y1 - height + 3, '#ffebbc2b');
       c.restore();
     }
     if (p.edge && weather(p).rain > .05) {

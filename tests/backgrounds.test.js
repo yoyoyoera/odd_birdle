@@ -294,7 +294,7 @@ test('Rain Pavilion: above the stands a roof with the sky over it, its weather f
   };
   const upright = extra => facts({ area: { x0: 0, y0: -320, x1: 900, y1: 900 }, span: [0, 900], ...extra });
   const sunDisc = c => c.calls.some(([name, , , rx, ry]) => name === 'ellipse' && rx === 17 && ry === 17);
-  const warmFloor = c => c.calls.some(([name, , y, , , fill]) => name === 'fillRect' && y === 500 && fill === '#ffebbc2b');
+  const warmFloor = c => c.calls.some(([name, , y, , , fill]) => name === 'fillRect' && y === 497 && fill === '#ffebbc2b');
   const rainInSky = c => c.calls.some(([name, , y]) => name === 'moveTo' && y < -28);
 
   const sunny = recorder();
