@@ -873,23 +873,26 @@ html[data-portal="app"][data-orientation="portrait"] #stage[data-auction~="right
   --wall-ink: var(--auction-text); --wall-edge: var(--auction-text-edge); }
 html[data-portal="app"][data-orientation="portrait"] #stage:is([data-platform], [data-christmas], [data-pavilion], [data-auction])
   :is(h1, #back, :is(.app-menu-panel, #account-panel, #shop-panel) > header > h2, #side-score > span, #side-label, #cpu-label) {
+  /* The edge is a stroke along each letter's outline, painted under the letter (paint-order), so only its outer half shows: it
+     follows the curves smoothly, where four shifted shadows left steps at the corners of the bigger letters. */
   --edge: 1.2px;
   color: var(--wall-ink, var(--app-court-ink, var(--ink)));
-  text-shadow: var(--edge) 0 0 var(--wall-edge, transparent), calc(-1 * var(--edge)) 0 0 var(--wall-edge, transparent),
-    0 var(--edge) 0 var(--wall-edge, transparent), 0 calc(-1 * var(--edge)) 0 var(--wall-edge, transparent);
+  text-shadow: none;
+  -webkit-text-stroke: calc(2 * var(--edge)) var(--wall-edge, transparent);
+  paint-order: stroke fill;
 }
 html[data-portal="app"][data-orientation="portrait"] #stage:is([data-platform], [data-christmas], [data-pavilion], [data-auction]) #side-score > span { --edge: 1.6px; }
 html[data-portal="app"][data-orientation="portrait"] #stage:is([data-platform], [data-christmas], [data-pavilion], [data-auction]) #back .app-menu-icon {
   filter: drop-shadow(0 0 1px var(--wall-edge, transparent)); }
 /* In a match the back button is a tile, the same as restart beside the score: the tile's colour and ink on every background. */
-html[data-portal="app"][data-orientation="portrait"][data-pad-view="play"] #stage #back { background: var(--app-menu-fill); color: var(--ink); text-shadow: none; }
+html[data-portal="app"][data-orientation="portrait"][data-pad-view="play"] #stage #back { background: var(--app-menu-fill); color: var(--ink); text-shadow: none; -webkit-text-stroke: 0; }
 html[data-portal="app"][data-orientation="portrait"][data-pad-view="play"] #stage #back .app-menu-icon { filter: none; }
 /* You Win / You Lose and the record under them are on the floor under the court, which is light on every background. */
 html[data-portal="app"][data-orientation="portrait"][data-pad-view="play"] #stage :is(#winner, #record) { color: var(--ink); text-shadow: none; }
 /* The version under the court: above the background's art, like the title. */
 html[data-portal="app"][data-orientation="portrait"][data-pad-view="menu"] #game-version { z-index: 3; }
 /* STAGES covers the wall with its own panel: the back arrow keeps the panel's ink there. */
-html[data-portal="app"][data-orientation="portrait"] #stage:has(> #stage-panel:not([hidden])) #back { color: var(--ink); text-shadow: none; }
+html[data-portal="app"][data-orientation="portrait"] #stage:has(> #stage-panel:not([hidden])) #back { color: var(--ink); text-shadow: none; -webkit-text-stroke: 0; }
 html[data-portal="app"][data-orientation="portrait"] #stage:has(> #stage-panel:not([hidden])) #back .app-menu-icon { filter: none; }
 /* The TOUCH SPEED bar and the thumb pad, too: a background paints the floor under the court over the whole screen, and without
    this the pad and the bar were hidden under it (only the plain stadium, which paints nothing there, showed them). */
