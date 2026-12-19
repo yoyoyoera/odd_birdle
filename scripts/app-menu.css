@@ -860,19 +860,18 @@ html[data-portal="app"][data-orientation="portrait"] #pause-detail { margin-top:
 
 /* ---- Held upright, with a background on: its wall ---------------------------------------------------------------------------
    Upright, the title, a panel's heading and back arrow, and the match's score row stand on the background's wall above the court
-   (on its side they stand over the stands or the court). Midnight Platform, Christmas Eve and Rain Pavilion have a dark wall: light
+   (on its side they stand over the stands or the court). Midnight Platform and Christmas Eve have a dark wall: light
    lettering with a dark edge; Diamond Auction keeps its dark lettering with a light edge. In an online match each half of the score
    row follows the background on its own side (a half with the plain stadium keeps the plain ink). */
 html[data-portal="app"][data-orientation="portrait"] #stage:is([data-platform], [data-christmas]) {
   --wall-ink: var(--backdrop-title-ink, #fff6df); --wall-edge: var(--backdrop-title-shadow, #293b32); }
-html[data-portal="app"][data-orientation="portrait"] #stage[data-pavilion] { --wall-ink: #f4f1e4; --wall-edge: #2e3833; }
+/* Rain Pavilion: only the title, on the sky, is light with an edge; the score row and the rest under the roof keep the dark ink. */
+html[data-portal="app"][data-orientation="portrait"] #stage[data-pavilion] h1 { --wall-ink: #f4f1e4; --wall-edge: #2e3833; }
 html[data-portal="app"][data-orientation="portrait"] #stage[data-auction] { --wall-ink: var(--auction-text); --wall-edge: var(--auction-text-edge); }
 html[data-portal="app"][data-orientation="portrait"] #stage [data-side] { --wall-ink: initial; --wall-edge: initial; }
 html[data-portal="app"][data-orientation="portrait"] #stage:is([data-platform~="left"], [data-christmas~="left"]) [data-side="left"],
 html[data-portal="app"][data-orientation="portrait"] #stage:is([data-platform~="right"], [data-christmas~="right"]) [data-side="right"] {
   --wall-ink: var(--backdrop-title-ink, #fff6df); --wall-edge: var(--backdrop-title-shadow, #293b32); }
-html[data-portal="app"][data-orientation="portrait"] #stage[data-pavilion~="left"] [data-side="left"],
-html[data-portal="app"][data-orientation="portrait"] #stage[data-pavilion~="right"] [data-side="right"] { --wall-ink: #f4f1e4; --wall-edge: #2e3833; }
 html[data-portal="app"][data-orientation="portrait"] #stage[data-auction~="left"] [data-side="left"],
 html[data-portal="app"][data-orientation="portrait"] #stage[data-auction~="right"] [data-side="right"] {
   --wall-ink: var(--auction-text); --wall-edge: var(--auction-text-edge); }
