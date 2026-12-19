@@ -617,25 +617,37 @@ html[data-app-menu="grid"][data-orientation="portrait"] :is(#account-panel, #sho
    The court spans the screen's width in its upper middle, with the hall's wall above it (the stands' end rails run up to the top:
    paintAppBackground). The main menu: the title on that wall, the five buttons under the court (three, then two, as on the side),
    and a bottom row with the account on the left and TOUCH SPEED and sound on the right. A match: one row at the top (back, the
-   score with each name under its number, restart), then the court, then the TOUCH SPEED bar and the thumb pad, as on Reddit. */
+   score with each name under its number, restart), then the court, then the TOUCH SPEED bar and the thumb pad, as on Reddit.
+   Everything is laid out in the band between the left and right safe areas (--app-band). An iPhone has none upright, so there the
+   band is the screen; an iPhone Duo folded shut has its camera strip down the right edge (84px), and the court, the title and the
+   score row keep clear of it and centre in what is left. The page's colours still run to the screen's edges. */
 html[data-portal="app"][data-orientation="portrait"] {
+  --app-band: calc(100vw - var(--app-safe-left) - var(--app-safe-right));
+  --app-band-middle: calc(var(--app-safe-left) + var(--app-band) / 2);
   --app-court-top: calc(var(--app-safe-top) + clamp(104px, 16svh, 150px));
-  --app-court-bottom: calc(var(--app-court-top) + 100vw * 5 / 9);
+  --app-court-bottom: calc(var(--app-court-top) + var(--app-band) * 5 / 9);
   --app-edge: 16px;
   --app-foot: 56px;
   --app-foot-bottom: calc(var(--app-safe-bottom) + 10px);
   /* The two score numbers (and the names under them) stand over the middle of the space either side of the colon. */
-  --app-score-left: calc(25vw + 24px);
-  --app-score-right: calc(75vw - 24px);
+  --app-score-left: calc(var(--app-safe-left) + var(--app-band) / 4 + 24px);
+  --app-score-right: calc(var(--app-safe-left) + var(--app-band) * 3 / 4 - 24px);
 }
 html[data-portal="app"][data-orientation="portrait"] body { display: block; padding: 0 0 var(--app-safe-bottom); }
-html[data-portal="app"][data-orientation="portrait"] main { display: block; box-sizing: border-box; width: 100vw; max-width: none;
-  margin: 0; padding: var(--app-court-top) 0 0; }
+html[data-portal="app"][data-orientation="portrait"] main { display: block; box-sizing: border-box; width: var(--app-band); max-width: none;
+  margin: 0 0 0 var(--app-safe-left); padding: var(--app-court-top) 0 0; }
 html[data-app-menu="grid"] #pad-menu { display: none !important; }
 
 /* The menu: the title on the wall above the court. */
 html[data-portal="app"][data-orientation="portrait"] #stage h1 { top: calc((var(--app-safe-top) - var(--app-court-top)) / 2);
-  font-size: clamp(2.4rem, 13vw, 4.2rem); white-space: nowrap; }
+  font-size: clamp(2.4rem, calc(var(--app-band) * .13), 4.2rem); white-space: nowrap; }
+/* A background's art is painted over the whole screen behind the court, and the title stands on that wall: above it, on the main
+   menu only (an open panel covers the title). */
+html[data-portal="app"][data-orientation="portrait"][data-pad-view="menu"] #stage h1 { z-index: 3; }
+/* The account card is a tile like the menu buttons: their ink, never the light lettering with a dark edge that a background gives
+   it on its side, where it stands over the art. */
+html[data-app-menu="grid"][data-orientation="portrait"] #stage #app-profile { color: var(--ink); text-shadow: none; }
+html[data-app-menu="grid"][data-orientation="portrait"] #stage #app-profile .app-menu-icon { filter: none; }
 html[data-app-menu="grid"][data-orientation="portrait"] #app-main-menu { position: fixed; z-index: 2; transform: none; container-type: normal;
   left: calc(var(--app-safe-left) + var(--app-edge)); right: calc(var(--app-safe-right) + var(--app-edge)); width: auto; height: auto;
   top: calc(var(--app-court-bottom) + 16px); bottom: calc(var(--app-foot-bottom) + var(--app-foot) + 16px);
@@ -698,7 +710,7 @@ html[data-portal="app"][data-orientation="portrait"][data-pad-view="play"] #side
 #side-score > span { position: absolute; top: 0; display: block; transform: translateX(-50%); }
 #side-score > [data-side="left"] { left: var(--app-score-left); }
 #side-score > [data-side="right"] { left: var(--app-score-right); }
-#side-score > .side-score-colon { left: 50%; font-size: 32px; opacity: .45; }
+#side-score > .side-score-colon { left: var(--app-band-middle, 50%); font-size: 32px; opacity: .45; }
 html[data-portal="app"][data-orientation="portrait"][data-pad-view="play"] #stage :is(#side-label, #cpu-label) { position: fixed;
   top: calc(var(--app-header-top) + 44px); left: var(--app-score-left); transform: translateX(-50%);
   font-size: 12.5px; letter-spacing: .06em; white-space: nowrap; text-shadow: none; }
@@ -712,8 +724,8 @@ html[data-portal="app"][data-orientation="portrait"][data-pad-view="play"] #stag
 html[data-portal="app"][data-orientation="portrait"][data-pad-view="play"] #stage #goal { top: 46%; }
 
 /* Under the court: the TOUCH SPEED bar with the sound button at its end (in line with restart), then the thumb pad. */
-html[data-portal="app"][data-orientation="portrait"][data-pad-view="play"] #touch-tune { margin: 12px calc(var(--app-safe-right) + var(--app-edge) + 44px + 12px)
-  0 calc(var(--app-safe-left) + var(--app-edge)); }
+/* (The bar is inside main, which already stands in the safe band, so its margins are the edge alone.) */
+html[data-portal="app"][data-orientation="portrait"][data-pad-view="play"] #touch-tune { margin: 12px calc(var(--app-edge) + 44px + 12px) 0 var(--app-edge); }
 html[data-portal="app"][data-orientation="portrait"][data-pad-view="play"] #studio-links { position: fixed; z-index: 3; left: auto; transform: none; margin: 0;
   right: calc(var(--app-safe-right) + var(--app-edge)); top: calc(var(--app-court-bottom) + 16px); bottom: auto; flex-direction: row; gap: 6px; }
 html[data-portal="app"][data-orientation="portrait"][data-pad-view="play"] #studio-links #sound-toggle { width: 44px; height: 44px; }
@@ -751,9 +763,9 @@ html[data-app-menu="grid"][data-orientation="portrait"][data-pad-view="play"] #s
 html[data-app-menu="grid"][data-orientation="portrait"][data-pad-view="play"] #stage #result-actions .label { display: block; }
 /* ...and the result itself (You Win! / You Lose..) moves off the court, level with the sound button, the record under it. */
 html[data-app-menu="grid"][data-orientation="portrait"][data-pad-view="play"] #stage #winner { position: fixed; z-index: 3; top: calc(var(--app-court-bottom) + 16px);
-  bottom: auto; left: 50%; transform: translateX(-50%); font-size: 34px; line-height: 44px; }
+  bottom: auto; left: var(--app-band-middle); transform: translateX(-50%); font-size: 34px; line-height: 44px; }
 html[data-app-menu="grid"][data-orientation="portrait"][data-pad-view="play"] #stage #record { position: fixed; z-index: 3; top: calc(var(--app-court-bottom) + 62px);
-  bottom: auto; left: 50%; transform: translateX(-50%); font-size: 12.5px; line-height: 16px; }
+  bottom: auto; left: var(--app-band-middle); transform: translateX(-50%); font-size: 12.5px; line-height: 16px; }
 /* CUSTOMIZE upright: what you have on first (the preview and your skins), the shop under it. */
 html[data-app-menu="grid"][data-orientation="portrait"] #app-equipped { order: -1; }
 
@@ -813,6 +825,13 @@ html[data-app-menu="grid"][data-orientation="portrait"] #app-multiplay-actions {
    ends on the screen instead of cutting through a button. */
 html[data-app-menu="grid"][data-orientation="portrait"] #ac-side { --account-action-gap: 6px; }
 html[data-app-menu="grid"][data-orientation="portrait"] #ac-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* Signed out on an iPhone, Apple and Google sit side by side (same size, each with its own full wording), so the list below still
+   fits the screen. Where the two do not fit on one row (a narrow phone, an iPhone Duo folded shut) they stack again; with one
+   provider (Android: Google) it keeps the whole row. */
+html[data-app-menu="grid"][data-orientation="portrait"] #ac-providers { display: flex; flex-wrap: wrap; }
+html[data-app-menu="grid"][data-orientation="portrait"] #account-panel #ac-side #ac-providers button { flex: 1 1 0; min-width: max-content; }
+html[data-app-menu="grid"][data-orientation="portrait"] #account-panel #ac-side #ac-providers:not(:has(> button[hidden])) button {
+  gap: 6px; padding-inline: 10px; font-size: 13px; white-space: nowrap; }
 html[data-app-menu="grid"][data-orientation="portrait"] #ac-actions :is(#ac-signout, #ac-licenses) { grid-column: 1 / -1; }
 html[data-app-menu="grid"][data-orientation="portrait"] #ac-side #ac-actions button { min-height: 48px; padding-inline: 12px; font-size: 13px; }
 
@@ -828,8 +847,50 @@ html[data-app-menu="grid"][data-orientation="portrait"] #app-custom-shop #shop-s
 html[data-portal="app"][data-orientation="portrait"] #stage:not([data-phase="ready"]) #event-banner { font-size: 32px; }
 html[data-portal="app"][data-orientation="portrait"] #stage:not([data-phase="ready"]) #event-banner[data-wind] { font-size: 36px; }
 html[data-portal="app"][data-orientation="portrait"] #stage #shuttle-calls { font-size: 40px; white-space: normal; width: max-content;
-  max-width: calc(100vw - 32px); }
+  max-width: calc(var(--app-band) - 32px); }
 html[data-portal="app"][data-orientation="portrait"] #stage #touch-rule { font-size: 14px; }
 html[data-portal="app"][data-orientation="portrait"] #stage #goal { font-size: 12px; }
 html[data-portal="app"][data-orientation="portrait"] #pause-title { font-size: 40px; line-height: 1.1; }
 html[data-portal="app"][data-orientation="portrait"] #pause-detail { margin-top: 14px; font-size: 17px; }
+
+/* ---- Held upright, with a background on: its wall ---------------------------------------------------------------------------
+   Upright, the title, a panel's heading and back arrow, and the match's score row stand on the background's wall above the court
+   (on its side they stand over the stands or the court). Midnight Platform, Christmas Eve and Rain Pavilion have a dark wall: light
+   lettering with a dark edge; Diamond Auction keeps its dark lettering with a light edge. In an online match each half of the score
+   row follows the background on its own side (a half with the plain stadium keeps the plain ink). */
+html[data-portal="app"][data-orientation="portrait"] #stage:is([data-platform], [data-christmas]) {
+  --wall-ink: var(--backdrop-title-ink, #fff6df); --wall-edge: var(--backdrop-title-shadow, #293b32); }
+html[data-portal="app"][data-orientation="portrait"] #stage[data-pavilion] { --wall-ink: #f4f1e4; --wall-edge: #2e3833; }
+html[data-portal="app"][data-orientation="portrait"] #stage[data-auction] { --wall-ink: var(--auction-text); --wall-edge: var(--auction-text-edge); }
+html[data-portal="app"][data-orientation="portrait"] #stage [data-side] { --wall-ink: initial; --wall-edge: initial; }
+html[data-portal="app"][data-orientation="portrait"] #stage:is([data-platform~="left"], [data-christmas~="left"]) [data-side="left"],
+html[data-portal="app"][data-orientation="portrait"] #stage:is([data-platform~="right"], [data-christmas~="right"]) [data-side="right"] {
+  --wall-ink: var(--backdrop-title-ink, #fff6df); --wall-edge: var(--backdrop-title-shadow, #293b32); }
+html[data-portal="app"][data-orientation="portrait"] #stage[data-pavilion~="left"] [data-side="left"],
+html[data-portal="app"][data-orientation="portrait"] #stage[data-pavilion~="right"] [data-side="right"] { --wall-ink: #f4f1e4; --wall-edge: #2e3833; }
+html[data-portal="app"][data-orientation="portrait"] #stage[data-auction~="left"] [data-side="left"],
+html[data-portal="app"][data-orientation="portrait"] #stage[data-auction~="right"] [data-side="right"] {
+  --wall-ink: var(--auction-text); --wall-edge: var(--auction-text-edge); }
+html[data-portal="app"][data-orientation="portrait"] #stage:is([data-platform], [data-christmas], [data-pavilion], [data-auction])
+  :is(h1, #back, :is(.app-menu-panel, #account-panel, #shop-panel) > header > h2, #side-score > span, #side-label, #cpu-label) {
+  --edge: 1.2px;
+  color: var(--wall-ink, var(--app-court-ink, var(--ink)));
+  text-shadow: var(--edge) 0 0 var(--wall-edge, transparent), calc(-1 * var(--edge)) 0 0 var(--wall-edge, transparent),
+    0 var(--edge) 0 var(--wall-edge, transparent), 0 calc(-1 * var(--edge)) 0 var(--wall-edge, transparent);
+}
+html[data-portal="app"][data-orientation="portrait"] #stage:is([data-platform], [data-christmas], [data-pavilion], [data-auction]) #side-score > span { --edge: 1.6px; }
+html[data-portal="app"][data-orientation="portrait"] #stage:is([data-platform], [data-christmas], [data-pavilion], [data-auction]) #back .app-menu-icon {
+  filter: drop-shadow(0 0 1px var(--wall-edge, transparent)); }
+/* In a match the back button is a tile, the same as restart beside the score: the tile's colour and ink on every background. */
+html[data-portal="app"][data-orientation="portrait"][data-pad-view="play"] #stage #back { background: var(--app-menu-fill); color: var(--ink); text-shadow: none; }
+html[data-portal="app"][data-orientation="portrait"][data-pad-view="play"] #stage #back .app-menu-icon { filter: none; }
+/* You Win / You Lose and the record under them are on the floor under the court, which is light on every background. */
+html[data-portal="app"][data-orientation="portrait"][data-pad-view="play"] #stage :is(#winner, #record) { color: var(--ink); text-shadow: none; }
+/* The version under the court: above the background's art, like the title. */
+html[data-portal="app"][data-orientation="portrait"][data-pad-view="menu"] #game-version { z-index: 3; }
+/* STAGES covers the wall with its own panel: the back arrow keeps the panel's ink there. */
+html[data-portal="app"][data-orientation="portrait"] #stage:has(> #stage-panel:not([hidden])) #back { color: var(--ink); text-shadow: none; }
+html[data-portal="app"][data-orientation="portrait"] #stage:has(> #stage-panel:not([hidden])) #back .app-menu-icon { filter: none; }
+/* The TOUCH SPEED bar and the thumb pad, too: a background paints the floor under the court over the whole screen, and without
+   this the pad and the bar were hidden under it (only the plain stadium, which paints nothing there, showed them). */
+html[data-portal="app"][data-orientation="portrait"] :is(#pad, #touch-tune) { position: relative; z-index: 3; }
