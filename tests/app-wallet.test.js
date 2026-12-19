@@ -268,3 +268,44 @@ test('what a player already has leaves their shelf from the next day, and not on
     assert.deepEqual(wallet.shelf.map(item => item.id), shelfFor(utcDate(ctx.clock.now), 3, 'racket', wallet.had).map(item => item.id));
   }
 });
+
+test('when a DAILY day is over its first three clears get Gold, Silver and Bronze once, and an owned medal is passed over', async () => {
+  const ctx = await setup();
+  const [first, second, third, fourth] = [await ctx.player(), await ctx.player(), await ctx.player(), await ctx.player()];
+  const clear = (who, date, rank) => ctx.db.raw.prepare('INSERT INTO clears(user_id, date, rank, seconds) VALUES(?, ?, ?, 60)').run(who.userId, date, rank);
+  const wallet = async who => (await ctx.call('GET', '/wallet', { auth: who })).body;
+  const day = '2026-12-21';
+  clear(first, day, 1); clear(second, day, 2); clear(third, day, 4); clear(fourth, day, 5);
+  ctx.clock.now = Date.parse(day + 'T20:00:00Z');
+  assert.equal((await wallet(first)).medals, undefined, 'not while the day lasts');
+  ctx.clock.now = Date.parse('2026-12-22T00:01:00Z');
+  // Rank 3 is missing (deleted data): the third clear still there is third.
+  const ids = dailyMedals.map(item => item.id);
+  const got = await wallet(first);
+  assert.deepEqual(got.medals, [{ id: ids[0], rank: 1, date: day }]);
+  assert.ok(got.owned.includes(ids[0]));
+  assert.equal(got.gift, undefined);
+  assert.equal((await wallet(first)).medals, undefined, 'told once');
+  assert.deepEqual((await wallet(second)).medals, [{ id: ids[1], rank: 2, date: day }]);
+  assert.deepEqual((await wallet(third)).medals, [{ id: ids[2], rank: 3, date: day }]);
+  const last = await wallet(fourth);
+  assert.equal(last.medals, undefined);
+  assert.ok(!last.owned.some(id => ids.includes(id)));
+  // First again the next day: nothing new, and coins and the rest stay as they were.
+  clear(first, '2026-12-22', 1);
+  ctx.clock.now = Date.parse('2026-12-23T00:01:00Z');
+  const again = await wallet(first);
+  assert.equal(again.medals, undefined);
+  assert.equal(again.owned.filter(id => id === ids[0]).length, 1);
+  assert.equal(again.coins, got.coins);
+});
+
+test('days before medals began give none', async () => {
+  const ctx = await setup();
+  const me = await ctx.player();
+  ctx.db.raw.prepare('INSERT INTO clears(user_id, date, rank, seconds) VALUES(?, ?, 1, 60)').run(me.userId, '2026-12-18');
+  ctx.clock.now = Date.parse('2026-12-23T00:00:00Z');
+  const body = (await ctx.call('GET', '/wallet', { auth: me })).body;
+  assert.equal(body.medals, undefined);
+  assert.ok(!body.owned.includes(dailyMedals[0].id));
+});

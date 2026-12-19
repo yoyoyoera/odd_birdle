@@ -8,7 +8,7 @@ export const closetKey = 'oddbirdle-closet';
 // `demo` is for test builds only (feature `shopdemo`): the shop works on the device alone, with coins to spend and nothing sent.
 const slots = { racket: 'equipped', background: 'background', sound: 'sound' };
 
-export function createCloset(storage, { account, demo = false, onBackgroundChange, onClaimedChange, onSoundChange, onGift, onUnseenChange } = {}) {
+export function createCloset(storage, { account, demo = false, onMedals, onBackgroundChange, onClaimedChange, onSoundChange, onGift, onUnseenChange } = {}) {
   let state;
   let signedIn = demo;
   let backfill;
@@ -52,8 +52,9 @@ export function createCloset(storage, { account, demo = false, onBackgroundChang
     if (String(state.claimedStages) !== previousClaimed) onClaimedChange?.();
     if (String(unseenOf(state)) !== previousUnseen) onUnseenChange?.();
   }
-  // The first wallet sets what counts as seen: all it owns, except a gift handed out by this very answer (that one is new).
-  const seenAfter = wallet => load().seen ?? wallet.owned?.filter(id => id !== wallet.gift?.id);
+  // The first wallet sets what counts as seen: all it owns, except a gift or medal handed out by this very answer (those are new).
+  const seenAfter = wallet => load().seen
+    ?? wallet.owned?.filter(id => id !== wallet.gift?.id && !wallet.medals?.some(medal => medal.id === id));
   // Until the live equip endpoint knows the medals, remember the selection here, never the entitlement.
   function apply(wallet) {
     const { equipped, colours, sound } = load();
@@ -105,7 +106,7 @@ export function createCloset(storage, { account, demo = false, onBackgroundChang
       // Signed out: forget what was seen too, so the next player to sign in on this phone starts from their own wallet.
       if (!signedIn) { update(sane({ ...fresh(), colours: load().colours, sound: load().sound })); return false; }
       const wallet = await account.wallet();
-      if (wallet?.ok) { apply(wallet); if (wallet.gift) onGift?.(wallet.gift); return true; }
+      if (wallet?.ok) { apply(wallet); if (wallet.gift) onGift?.(wallet.gift); if (wallet.medals?.length) onMedals?.(wallet.medals, Boolean(wallet.gift)); return true; }
       return false;
     },
     // A wallet the server just sent (after a purchase), taken as it is.
@@ -113,6 +114,7 @@ export function createCloset(storage, { account, demo = false, onBackgroundChang
       if (!signedIn || demo || !wallet?.ok) return;
       apply(wallet);
       if (wallet.gift) onGift?.(wallet.gift);
+      if (wallet.medals?.length) onMedals?.(wallet.medals, Boolean(wallet.gift));
     },
     equip(id) {
       const item = racketById(id);

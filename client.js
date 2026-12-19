@@ -3833,6 +3833,15 @@ function noteGift(gift) {
   if (mode === 'shop') renderShop();
 }
 
+// The server gave a Daily medal just now (the day it was won is over). The best one is told; after the Christmas notice if both came.
+function noteMedals(medals, afterGift) {
+  const best = medals.reduce((a, b) => (b.rank < a.rank ? b : a));
+  const place = ['1ST', '2ND', '3RD'][best.rank - 1];
+  const say = () => showNotice(`DAILY ${place} PLACE! ${racketById(best.id).name.toUpperCase()} IS YOURS`, 8000);
+  if (afterGift) setTimeout(say, 8200); else say();
+  if (mode === 'shop') renderShop();
+}
+
 function noteCoins(earned) {
   if (/CLEARED/.test(recordText ?? '')) recordText += ` · +${earned} COINS`;
   const label = byId('shop-coins');
@@ -3847,6 +3856,7 @@ function initAppShop(storage) {
     demo: /\bshopdemo\b/.test(document.documentElement.dataset.features ?? ''),
     onBackgroundChange: applyAppBackgroundPalette,
     onGift: noteGift,
+    onMedals: noteMedals,
     onUnseenChange: () => { renderUnseen(); if (mode === 'shop' && appGrid) renderRackets(); },
     onSoundChange: id => {
       sound.prepareSamples(soundSkinSamples(id));

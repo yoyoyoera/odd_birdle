@@ -1,5 +1,5 @@
 // The player's coins and rackets, kept on the server so they survive a new phone or a reinstall. Only accounts have one.
-import { catalog, racketById, shelfFor, plainRacket, plainBackground } from '../../rackets.js';
+import { catalog, dailyMedals, racketById, shelfFor, plainRacket, plainBackground } from '../../rackets.js';
 import { utcDate } from '../../daily-plan.js';
 import { validClears, stages } from '../../stages.js';
 
@@ -43,10 +43,34 @@ export async function giveChristmasGift(db, userId, now = Date.now()) {
   return { id, refunded };
 }
 
+// Daily medals: once a day's DAILY is over, its first three clears get Mint Court Gold, Silver and Bronze for good. Looked at
+// when the wallet is (the first time after the day ends, which is when the app opens), one ledger row per finished day the
+// player cleared, so each day is weighed once. A medal already owned is not given again and makes no notice.
+// Days before `medalsFrom` are not looked at.
+export const medalsFrom = '2026-12-20';
+
+export async function giveDailyMedals(db, userId, now = Date.now()) {
+  const { results } = await db.prepare(`SELECT c.date, (SELECT COUNT(*) FROM clears o WHERE o.date = c.date AND o.rank <= c.rank) AS place
+    FROM clears c WHERE c.user_id = ?1 AND c.date >= ?2 AND c.date < ?3
+      AND NOT EXISTS (SELECT 1 FROM ledger l WHERE l.user_id = ?1 AND l.key = 'medal:' || c.date)
+    ORDER BY c.date`).bind(userId, medalsFrom, utcDate(now)).all();
+  const given = [];
+  for (const { date, place } of results) {
+    const medal = place <= 3 ? dailyMedals[place - 1] : undefined;
+    const [marked, owned] = await db.batch([
+      db.prepare("INSERT OR IGNORE INTO ledger(user_id, key, amount, reason, created_at) VALUES(?1, ?2, 0, 'medal', ?3)").bind(userId, 'medal:' + date, now),
+      ...(medal ? [db.prepare('INSERT OR IGNORE INTO owned_rackets(user_id, racket_id, acquired_at) VALUES(?1, ?2, ?3)').bind(userId, medal.id, now)] : [])
+    ]);
+    if (marked.meta.changes > 0 && owned?.meta.changes > 0) given.push({ id: medal.id, rank: place, date });
+  }
+  return given;
+}
+
 export async function walletOf(db, user, now = Date.now()) {
   if (!user.is_account) return { ok: false, reason: 'login-required', status: 403 };
   await ensure(db, user.id, now);
   const gift = await giveChristmasGift(db, user.id, now);
+  const medals = await giveDailyMedals(db, user.id, now);
   const [wallet, owned, claimed] = await Promise.all([
     db.prepare('SELECT coins, equipped, background FROM wallets WHERE user_id = ?1').bind(user.id).first(),
     db.prepare('SELECT racket_id FROM owned_rackets WHERE user_id = ?1 ORDER BY acquired_at, racket_id').bind(user.id).all(),
@@ -59,7 +83,9 @@ export async function walletOf(db, user, now = Date.now()) {
     had,
     ok: true, claimedStages: claimed.results.map(row => Number(row.key.slice('stage:'.length))).sort((a, b) => a - b), coins: wallet.coins, equipped: wallet.equipped, background: wallet.background, owned: owned.results.map(row => row.racket_id),
     shelf: onShelf('racket'), backgroundShelf: onShelf('background'), soundShelf: onShelf('sound'), date,
-    ...(gift ? { gift } : {})
+    ...(gift ? { gift } : {}),
+    // A field of its own: an older app shows any `gift` as the Christmas one.
+    ...(medals.length ? { medals } : {})
   };
 }
 

@@ -213,3 +213,13 @@ test('the Christmas gift in a wallet answer is announced, and the background is 
   await closet.sync({ account: false });
   assert.equal(gifts.length, 1, 'a guest hears nothing from the wallet');
 });
+
+test('a medal given by the wallet is told once and is new in CUSTOMIZE, even in the first wallet', async () => {
+  const storage = memory(), told = [];
+  const gold = dailyMedals[0].id;
+  const service = account({ wallet: async () => wallet({ owned: [...wallet().owned, gold], medals: [{ id: gold, rank: 1, date: '2026-12-21' }] }) });
+  const closet = createCloset(storage, { account: service, onMedals: (medals, afterGift) => told.push([medals.map(m => m.id), afterGift]) });
+  await closet.sync(member);
+  assert.deepEqual(told, [[[gold], false]]);
+  assert.deepEqual(closet.unseen, [gold]);
+});
