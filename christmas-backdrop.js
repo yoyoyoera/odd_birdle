@@ -512,7 +512,7 @@ export const christmasBackdrop = {
       court(c, p, from, to);
       c.restore();
     }
-    ceilingBand(c, x0, x1, y0, { base: roof, rail: '#a9aa83', lamp: '#f2d890' });
+    ceilingBand(c, x0, x1, y0, { base: roof, lamp: '#f2d890' });
     rect(c, x0, height, x1 - x0, y1 - height, christmasPalette.floor);
     if (!p.edge) return;
     if (!p.split || p.edge === 'left') corner(c, p, true, true);

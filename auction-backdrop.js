@@ -249,7 +249,7 @@ function overlay(c, p) {
     rect(c, from, floor, to-from, y1-floor, auctionPalette.floor);
     drawCourtWall(c, from, to);
   }
-  ceilingBand(c, x0, x1, y0, { base: wall, rail: brass, lamp: '#f6dc98', shade: '#1a1408' });
+  ceilingBand(c, x0, x1, y0, { base: wall, lamp: '#f6dc98', shade: '#1a1408' });
   rect(c, x0, height, x1-x0, y1-height, auctionPalette.floor);
   if (p.edge && !p.noTreasure) treasure(c, p);
 }

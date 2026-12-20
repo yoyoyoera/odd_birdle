@@ -325,7 +325,7 @@ export const platformBackdrop = {
       court(c, p, from, to);
       c.restore();
     }
-    ceilingBand(c, x0, x1, y0, { base: canopy, rail: brass, lamp: '#e9e2c4', shade: '#0a1118' });
+    ceilingBand(c, x0, x1, y0, { base: canopy, lamp: '#e9e2c4', shade: '#0a1118' });
     rect(c, x0, height, x1 - x0, y1 - height, t.floor);
     luggage(c, p);
   }
