@@ -420,7 +420,8 @@ function sizeBackdropLayer() {
     backdropCanvas = document.createElement('canvas');
     backdropCanvas.setAttribute('aria-hidden', 'true');
     backdropCanvas.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;aspect-ratio:auto;background:transparent;pointer-events:none;z-index:1';
-    document.body.append(backdropCanvas);
+    // First in the page, so what shares its level (the menu demo's canvas, see draw) lies over it.
+    document.body.prepend(backdropCanvas);
     backdropCtx = backdropCanvas.getContext('2d');
   }
   const ratio = Math.min(devicePixelRatio || 1, 2);
@@ -1908,6 +1909,10 @@ function draw(view, scenery = false) {
     frontCtx.setTransform(1, 0, 0, 1, 0, 0);
     frontCtx.clearRect(0, 0, frontCanvas.width, frontCanvas.height);
     frontCtx.restore();
+    // The menu demo: its shuttle flies above the court's top edge too, where a background's layer would cover it. Raised to
+    // that layer it stays in sight, still under the menu and its panels. (A match draws that part again: see beyondCourt.)
+    const level = scenery ? '1' : '';
+    if (frontCanvas.style.zIndex !== level) frontCanvas.style.zIndex = level;
     ctx = frontCtx;
     ctx.save();
     viewTransform(ctx, view, flipCourt);
@@ -2324,6 +2329,9 @@ function drawShuttle({ flash, phase, shuttle, frozen }, alpha = 1) {
   const layers = shuttle.morph ? morphOutline(shuttle.morph.from, shuttle, shuttle.morph.t) : [{ rings: shuttleOutline(shuttle), alpha: 1 }];
   // The pale shuttle waiting for the serve gets a thin court-coloured rim, so it still shows over a background's dark ceiling or crowd.
   const waiting = (phase === 'between' || phase === 'starting') && alpha < 1;
+  // So does one that flies above the court in front of a background's dark wall: the rim comes in as it leaves the top edge.
+  const high = portal === 'app' && overlayFx.backdrops ? Math.min(1, Math.max(0, (20 - shuttle.y) / 40)) : 0;
+  const rim = waiting ? 0.85 : 0.85 * alpha * high;
   for (const layer of layers) {
     ctx.beginPath();
     for (const ring of layer.rings) {
@@ -2336,10 +2344,10 @@ function drawShuttle({ flash, phase, shuttle, frozen }, alpha = 1) {
       ctx.closePath();
     }
     // FREEZE: the shuttle fades to a paler version of its own colour, in keeping with the palette.
-    if (waiting) {
-      ctx.globalAlpha = 0.85 * layer.alpha;
+    if (rim > 0) {
+      ctx.globalAlpha = rim * layer.alpha;
       ctx.strokeStyle = palette.court;
-      ctx.lineWidth = 2.5;
+      ctx.lineWidth = waiting ? 2.5 : 5;
       ctx.lineJoin = 'round';
       ctx.stroke();
     }
