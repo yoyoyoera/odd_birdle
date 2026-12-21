@@ -917,7 +917,10 @@ html[data-portal="app"][data-orientation="portrait"][data-pad-view="play"]:has(#
    above the back button. */
 html[data-portal="app"][data-orientation="portrait"] #notice { position: fixed; z-index: 4; left: 50%; right: auto;
   top: calc((var(--app-court-top) + var(--app-court-bottom)) / 2); transform: translate(-50%, -50%); max-width: calc(var(--app-band) - 2 * var(--app-edge));
-  min-height: 44px; padding-left: 14px; font-size: 13px; white-space: nowrap; }
+  min-height: 44px; padding-left: 14px; font-size: 13px;
+  /* A long notice (the Christmas gift, a Daily medal) wraps onto a second line instead of running out of the box. The box is as
+     wide as its text (left: 50% alone would only leave it half the screen to wrap in). */
+  width: max-content; white-space: normal; text-wrap: balance; line-height: 1.3; }
 html[data-portal="app"][data-orientation="portrait"] #notice-close { width: 44px; height: 44px; }
 
 /* Upright on a short screen (16:9 phones, iPhone SE): MULTIPLAY and CUSTOMIZE are laid out for a tall phone and would run off the
